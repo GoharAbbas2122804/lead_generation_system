@@ -1,0 +1,165 @@
+// Prisma Schema for Lead Generation System + CRM Platform (Supabase PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id         String      @id @default(uuid())
+  email      String      @unique
+  name       String?
+  company    String?
+  plan       String      @default("free") // free, pro, agency
+  createdAt  DateTime    @default(now())
+  
+  scrapeJobs ScrapeJob[]
+  leads      Lead[]
+  sequences  Sequence[]
+  activities Activity[]
+  projects   Project[]
+}
+
+model ScrapeJob {
+  id           String    @id @default(uuid())
+  userId       String?
+  user         User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  query        String    // "dentists in manhattan"
+  location     String?
+  radius       String?
+  businessType String?
+  filters      String?   // JSON string: { minRating: 4, hasWebsite: true, etc. }
+  status       String    @default("pending") // pending, running, completed, failed
+  resultsCount Int       @default(0)
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  leads        Lead[]
+}
+
+model Lead {
+  id              String      @id @default(uuid())
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  scrapeJobId     String?
+  scrapeJob       ScrapeJob?  @relation(fields: [scrapeJobId], references: [id], onDelete: SetNull)
+
+  // Business Info
+  businessName    String
+  category        String?
+  address         String?
+  city            String?
+  state           String?
+  country         String?
+  phone           String?
+  website         String?
+  email           String?
+  emails          String?     // JSON Array of all found emails
+
+  // Google Maps Meta
+  rating          Float?
+  reviewCount     Int?
+  mapsUrl         String?
+  operatingHours  String?     // JSON object/string
+  
+  // Social Profiles
+  linkedin        String?
+  facebook        String?
+  instagram       String?
+  twitter         String?
+
+  // Pipeline Status
+  stage           String      @default("new") // new, contacted, engaged, qualified, meeting, proposal, negotiation, won, lost
+  assignedTo      String?
+  tags            String?     // JSON array of strings
+  notes           String?
+  leadScore       Int         @default(0)
+
+  // Meta
+  source          String      @default("google_maps")
+  isEmailVerified Boolean     @default(false)
+  lastContactedAt DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  emailsSent      Email[]
+  activities      Activity[]
+  projects        Project[]
+
+  @@index([userId, stage])
+  @@index([email])
+  @@index([city])
+}
+
+model Sequence {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  steps     String   // JSON array: [{ delayDays, template, subject }]
+  status    String   @default("active") // active, paused, archived
+  createdAt DateTime @default(now())
+
+  emails    Email[]
+}
+
+model Email {
+  id          String    @id @default(uuid())
+  leadId      String?
+  lead        Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  sequenceId  String?
+  sequence    Sequence? @relation(fields: [sequenceId], references: [id], onDelete: SetNull)
+  stepNumber  Int?
+
+  fromEmail   String
+  toEmail     String
+  subject     String
+  body        String
+
+  // Tracking
+  status      String    @default("sent") // sent, opened, clicked, replied, bounced
+  openedAt    DateTime?
+  clickedAt   DateTime?
+  repliedAt   DateTime?
+  bouncedAt   DateTime?
+
+  resendId    String?   // Resend Message ID
+  sentAt      DateTime  @default(now())
+
+  @@index([leadId])
+}
+
+model Activity {
+  id          String   @id @default(uuid())
+  leadId      String?
+  lead        Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type        String   // email_sent, email_opened, note_added, stage_changed, call_made
+  description String
+  metadata    String?  // JSON string
+  createdAt   DateTime @default(now())
+
+  @@index([leadId])
+}
+
+model Project {
+  id         String   @id @default(uuid())
+  leadId     String?
+  lead       Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name       String
+  status     String   @default("active") // active, on_hold, completed, cancelled
+  value      Float    @default(0)
+  startDate  DateTime?
+  dueDate    DateTime?
+  milestones String?  // JSON array: [{ name, dueDate, status }]
+  createdAt  DateTime @default(now())
+}
