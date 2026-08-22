@@ -5,8 +5,9 @@ export async function GET() {
   try {
     const projects = await getProjects();
     return NextResponse.json({ projects });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to fetch projects.' }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to fetch projects.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -30,8 +31,9 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ success: true, project: newProject });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to create project.' }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to create project.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -50,7 +52,8 @@ export async function PATCH(req: Request) {
     }
 
     return NextResponse.json({ success: true, project: updated });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to update project.' }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to update project.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

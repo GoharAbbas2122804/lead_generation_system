@@ -1,4 +1,5 @@
-// lib/scraper/email-discovery.ts — Website Crawling & Email Discovery Engine
+import dns from 'node:dns/promises';
+import net from 'node:net';
 
 export interface EnrichmentResult {
   emails: string[];
@@ -10,181 +11,127 @@ export interface EnrichmentResult {
   };
 }
 
-const JUNK_DOMAINS = [
-  'wixpress.com',
-  'sentry.io',
-  'example.com',
-  'domain.com',
-  'schema.org',
-  'format.com',
-  'png',
-  'jpg',
-  'svg',
-  'jpeg',
-  'gif',
-  'webp',
-];
+const JUNK_DOMAINS = new Set(['wixpress.com', 'sentry.io', 'example.com', 'domain.com', 'schema.org', 'format.com']);
+const MAX_HTML_BYTES = 1_500_000;
+const FETCH_TIMEOUT_MS = 7_000;
+
+function isPrivateIp(address: string): boolean {
+  const version = net.isIP(address);
+  if (version === 4) {
+    const parts = address.split('.').map(Number);
+    return parts[0] === 0 || parts[0] === 10 || parts[0] === 127 || (parts[0] === 169 && parts[1] === 254) || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) || (parts[0] === 192 && parts[1] === 168);
+  }
+  if (version === 6) {
+    const normalized = address.toLowerCase();
+    return normalized === '::1' || normalized.startsWith('fc') || normalized.startsWith('fd') || normalized.startsWith('fe80') || normalized.startsWith('::ffff:127.') || normalized.startsWith('::ffff:10.') || normalized.startsWith('::ffff:192.168.');
+  }
+  return true;
+}
 
 export function isSafeUrl(urlStr: string): boolean {
   try {
     const url = new URL(urlStr);
     const hostname = url.hostname.toLowerCase();
-
-    // Check for IP address format
-    const ipRegex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-    const ipMatch = hostname.match(ipRegex);
-    if (ipMatch) {
-      const parts = ipMatch.slice(1).map(Number);
-      
-      // 127.0.0.0/8 (loopback)
-      if (parts[0] === 127) return false;
-      
-      // 10.0.0.0/8 (private)
-      if (parts[0] === 10) return false;
-      
-      // 172.16.0.0/12 (private)
-      if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return false;
-      
-      // 192.168.0.0/16 (private)
-      if (parts[0] === 192 && parts[1] === 168) return false;
-      
-      // 169.254.0.0/16 (link-local, cloud metadata)
-      if (parts[0] === 169 && parts[1] === 254) return false;
-      
-      // 0.0.0.0 (all interfaces)
-      if (parts[0] === 0) return false;
-    }
-
-    // Check hostname string matches
-    if (
-      hostname === 'localhost' ||
-      hostname === 'loopback' ||
-      hostname === '[::1]' ||
-      hostname.endsWith('.local') ||
-      hostname.endsWith('.internal')
-    ) {
-      return false;
-    }
-
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      return false;
-    }
-
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    if (!hostname || hostname === 'localhost' || hostname === 'loopback' || hostname.endsWith('.local') || hostname.endsWith('.internal') || hostname.endsWith('.localhost')) return false;
+    if (net.isIP(hostname) && isPrivateIp(hostname)) return false;
     return true;
   } catch {
     return false;
   }
 }
 
+async function isSafeRemoteUrl(urlStr: string): Promise<boolean> {
+  if (!isSafeUrl(urlStr)) return false;
+  const url = new URL(urlStr);
+  const addresses = await dns.lookup(url.hostname, { all: true, verbatim: true });
+  return addresses.length > 0 && addresses.every(({ address }) => !isPrivateIp(address));
+}
+
+function normalizeUrl(websiteUrl: string): string | null {
+  const trimmed = websiteUrl.trim();
+  if (!trimmed) return null;
+  const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  return isSafeUrl(normalized) ? normalized : null;
+}
+
+async function readHtml(response: Response): Promise<string> {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > MAX_HTML_BYTES) break;
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}
+
+async function fetchHtml(pageUrl: string, origin: string): Promise<string> {
+  const url = new URL(pageUrl);
+  if (url.origin !== origin || !(await isSafeRemoteUrl(url.toString()))) return '';
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      redirect: 'manual',
+      headers: { 'User-Agent': 'LeadPilotBot/1.0 (+https://leadpilot.local)', Accept: 'text/html,application/xhtml+xml' },
+    });
+    if (!response.ok || response.status >= 300 && response.status < 400) return '';
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType && !contentType.includes('text/html') && !contentType.includes('application/xhtml+xml')) return '';
+    return readHtml(response);
+  } catch {
+    return '';
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function collectMatches(html: string, emails: Set<string>, socials: EnrichmentResult['socials']) {
+  const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+  for (const match of html.match(emailRegex) || []) {
+    const email = match.toLowerCase().replace(/[),.;:]+$/, '');
+    const domain = email.split('@')[1] || '';
+    if (!JUNK_DOMAINS.has(domain) && email.length < 100) emails.add(email);
+  }
+  const findSocial = (pattern: RegExp) => html.match(pattern)?.[1];
+  socials.linkedin ||= findSocial(/href=["'](https?:\/\/(?:www\.)?linkedin\.com\/[^\s"']+)["']/i);
+  socials.facebook ||= findSocial(/href=["'](https?:\/\/(?:www\.)?facebook\.com\/[^\s"']+)["']/i);
+  socials.instagram ||= findSocial(/href=["'](https?:\/\/(?:www\.)?instagram\.com\/[^\s"']+)["']/i);
+  socials.twitter ||= findSocial(/href=["'](https?:\/\/(?:www\.)?(?:twitter|x)\.com\/[^\s"']+)["']/i);
+}
+
 export async function discoverEmailsFromWebsite(websiteUrl: string): Promise<EnrichmentResult> {
-  const emails: Set<string> = new Set();
+  const emails = new Set<string>();
   const socials: EnrichmentResult['socials'] = {};
+  const normalizedUrl = normalizeUrl(websiteUrl);
+  if (!normalizedUrl) return { emails: [], socials };
 
   try {
-    let normalizedUrl = websiteUrl.trim();
-    if (!/^https?:\/\//i.test(normalizedUrl)) {
-      normalizedUrl = `https://${normalizedUrl}`;
-    }
-
-    if (!isSafeUrl(normalizedUrl)) {
-      console.warn(`SSRF Blocked: URL is unsafe to fetch: ${websiteUrl}`);
-      return { emails: [], socials: {} };
-    }
-
-    const baseUrl = new URL(normalizedUrl).origin;
-
-    // Target paths to crawl
-    const pagesToFetch = [
-      normalizedUrl,
-      `${baseUrl}/contact`,
-      `${baseUrl}/about`,
-      `${baseUrl}/contact-us`,
-      `${baseUrl}/team`,
-    ];
-
-    // Fetch the top 3 pages in parallel with 5s timeout
-    const urlsToFetch = pagesToFetch.slice(0, 3);
-    const fetchPromises = urlsToFetch.map(async (pageUrl) => {
-      try {
-        if (!isSafeUrl(pageUrl)) return '';
-
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-        const response = await fetch(pageUrl, {
-          signal: controller.signal,
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0 Safari/537.36',
-            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          },
-        });
-        clearTimeout(timeoutId);
-
-        if (!response.ok) return '';
-        return await response.text();
-      } catch {
-        return '';
-      }
-    });
-
-    const htmlContents = await Promise.all(fetchPromises);
-
-    for (const html of htmlContents) {
-      if (!html) continue;
-
-      // 1. Extract Emails via Regex
-      const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-      const matches = html.match(emailRegex) || [];
-
-      for (const match of matches) {
-        const lower = match.toLowerCase();
-        const isJunk = JUNK_DOMAINS.some((junk) => lower.includes(junk));
-        if (!isJunk && lower.length < 60) {
-          emails.add(lower);
-        }
-      }
-
-      // 2. Extract Social Links
-      if (!socials.linkedin) {
-        const linkedinMatch = html.match(/href=["'](https?:\/\/(www\.)?linkedin\.com\/[^\s"']+)["']/i);
-        if (linkedinMatch) socials.linkedin = linkedinMatch[1];
-      }
-      if (!socials.facebook) {
-        const facebookMatch = html.match(/href=["'](https?:\/\/(www\.)?facebook\.com\/[^\s"']+)["']/i);
-        if (facebookMatch) socials.facebook = facebookMatch[1];
-      }
-      if (!socials.instagram) {
-        const instagramMatch = html.match(/href=["'](https?:\/\/(www\.)?instagram\.com\/[^\s"']+)["']/i);
-        if (instagramMatch) socials.instagram = instagramMatch[1];
-      }
-      if (!socials.twitter) {
-        const twitterMatch = html.match(/href=["'](https?:\/\/(www\.)?(twitter|x)\.com\/[^\s"']+)["']/i);
-        if (twitterMatch) socials.twitter = twitterMatch[1];
-      }
-    }
-  } catch (err) {
-    console.warn(`Failed to discover emails for ${websiteUrl}:`, err);
+    const origin = new URL(normalizedUrl).origin;
+    const paths = [new URL(normalizedUrl).toString(), `${origin}/contact`, `${origin}/about`, `${origin}/contact-us`, `${origin}/team`];
+    const htmlContents = await Promise.all(paths.slice(0, 3).map((url) => fetchHtml(url, origin)));
+    htmlContents.forEach((html) => collectMatches(html, emails, socials));
+  } catch (error) {
+    console.warn(`Failed to discover emails for ${websiteUrl}:`, error);
   }
 
-  // Generate fallback common pattern emails if no email discovered (e.g. info@domain, contact@domain)
-  if (emails.size === 0 && websiteUrl) {
-    try {
-      let normalized = websiteUrl.trim();
-      if (!/^https?:\/\//i.test(normalized)) {
-        normalized = `https://${normalized}`;
-      }
-      const hostname = new URL(normalized).hostname.replace(/^www\./, '');
-      if (hostname && !hostname.includes('localhost') && hostname !== '127.0.0.1') {
-        emails.add(`contact@${hostname}`);
-        emails.add(`info@${hostname}`);
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  return {
-    emails: Array.from(emails),
-    socials,
-  };
+  // Never invent an address. An empty result is more trustworthy than a guessed mailbox.
+  return { emails: Array.from(emails), socials };
 }

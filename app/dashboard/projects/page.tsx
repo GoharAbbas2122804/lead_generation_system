@@ -4,15 +4,11 @@
 import React, { useState, useEffect } from 'react';
 import {
   FolderKanban,
-  CheckSquare,
-  Square,
-  DollarSign,
   Calendar,
   Plus,
   Loader,
   CheckCircle,
   Briefcase,
-  AlertTriangle,
 } from 'lucide-react';
 
 interface Milestone {
@@ -132,8 +128,8 @@ export default function ClientProjectsPage() {
       } else {
         setErrorMsg(data.error || 'Failed to onboard project.');
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Onboarding failed.');
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Onboarding failed.');
     } finally {
       setSubmitting(false);
     }

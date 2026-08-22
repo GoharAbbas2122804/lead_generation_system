@@ -1,7 +1,7 @@
 // lib/store.ts — Central Lead & Job Data Store (Prisma DB + In-Memory Fallback)
 
 import { db } from './db';
-import { BusinessListing } from './scraper/google-maps-scraper';
+import { BusinessListing, type ScrapeFilters } from './scraper/google-maps-scraper';
 
 export interface ScrapeJobRecord {
   id: string;
@@ -9,8 +9,8 @@ export interface ScrapeJobRecord {
   location: string;
   radius: string;
   businessType: string;
-  filters: any;
-  status: 'pending' | 'running' | 'completed' | 'failed';
+  filters: ScrapeFilters;
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
   resultsCount: number;
   progressMessage?: string;
   startedAt?: string;
@@ -52,9 +52,9 @@ export interface LeadRecord {
 export interface ActivityRecord {
   id: string;
   leadId: string;
-  type: 'email_sent' | 'email_opened' | 'email_replied' | 'note_added' | 'stage_changed' | 'call_made';
+  type: 'email_sent' | 'email_opened' | 'email_clicked' | 'email_replied' | 'note_added' | 'stage_changed' | 'call_made';
   description: string;
-  metadata?: any;
+  metadata?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -71,8 +71,34 @@ export interface ProjectRecord {
 }
 
 // In-Memory fallback store for instant interactive prototyping
-let inMemoryJobs: ScrapeJobRecord[] = [];
-let inMemoryLeads: LeadRecord[] = [
+const inMemoryJobs: ScrapeJobRecord[] = [];
+const jobControllers = new Map<string, AbortController>();
+
+export function registerJobController(id: string, controller: AbortController) {
+  jobControllers.set(id, controller);
+}
+
+export function unregisterJobController(id: string) {
+  jobControllers.delete(id);
+}
+
+export async function cancelScrapeJob(id: string): Promise<boolean> {
+  const controller = jobControllers.get(id);
+  controller?.abort();
+  jobControllers.delete(id);
+  const job = inMemoryJobs.find((item) => item.id === id);
+  if (job) {
+    job.status = 'cancelled';
+    job.progressMessage = 'Cancellation requested.';
+  }
+  try {
+    await db.scrapeJob.update({ where: { id }, data: { status: 'cancelled', completedAt: new Date() } });
+  } catch {
+    // Memory fallback remains authoritative when the database is unavailable.
+  }
+  return Boolean(controller || job);
+}
+const inMemoryLeads: LeadRecord[] = process.env.USE_DEMO_DATA === 'true' ? [
   {
     id: 'lead-1',
     businessName: 'Manhattan Dental Care Studio',
@@ -199,9 +225,9 @@ let inMemoryLeads: LeadRecord[] = [
     createdAt: new Date(Date.now() - 86400000 * 15).toISOString(),
     updatedAt: new Date().toISOString(),
   },
-];
+] : [];
 
-let inMemoryActivities: ActivityRecord[] = [
+const inMemoryActivities: ActivityRecord[] = [
   {
     id: 'act-1',
     leadId: 'lead-5',
@@ -225,7 +251,7 @@ let inMemoryActivities: ActivityRecord[] = [
   },
 ];
 
-let inMemoryProjects: ProjectRecord[] = [
+const inMemoryProjects: ProjectRecord[] = [
   {
     id: 'proj-1',
     leadId: 'lead-5',
@@ -299,19 +325,23 @@ export async function getScrapeJobs(): Promise<ScrapeJobRecord[]> {
   try {
     const dbJobs = await db.scrapeJob.findMany({ orderBy: { createdAt: 'desc' }, take: 20 });
     if (dbJobs.length > 0) {
-      return dbJobs.map((j: any) => ({
+      return dbJobs.map((j) => {
+        const memoryJob = inMemoryJobs.find((item) => item.id === j.id);
+        return {
         id: j.id,
         query: j.query,
         location: j.location || '',
         radius: j.radius || '5km',
         businessType: j.businessType || '',
         filters: j.filters ? JSON.parse(j.filters) : {},
-        status: j.status as any,
+        status: j.status as ScrapeJobRecord['status'],
         resultsCount: j.resultsCount,
+        progressMessage: memoryJob?.progressMessage || undefined,
         startedAt: j.startedAt?.toISOString(),
         completedAt: j.completedAt?.toISOString(),
         createdAt: j.createdAt.toISOString(),
-      }));
+      };
+      });
     }
   } catch {
     // Memory fallback
@@ -322,32 +352,37 @@ export async function getScrapeJobs(): Promise<ScrapeJobRecord[]> {
 
 export async function addScrapedLeads(jobId: string, listings: BusinessListing[]): Promise<LeadRecord[]> {
   const added: LeadRecord[] = [];
+  const existing = await getLeads();
+  const seen = new Set(existing.map((lead) => `${lead.businessName.toLowerCase()}|${lead.address.toLowerCase()}`));
 
   for (const listing of listings) {
-    const email = listing.emails[0] || `contact@${listing.website ? new URL(listing.website.startsWith('http') ? listing.website : `https://${listing.website}`).hostname.replace(/^www\./, '') : 'business.com'}`;
+    const duplicateKey = `${listing.name.trim().toLowerCase()}|${(listing.address || '').trim().toLowerCase()}`;
+    if (seen.has(duplicateKey)) continue;
+    seen.add(duplicateKey);
+    const email = listing.emails[0] || '';
 
     const newLead: LeadRecord = {
       id: `lead_${Date.now()}_${Math.random().toString(36).substring(7)}`,
       businessName: listing.name,
       category: listing.category || 'Local Business',
       address: listing.address,
-      city: listing.city || 'Manhattan',
-      state: listing.state || 'NY',
+      city: listing.city || '',
+      state: listing.state || '',
       country: 'USA',
       phone: listing.phone || '',
       website: listing.website || '',
       email,
-      emails: listing.emails.length > 0 ? listing.emails : [email],
-      rating: listing.rating || 4.5,
-      reviewCount: listing.reviews || 10,
+      emails: listing.emails,
+      rating: Number.isFinite(listing.rating) ? listing.rating : 0,
+      reviewCount: Number.isFinite(listing.reviews) ? listing.reviews : 0,
       mapsUrl: listing.mapsUrl || '',
-      operatingHours: listing.operatingHours || 'Mon-Fri 9am-5pm',
+      operatingHours: listing.operatingHours || '',
       stage: 'new',
       tags: ['Google Maps Scraped', listing.rating >= 4.7 ? 'High Rating' : 'Standard'],
       notes: `Scraped via query job ${jobId}`,
-      leadScore: Math.min(100, Math.floor((listing.rating || 4) * 15 + Math.min(listing.reviews || 0, 50))),
+      leadScore: Math.min(100, Math.max(0, Math.floor((listing.rating || 0) * 15 + Math.min(listing.reviews || 0, 50)))),
       source: 'google_maps',
-      isEmailVerified: true,
+      isEmailVerified: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       linkedin: listing.socials?.linkedin || '',
@@ -396,11 +431,31 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
   return added;
 }
 
+function parseJson<T>(value: string | null | undefined, fallback: T): T {
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function updateLead(id: string, updates: Partial<Pick<LeadRecord, 'stage' | 'notes'>>): Promise<LeadRecord | null> {
+  const memoryIndex = inMemoryLeads.findIndex((lead) => lead.id === id);
+  if (memoryIndex !== -1) inMemoryLeads[memoryIndex] = { ...inMemoryLeads[memoryIndex], ...updates, updatedAt: new Date().toISOString() };
+  try {
+    const saved = await db.lead.update({ where: { id }, data: updates });
+    return { id: saved.id, businessName: saved.businessName, category: saved.category || '', address: saved.address || '', city: saved.city || '', state: saved.state || '', country: saved.country || 'USA', phone: saved.phone || '', website: saved.website || '', email: saved.email || '', emails: parseJson(saved.emails, []), rating: saved.rating || 0, reviewCount: saved.reviewCount || 0, mapsUrl: saved.mapsUrl || '', operatingHours: saved.operatingHours || '', stage: saved.stage as LeadRecord['stage'], tags: parseJson(saved.tags, []), notes: saved.notes || '', leadScore: saved.leadScore || 0, source: saved.source, isEmailVerified: saved.isEmailVerified, lastContactedAt: saved.lastContactedAt?.toISOString(), createdAt: saved.createdAt.toISOString(), updatedAt: saved.updatedAt.toISOString(), linkedin: saved.linkedin || '', facebook: saved.facebook || '', instagram: saved.instagram || '', twitter: saved.twitter || '' };
+  } catch {
+    return memoryIndex === -1 ? null : inMemoryLeads[memoryIndex] || null;
+  }
+}
+
 export async function getLeads(): Promise<LeadRecord[]> {
   try {
     const dbLeads = await db.lead.findMany({ orderBy: { createdAt: 'desc' } });
     if (dbLeads.length > 0) {
-      return dbLeads.map((l: any) => ({
+      return dbLeads.map((l) => ({
         id: l.id,
         businessName: l.businessName,
         category: l.category || '',
@@ -411,13 +466,13 @@ export async function getLeads(): Promise<LeadRecord[]> {
         phone: l.phone || '',
         website: l.website || '',
         email: l.email || '',
-        emails: l.emails ? JSON.parse(l.emails) : [],
+        emails: parseJson(l.emails, []),
         rating: l.rating || 0,
         reviewCount: l.reviewCount || 0,
         mapsUrl: l.mapsUrl || '',
         operatingHours: l.operatingHours || '',
-        stage: l.stage as any,
-        tags: l.tags ? JSON.parse(l.tags) : [],
+        stage: l.stage as LeadRecord['stage'],
+        tags: parseJson(l.tags, []),
         notes: l.notes || '',
         leadScore: l.leadScore,
         source: l.source,
@@ -469,17 +524,33 @@ export async function addActivity(activity: Omit<ActivityRecord, 'id' | 'created
     createdAt: new Date().toISOString(),
   };
   inMemoryActivities.unshift(newAct);
+  try {
+    const saved = await db.activity.create({ data: { leadId: activity.leadId || null, type: activity.type, description: activity.description, metadata: activity.metadata ? JSON.stringify(activity.metadata) : undefined } });
+    newAct.id = saved.id;
+    newAct.createdAt = saved.createdAt.toISOString();
+  } catch {
+    // Memory fallback remains available for local prototyping.
+  }
   return newAct;
 }
 
 export async function getActivities(leadId?: string): Promise<ActivityRecord[]> {
-  if (leadId) {
-    return inMemoryActivities.filter((a) => a.leadId === leadId);
+  try {
+    const dbActivities = await db.activity.findMany({ where: leadId ? { leadId } : undefined, orderBy: { createdAt: 'desc' }, take: 100 });
+    if (dbActivities.length > 0) return dbActivities.map((activity) => ({ id: activity.id, leadId: activity.leadId || '', type: activity.type as ActivityRecord['type'], description: activity.description, metadata: activity.metadata ? JSON.parse(activity.metadata) : undefined, createdAt: activity.createdAt.toISOString() }));
+  } catch {
+    // Memory fallback.
   }
-  return inMemoryActivities;
+  return leadId ? inMemoryActivities.filter((activity) => activity.leadId === leadId) : inMemoryActivities;
 }
 
 export async function getProjects(): Promise<ProjectRecord[]> {
+  try {
+    const dbProjects = await db.project.findMany({ orderBy: { createdAt: 'desc' } });
+    if (dbProjects.length > 0) return dbProjects.map((project) => ({ id: project.id, leadId: project.leadId || undefined, name: project.name, status: project.status as ProjectRecord['status'], value: project.value || 0, startDate: project.startDate?.toISOString(), dueDate: project.dueDate?.toISOString(), milestones: parseJson(project.milestones, []), createdAt: project.createdAt.toISOString() }));
+  } catch {
+    // Memory fallback.
+  }
   return inMemoryProjects;
 }
 
@@ -490,6 +561,12 @@ export async function createProject(projectData: Omit<ProjectRecord, 'id' | 'cre
     createdAt: new Date().toISOString(),
   };
   inMemoryProjects.unshift(newProj);
+  try {
+    const saved = await db.project.create({ data: { leadId: newProj.leadId, name: newProj.name, status: newProj.status, value: newProj.value, startDate: newProj.startDate ? new Date(newProj.startDate) : undefined, dueDate: newProj.dueDate ? new Date(newProj.dueDate) : undefined, milestones: JSON.stringify(newProj.milestones) } });
+    newProj.id = saved.id;
+  } catch {
+    // Memory fallback.
+  }
   return newProj;
 }
 
@@ -497,6 +574,11 @@ export async function updateProject(id: string, updates: Partial<ProjectRecord>)
   const idx = inMemoryProjects.findIndex((p) => p.id === id);
   if (idx !== -1) {
     inMemoryProjects[idx] = { ...inMemoryProjects[idx], ...updates } as ProjectRecord;
+    try {
+      await db.project.update({ where: { id }, data: { name: updates.name, status: updates.status, value: updates.value, startDate: updates.startDate ? new Date(updates.startDate) : undefined, dueDate: updates.dueDate ? new Date(updates.dueDate) : undefined, milestones: updates.milestones ? JSON.stringify(updates.milestones) : undefined } });
+    } catch {
+      // Memory fallback.
+    }
     return inMemoryProjects[idx];
   }
   return null;

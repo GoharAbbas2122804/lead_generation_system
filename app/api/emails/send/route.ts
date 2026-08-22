@@ -42,7 +42,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: true, result });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Email dispatch failed.' }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Email dispatch failed.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

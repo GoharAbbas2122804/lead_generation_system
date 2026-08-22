@@ -33,7 +33,7 @@ async function testZoomLevelCalculator() {
   console.log('\n--- Test 2: Radius-to-Zoom Mapping ---');
   // Use public/private method test
   const scraper = new GoogleMapsScraper({ location: 'Dallas, TX', businessType: 'Dentist' });
-  const calculateZoom = (scraper as any).calculateZoomLevel.bind(scraper);
+  const calculateZoom = (scraper as unknown as { calculateZoomLevel: (radius?: string) => number }).calculateZoomLevel.bind(scraper);
 
   const testCases = [
     { radius: '1 mile', expectedMin: 14, expectedMax: 16 },
@@ -67,11 +67,11 @@ async function testParallelEmailDiscovery() {
   console.log(`Finished in ${duration}ms`);
   console.log(`Discovered Emails: ${JSON.stringify(res.emails)}`);
   console.log(`Discovered Socials: ${JSON.stringify(res.socials)}`);
-  // Expect fallback emails at least (contact@example.com, info@example.com)
-  if (res.emails.includes('info@example.com')) {
-    console.log('✅ Parallel Email Discovery validation passed!');
+  // Example domains should not produce fabricated contact addresses.
+  if (!res.emails.includes('info@example.com') && !res.emails.includes('contact@example.com')) {
+    console.log('✅ Email discovery did not fabricate fallback addresses.');
   } else {
-    console.error('❌ Expected fallback email address info@example.com not found.');
+    console.error('❌ Email discovery returned a fabricated fallback address.');
   }
 }
 

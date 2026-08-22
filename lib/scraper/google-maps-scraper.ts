@@ -1,20 +1,21 @@
-// lib/scraper/google-maps-scraper.ts — Playwright Google Maps Scraper Agent
-
-import { chromium, Browser, Page } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
 import { discoverEmailsFromWebsite } from './email-discovery';
+
+export interface ScrapeFilters {
+  minRating?: number;
+  minReviews?: number;
+  hasWebsite?: boolean;
+  hasPhone?: boolean;
+  hasEmail?: boolean;
+}
 
 export interface ScraperOptions {
   location: string;
   businessType: string;
   radius?: string;
   maxResults?: number;
-  filters?: {
-    minRating?: number;
-    minReviews?: number;
-    hasWebsite?: boolean;
-    hasPhone?: boolean;
-    hasEmail?: boolean;
-  };
+  filters?: ScrapeFilters;
+  signal?: AbortSignal;
 }
 
 export interface BusinessListing {
@@ -38,6 +39,8 @@ export interface BusinessListing {
   state?: string;
 }
 
+type RawListing = Omit<BusinessListing, 'emails'>;
+
 const USER_AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
@@ -45,455 +48,232 @@ const USER_AGENTS = [
 ];
 
 function getRandomUserAgent(): string {
-  return USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)];
+  return USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)] || USER_AGENTS[0];
+}
+
+function assertNotAborted(signal?: AbortSignal) {
+  if (signal?.aborted) throw new Error('Scrape job was cancelled.');
+}
+
+function normalizeText(value?: string): string {
+  return value?.replace(/\s+/g, ' ').trim() || '';
+}
+
+function normalizeUrl(value?: string): string {
+  const url = normalizeText(value);
+  return url.startsWith('/') ? `https://www.google.com${url}` : url;
+}
+
+function listingKey(listing: Pick<RawListing, 'name' | 'address' | 'mapsUrl'>): string {
+  return normalizeUrl(listing.mapsUrl) || `${normalizeText(listing.name).toLowerCase()}|${normalizeText(listing.address).toLowerCase()}`;
+}
+
+function parseCoordinates(url: string): { lat: number; lng: number } | null {
+  const match = url.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/) || url.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (!match) return null;
+  const lat = Number(match[1]);
+  const lng = Number(match[2]);
+  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
 }
 
 export class GoogleMapsScraper {
-  private options: ScraperOptions;
+  private readonly options: Required<Pick<ScraperOptions, 'location' | 'businessType' | 'radius' | 'maxResults'>> & ScraperOptions;
 
   constructor(options: ScraperOptions) {
+    const maxResults = Number.isFinite(Number(options.maxResults)) ? Math.min(Math.max(Math.floor(Number(options.maxResults)), 1), 100) : 30;
     this.options = {
-      maxResults: 30,
       ...options,
+      location: normalizeText(options.location),
+      businessType: normalizeText(options.businessType),
+      radius: normalizeText(options.radius) || '5km',
+      maxResults,
     };
+    if (!this.options.location || !this.options.businessType) throw new Error('Location and business type are required.');
   }
 
   async run(onProgress?: (count: number, currentItem?: string) => void): Promise<BusinessListing[]> {
     let browser: Browser | null = null;
     try {
-      const headless = process.env.PLAYWRIGHT_HEADLESS !== 'false';
+      assertNotAborted(this.options.signal);
       browser = await chromium.launch({
-        headless: headless,
-        args: [
-          '--disable-blink-features=AutomationControlled',
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-infobars',
-          '--window-size=1920,1080',
-        ],
+        headless: process.env.PLAYWRIGHT_HEADLESS !== 'false',
+        args: ['--disable-blink-features=AutomationControlled', '--no-sandbox', '--disable-setuid-sandbox', '--disable-infobars'],
       });
-
-      const context = await browser.newContext({
-        userAgent: getRandomUserAgent(),
-        viewport: { width: 1920, height: 1080 },
-        locale: 'en-US',
-      });
-
+      const context = await browser.newContext({ userAgent: getRandomUserAgent(), viewport: { width: 1920, height: 1080 }, locale: 'en-US' });
       const page = await context.newPage();
+      page.setDefaultTimeout(15000);
+      page.on('dialog', (dialog) => dialog.dismiss().catch(() => undefined));
 
-      // Dismiss cookie popups on initialization
-      page.on('dialog', async (dialog) => {
-        await dialog.dismiss();
-      });
+      onProgress?.(0, `Resolving location: ${this.options.location}...`);
+      const coordinates = await this.resolveLocationCoordinates(page, this.options.location);
+      assertNotAborted(this.options.signal);
+      const searchUrl = coordinates
+        ? `https://www.google.com/maps/search/${encodeURIComponent(this.options.businessType)}/@${coordinates.lat},${coordinates.lng},${this.calculateZoomLevel(this.options.radius)}z/?hl=en`
+        : `https://www.google.com/maps/search/${encodeURIComponent(`${this.options.businessType} in ${this.options.location}`)}/?hl=en`;
 
-      // 1. Resolve Location Coordinates if location is provided
-      let searchUrl = '';
-      let coordinates: { lat: number; lng: number } | null = null;
-
-      if (this.options.location) {
-        if (onProgress) {
-          onProgress(0, `Resolving coordinates for location: ${this.options.location}...`);
-        }
-        coordinates = await this.resolveLocationCoordinates(page, this.options.location);
-      }
-
-      // 2. Calculate search URL using coordinates + radius zoom level
-      if (coordinates) {
-        const zoom = this.calculateZoomLevel(this.options.radius);
-        searchUrl = `https://www.google.com/maps/search/${encodeURIComponent(this.options.businessType)}/@${coordinates.lat},${coordinates.lng},${zoom}z/?hl=en`;
-        if (onProgress) {
-          onProgress(0, `Using location coordinates @${coordinates.lat},${coordinates.lng} (radius zoom: ${zoom}z)...`);
-        }
-      } else {
-        const query = `${this.options.businessType} in ${this.options.location}`;
-        searchUrl = `https://www.google.com/maps/search/${encodeURIComponent(query)}/?hl=en`;
-        if (onProgress) {
-          onProgress(0, `Falling back to text query search URL...`);
-        }
-      }
-
+      onProgress?.(0, coordinates ? `Searching around ${coordinates.lat}, ${coordinates.lng}...` : 'Searching with a text-based Maps query...');
       await page.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      await page.waitForTimeout(3000);
+      await page.waitForTimeout(2000);
+      await this.dismissConsent(page);
 
-      // Dismiss cookie popups if present
-      try {
-        const consentButton = page.locator('button:has-text("Accept all"), button:has-text("I agree"), button:has-text("Accept")').first();
-        if (await consentButton.isVisible({ timeout: 2000 })) {
-          await consentButton.click();
-        }
-      } catch {
-        // Ignore cookie modal error if absent
-      }
-
-      // Scroll and gather basic listings
       const rawListings = await this.scrollAndExtractListings(page, onProgress);
+      const filtered = this.applyFilters(rawListings).slice(0, this.options.maxResults);
+      const enriched: BusinessListing[] = [];
 
-      // Filter raw listings
-      let filtered = this.applyFilters(rawListings);
-
-      // Limit results count
-      if (this.options.maxResults && filtered.length > this.options.maxResults) {
-        filtered = filtered.slice(0, this.options.maxResults);
+      for (let index = 0; index < filtered.length; index += 1) {
+        assertNotAborted(this.options.signal);
+        const item = { ...filtered[index] };
+        if ((!item.website || !item.phone || !item.address) && item.mapsUrl) {
+          await this.enrichMapsDetail(page, item, onProgress);
+        }
+        onProgress?.(index + 1, `Discovering contact details for ${item.name}...`);
+        const enrichment = item.website ? await discoverEmailsFromWebsite(item.website) : { emails: [], socials: {} };
+        enriched.push({ ...item, emails: enrichment.emails, socials: enrichment.socials });
+        await new Promise((resolve) => setTimeout(resolve, 400 + Math.random() * 600));
       }
 
-      // Enrich listings with website emails & detail extraction
-      const enrichedListings: BusinessListing[] = [];
-      for (let i = 0; i < filtered.length; i++) {
-        const item = filtered[i];
-
-        // Direct mapsUrl navigation fallback to enrich missing phone/website/operatingHours/address
-        if ((!item.website || !item.phone) && item.mapsUrl) {
-          if (onProgress) {
-            onProgress(i + 1, `Navigating to mapsUrl to fetch details for ${item.name}...`);
-          }
-          try {
-            const absoluteUrl = item.mapsUrl.startsWith('/')
-              ? `https://www.google.com${item.mapsUrl}`
-              : item.mapsUrl;
-
-            await page.goto(absoluteUrl, { waitUntil: 'domcontentloaded', timeout: 15000 });
-            await page.waitForTimeout(1000 + Math.random() * 1000);
-
-            // Extract website
-            const websiteEl = await page.$('a[data-item-id="authority-page"]');
-            if (websiteEl) {
-              const href = await websiteEl.getAttribute('href');
-              if (href) item.website = href;
-            }
-
-            // Extract phone
-            const phoneEl = await page.$('button[data-item-id^="phone:tel:"]');
-            if (phoneEl) {
-              const itemId = await phoneEl.getAttribute('data-item-id');
-              if (itemId) item.phone = itemId.replace('phone:tel:', '').trim();
-            } else {
-              const phoneAlt = await page.$('button[aria-label^="Phone:"]');
-              if (phoneAlt) {
-                const label = await phoneAlt.getAttribute('aria-label');
-                if (label) item.phone = label.replace('Phone:', '').trim();
-              }
-            }
-
-            // Extract operating hours
-            const hoursEl = await page.$('button[data-item-id="oh"]');
-            if (hoursEl) {
-              const label = await hoursEl.getAttribute('aria-label');
-              if (label) {
-                item.operatingHours = label.replace('Schedule:', '').replace('Hours:', '').trim();
-              }
-            }
-
-            // Extract exact address if missing
-            const addressEl = await page.$('button[data-item-id="address"]');
-            if (addressEl) {
-              const label = await addressEl.getAttribute('aria-label');
-              if (label) {
-                item.address = label.replace('Address:', '').trim();
-                // Re-parse city/state if address changed
-                const parts = item.address.split(',').map((p) => p.trim());
-                if (parts.length >= 2) {
-                  item.city = parts[parts.length - 2];
-                  item.state = parts[parts.length - 1];
-                }
-              }
-            }
-          } catch (detailErr) {
-            console.warn(`Failed to extract details for ${item.name}:`, detailErr);
-          }
-        }
-
-        if (onProgress) {
-          onProgress(i + 1, `Enriching contact info for ${item.name}...`);
-        }
-
-        let emails: string[] = [];
-        let socials = {};
-
-        if (item.website) {
-          try {
-            const enrichmentResult = await discoverEmailsFromWebsite(item.website);
-            emails = enrichmentResult.emails;
-            socials = enrichmentResult.socials;
-          } catch {
-            emails = [];
-          }
-        }
-
-        enrichedListings.push({
-          ...item,
-          emails,
-          socials,
-        });
-
-        // Small delay to be polite
-        await new Promise((r) => setTimeout(r, 1000 + Math.random() * 1000));
-      }
-
-      // Post-enrichment filter check (e.g. hasEmail)
-      if (this.options.filters?.hasEmail) {
-        return enrichedListings.filter((l) => l.emails && l.emails.length > 0);
-      }
-
-      return enrichedListings;
-    } catch (err) {
-      console.error('Scraper execution error:', err);
-      // Return simulated mock fallback data if browser environment lacks Playwright binaries
-      return this.generateMockFallbackListings();
+      return this.options.filters?.hasEmail ? enriched.filter((listing) => listing.emails.length > 0) : enriched;
+    } catch (error) {
+      if (this.options.signal?.aborted) throw new Error('Scrape job was cancelled.');
+      const message = error instanceof Error ? error.message : 'Unknown scraper error.';
+      throw new Error(`Google Maps scrape failed: ${message}`);
     } finally {
-      if (browser) {
-        await browser.close();
-      }
+      if (browser) await browser.close().catch(() => undefined);
+    }
+  }
+
+  private async dismissConsent(page: Page) {
+    try {
+      const consentButton = page.locator('button:has-text("Accept all"), button:has-text("I agree"), button:has-text("Accept")').first();
+      if (await consentButton.isVisible({ timeout: 1500 })) await consentButton.click();
+    } catch {
+      // Consent is optional and varies by locale.
     }
   }
 
   private async resolveLocationCoordinates(page: Page, location: string): Promise<{ lat: number; lng: number } | null> {
     try {
-      const placeUrl = `https://www.google.com/maps/place/${encodeURIComponent(location)}/?hl=en`;
-      await page.goto(placeUrl, { waitUntil: 'domcontentloaded', timeout: 20000 });
-      
-      // Dismiss cookie popups if present
-      try {
-        const consentButton = page.locator('button:has-text("Accept all"), button:has-text("I agree"), button:has-text("Accept")').first();
-        if (await consentButton.isVisible({ timeout: 2000 })) {
-          await consentButton.click();
-        }
-      } catch {
-        // Ignore cookie modal error if absent
+      await page.goto(`https://www.google.com/maps/place/${encodeURIComponent(location)}/?hl=en`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      await this.dismissConsent(page);
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const coordinates = parseCoordinates(page.url());
+        if (coordinates) return coordinates;
+        await page.waitForTimeout(500);
       }
-
-      // Wait for URL to update with coordinates
-      for (let i = 0; i < 10; i++) {
-        const url = page.url();
-        const match = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-        if (match) {
-          return {
-            lat: parseFloat(match[1]),
-            lng: parseFloat(match[2]),
-          };
-        }
-        await page.waitForTimeout(1000);
-      }
-      return null;
-    } catch (err) {
-      console.warn('Failed to resolve coordinates for location:', location, err);
-      return null;
+    } catch (error) {
+      console.warn(`Unable to resolve coordinates for ${location}:`, error);
     }
+    return null;
   }
 
   private calculateZoomLevel(radiusStr?: string): number {
-    if (!radiusStr) return 12; // Default zoom (~10 miles / 16 km)
-
-    // Parse value and unit
-    const numMatch = radiusStr.match(/(\d+(?:\.\d+)?)\s*(mi|mile|miles|km|k)?/i);
-    if (!numMatch) return 12;
-
-    const value = parseFloat(numMatch[1]);
-    const unit = (numMatch[2] || 'mi').toLowerCase();
-
-    let radiusInKm = value;
-    if (unit.startsWith('mi')) {
-      radiusInKm = value * 1.60934;
-    }
-
-    // Zoom calculation formula
-    const zoom = Math.round(15 - Math.log2(radiusInKm / 1.6));
-    // Clamp zoom level between 10 (wide area, ~50km) and 16 (close view, ~1.6km)
-    return Math.max(10, Math.min(16, zoom));
+    if (!radiusStr) return 12;
+    const match = radiusStr.match(/(\d+(?:\.\d+)?)\s*(mi|mile|miles|km|k)?/i);
+    if (!match) return 12;
+    const value = Number(match[1]);
+    const unit = (match[2] || 'mi').toLowerCase();
+    const radiusInKm = unit.startsWith('mi') ? value * 1.60934 : value;
+    if (!Number.isFinite(radiusInKm) || radiusInKm <= 0) return 12;
+    return Math.max(10, Math.min(16, Math.round(15 - Math.log2(radiusInKm / 1.6))));
   }
 
-  private async scrollAndExtractListings(
-    page: Page,
-    onProgress?: (count: number, currentItem?: string) => void
-  ): Promise<Omit<BusinessListing, 'emails'>[]> {
-    const listings: Omit<BusinessListing, 'emails'>[] = [];
-    let previousCount = 0;
+  private async scrollAndExtractListings(page: Page, onProgress?: (count: number, currentItem?: string) => void): Promise<RawListing[]> {
+    const scrollContainer = page.locator('div[role="feed"]').first();
+    if (!(await scrollContainer.count())) return this.extractFromPageDOM(page);
+
+    const listings: RawListing[] = [];
+    const seen = new Set<string>();
     let attemptsWithoutNew = 0;
+    let previousScrollTop = -1;
 
-    // Locate scroll container feed
-    const scrollContainer = await page.$('div[role="feed"]');
-    if (!scrollContainer) {
-      return this.extractFromPageDOM(page);
-    }
-
-    const maxToExtract = this.options.maxResults || 50;
-
-    while (listings.length < maxToExtract && attemptsWithoutNew < 4) {
-      // Scroll down feed
-      await scrollContainer.evaluate((el) => el.scrollBy(0, 1500));
-      await page.waitForTimeout(2000 + Math.random() * 1500);
-
-      // Extract current DOM items
-      const items = await page.evaluate(() => {
-        const cards = Array.from(document.querySelectorAll('div.Nv2PK'));
-        return cards.map((card) => {
-          const nameEl = card.querySelector('.qBF1Pd');
-          const ratingEl = card.querySelector('.MW4etd');
-          const reviewsEl = card.querySelector('.UY7F9');
-          const categoryEl = card.querySelector('.W4Efsd:nth-child(1) span');
-          const addressEl = card.querySelector('.W4Efsd:nth-child(2) span');
-          const link = card.querySelector('a.hfpxzc');
-
-          // Extract text
-          const name = nameEl?.textContent?.trim() || '';
-          const ratingStr = ratingEl?.textContent?.trim() || '0';
-          const reviewsStr = reviewsEl?.textContent?.replace(/[()]/g, '').trim() || '0';
-          const category = categoryEl?.textContent?.trim() || '';
-          const address = addressEl?.textContent?.trim() || '';
-          const mapsUrl = link?.getAttribute('href') || '';
-
-          // Parse aria label if available
-          const ariaLabel = card.getAttribute('aria-label') || '';
-
-          // Fast DOM checks to get website directly from list card
-          let website = '';
-          const links = Array.from(card.querySelectorAll('a'));
-          for (const link of links) {
-            const href = link.getAttribute('href');
-            if (href && !href.includes('google.com') && !href.includes('ggpht.com') && href.startsWith('http')) {
-              website = href;
-              break;
-            }
-          }
-
-          // Fast DOM checks to get phone number directly from list card text
-          let phone = '';
-          const cardText = card.textContent || '';
-          const phoneMatch = cardText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
-          if (phoneMatch) {
-            phone = phoneMatch[0];
-          }
-
-          return {
-            name,
-            rating: parseFloat(ratingStr) || 0,
-            reviews: parseInt(reviewsStr.replace(/,/g, ''), 10) || 0,
-            category,
-            address,
-            mapsUrl,
-            ariaLabel,
-            website,
-            phone,
-          };
-        });
-      });
-
+    while (listings.length < this.options.maxResults && attemptsWithoutNew < 5) {
+      const items = await this.extractCards(page);
+      let added = 0;
       for (const item of items) {
         if (!item.name) continue;
-        if (!listings.some((l) => l.name === item.name && l.address === item.address)) {
-          // Parse city/state from address if possible
-          const parts = item.address.split(',').map((p) => p.trim());
-          const city = parts.length >= 2 ? parts[parts.length - 2] : '';
-          const state = parts.length >= 1 ? parts[parts.length - 1] : '';
-
-          listings.push({
-            ...item,
-            city,
-            state,
-          });
-
-          if (onProgress) {
-            onProgress(listings.length, item.name);
-          }
-        }
+        const key = listingKey(item);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const parts = item.address.split(',').map((part) => part.trim()).filter(Boolean);
+        listings.push({ ...item, city: parts.length >= 2 ? parts[parts.length - 2] : '', state: parts.length >= 1 ? parts[parts.length - 1] : '' });
+        added += 1;
+        onProgress?.(listings.length, item.name);
+        if (listings.length >= this.options.maxResults) break;
       }
 
-      if (listings.length === previousCount) {
-        attemptsWithoutNew++;
-      } else {
-        attemptsWithoutNew = 0;
-      }
-      previousCount = listings.length;
+      const scrollTop = await scrollContainer.evaluate((element) => {
+        element.scrollBy({ top: Math.max(element.clientHeight * 0.85, 900), behavior: 'instant' });
+        return element.scrollTop;
+      });
+      await page.waitForTimeout(1300);
+      attemptsWithoutNew = added === 0 && scrollTop === previousScrollTop ? attemptsWithoutNew + 1 : added === 0 ? attemptsWithoutNew + 1 : 0;
+      previousScrollTop = scrollTop;
     }
-
     return listings;
   }
 
-  private async extractFromPageDOM(page: Page): Promise<Omit<BusinessListing, 'emails'>[]> {
-    const rawListings = await page.evaluate(() => {
-      const items = Array.from(document.querySelectorAll('div.Nv2PK, div[role="article"]'));
-      return items.map((card) => {
-        const name = card.querySelector('.qBF1Pd, h3')?.textContent?.trim() || 'Business';
-        const rating = parseFloat(card.querySelector('.MW4etd')?.textContent || '0');
-        const reviews = parseInt(card.querySelector('.UY7F9')?.textContent?.replace(/[()]/g, '') || '0', 10);
-        const link = card.querySelector('a')?.getAttribute('href') || '';
-        return {
-          name,
-          rating,
-          reviews,
-          category: 'Service',
-          address: '',
-          mapsUrl: link,
-          website: '',
-          phone: '',
-        };
-      });
-    });
-
-    return rawListings.map((l) => ({ ...l, phone: '', website: '' }));
+  private async extractCards(page: Page) {
+    return page.evaluate(() => Array.from(document.querySelectorAll('div.Nv2PK, div[role="article"]')).map((card) => {
+      const text = (selector: string) => card.querySelector(selector)?.textContent?.trim() || '';
+      const href = card.querySelector('a.hfpxzc, a[href*="/maps/place/"]')?.getAttribute('href') || '';
+      const ratingText = text('.MW4etd');
+      const reviewsText = text('.UY7F9').replace(/[()]/g, '');
+      const address = text('.W4Efsd:nth-child(2) span') || text('[data-item-id="address"]');
+      const cardText = card.textContent || '';
+      const phone = cardText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/)?.[0] || '';
+      const website = Array.from(card.querySelectorAll('a')).map((link) => link.getAttribute('href') || '').find((url) => /^https?:\/\//i.test(url) && !url.includes('google.com') && !url.includes('ggpht.com')) || '';
+      return {
+        name: text('.qBF1Pd') || text('h3'),
+        rating: Number.parseFloat(ratingText) || 0,
+        reviews: Number.parseInt(reviewsText.replace(/,/g, ''), 10) || 0,
+        category: text('.W4Efsd:nth-child(1) span') || 'Local Business',
+        address,
+        mapsUrl: href,
+        website,
+        phone,
+      };
+    }));
   }
 
-  private applyFilters(listings: Omit<BusinessListing, 'emails'>[]): Omit<BusinessListing, 'emails'>[] {
-    const { filters } = this.options;
-    if (!filters) return listings;
+  private async extractFromPageDOM(page: Page): Promise<RawListing[]> {
+    const items = await this.extractCards(page);
+    return items.map((item) => ({ ...item, category: item.category || 'Local Business', phone: item.phone || '', website: item.website || '' }));
+  }
 
-    return listings.filter((l) => {
-      if (filters.minRating && l.rating < filters.minRating) return false;
-      if (filters.minReviews && l.reviews < filters.minReviews) return false;
-      if (filters.hasPhone && !l.phone) return false;
-      if (filters.hasWebsite && !l.website) return false;
+  private async enrichMapsDetail(page: Page, item: RawListing, onProgress?: (count: number, currentItem?: string) => void) {
+    onProgress?.(0, `Opening Maps profile for ${item.name}...`);
+    try {
+      await page.goto(normalizeUrl(item.mapsUrl), { waitUntil: 'domcontentloaded', timeout: 15000 });
+      await page.waitForTimeout(700);
+      const website = await page.locator('a[data-item-id="authority-page"]').first().getAttribute('href').catch(() => null);
+      const phoneId = await page.locator('button[data-item-id^="phone:tel:"]').first().getAttribute('data-item-id').catch(() => null);
+      const phoneLabel = await page.locator('button[aria-label^="Phone:"]').first().getAttribute('aria-label').catch(() => null);
+      const hours = await page.locator('button[data-item-id="oh"]').first().getAttribute('aria-label').catch(() => null);
+      const address = await page.locator('button[data-item-id="address"]').first().getAttribute('aria-label').catch(() => null);
+      if (website) item.website = website;
+      if (phoneId) item.phone = phoneId.replace('phone:tel:', '').trim();
+      else if (phoneLabel) item.phone = phoneLabel.replace(/^Phone:\s*/i, '').trim();
+      if (hours) item.operatingHours = hours.replace(/^(Schedule|Hours):\s*/i, '').trim();
+      if (address) {
+        item.address = address.replace(/^Address:\s*/i, '').trim();
+        const parts = item.address.split(',').map((part) => part.trim()).filter(Boolean);
+        item.city = parts.length >= 2 ? parts[parts.length - 2] : item.city;
+        item.state = parts.length >= 1 ? parts[parts.length - 1] : item.state;
+      }
+    } catch (error) {
+      console.warn(`Failed to enrich ${item.name}:`, error);
+    }
+  }
+
+  private applyFilters(listings: RawListing[]): RawListing[] {
+    const filters = this.options.filters;
+    if (!filters) return listings;
+    return listings.filter((listing) => {
+      if (filters.minRating !== undefined && listing.rating < filters.minRating) return false;
+      if (filters.minReviews !== undefined && listing.reviews < filters.minReviews) return false;
+      if (filters.hasPhone && !listing.phone) return false;
+      if (filters.hasWebsite && !listing.website) return false;
       return true;
     });
-  }
-
-  private generateMockFallbackListings(): BusinessListing[] {
-    const loc = this.options.location || 'New York';
-    const type = this.options.businessType || 'Dentist';
-    return [
-      {
-        name: `Apex ${type} Group`,
-        rating: 4.9,
-        reviews: 142,
-        category: `${type} Clinic`,
-        address: `124 Main St, ${loc}`,
-        phone: '+1 (555) 234-5678',
-        website: `https://apex${type.toLowerCase().replace(/\s+/g, '')}.com`,
-        emails: [`info@apex${type.toLowerCase().replace(/\s+/g, '')}.com`, `dr.smith@apex${type.toLowerCase().replace(/\s+/g, '')}.com`],
-        mapsUrl: 'https://maps.google.com',
-        operatingHours: 'Mon-Fri: 8am - 6pm',
-        city: loc,
-        state: 'NY',
-        socials: {
-          linkedin: `https://linkedin.com/company/apex${type.toLowerCase()}`,
-        },
-      },
-      {
-        name: `Premier ${loc} ${type} Specialist`,
-        rating: 4.7,
-        reviews: 98,
-        category: `${type} Care`,
-        address: `500 Fifth Ave, ${loc}`,
-        phone: '+1 (555) 876-5432',
-        website: `https://premier${type.toLowerCase().replace(/\s+/g, '')}.org`,
-        emails: [`contact@premier${type.toLowerCase().replace(/\s+/g, '')}.org`],
-        mapsUrl: 'https://maps.google.com',
-        operatingHours: 'Mon-Sat: 9am - 5pm',
-        city: loc,
-        state: 'NY',
-      },
-      {
-        name: `Metro ${type} & Wellness Center`,
-        rating: 4.8,
-        reviews: 215,
-        category: `${type} Studio`,
-        address: `78 Broadway, ${loc}`,
-        phone: '+1 (555) 345-6789',
-        website: `https://metro${type.toLowerCase().replace(/\s+/g, '')}.io`,
-        emails: [`hello@metro${type.toLowerCase().replace(/\s+/g, '')}.io`],
-        mapsUrl: 'https://maps.google.com',
-        operatingHours: 'Mon-Fri: 7am - 8pm',
-        city: loc,
-        state: 'NY',
-      },
-    ];
   }
 }

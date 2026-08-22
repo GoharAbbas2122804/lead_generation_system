@@ -21,7 +21,8 @@ export async function POST(req: Request) {
     );
 
     return NextResponse.json({ success: true, draft });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to generate AI cold email draft.' }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to generate AI cold email draft.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
