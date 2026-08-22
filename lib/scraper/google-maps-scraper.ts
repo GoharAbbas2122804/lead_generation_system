@@ -201,10 +201,7 @@ export class GoogleMapsScraper {
         if (listings.length >= this.options.maxResults) break;
       }
 
-      const scrollTop = await scrollContainer.evaluate((element) => {
-        element.scrollBy({ top: Math.max(element.clientHeight * 0.85, 900), behavior: 'instant' });
-        return element.scrollTop;
-      });
+      const scrollTop = await scrollContainer.evaluate('element => { element.scrollBy({ top: Math.max(element.clientHeight * 0.85, 900), behavior: "instant" }); return element.scrollTop; }') as number;
       await page.waitForTimeout(1300);
       attemptsWithoutNew = added === 0 && scrollTop === previousScrollTop ? attemptsWithoutNew + 1 : added === 0 ? attemptsWithoutNew + 1 : 0;
       previousScrollTop = scrollTop;
@@ -212,27 +209,29 @@ export class GoogleMapsScraper {
     return listings;
   }
 
-  private async extractCards(page: Page) {
-    return page.evaluate(() => Array.from(document.querySelectorAll('div.Nv2PK, div[role="article"]')).map((card) => {
-      const text = (selector: string) => card.querySelector(selector)?.textContent?.trim() || '';
-      const href = card.querySelector('a.hfpxzc, a[href*="/maps/place/"]')?.getAttribute('href') || '';
-      const ratingText = text('.MW4etd');
-      const reviewsText = text('.UY7F9').replace(/[()]/g, '');
-      const address = text('.W4Efsd:nth-child(2) span') || text('[data-item-id="address"]');
-      const cardText = card.textContent || '';
-      const phone = cardText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/)?.[0] || '';
-      const website = Array.from(card.querySelectorAll('a')).map((link) => link.getAttribute('href') || '').find((url) => /^https?:\/\//i.test(url) && !url.includes('google.com') && !url.includes('ggpht.com')) || '';
-      return {
-        name: text('.qBF1Pd') || text('h3'),
-        rating: Number.parseFloat(ratingText) || 0,
-        reviews: Number.parseInt(reviewsText.replace(/,/g, ''), 10) || 0,
-        category: text('.W4Efsd:nth-child(1) span') || 'Local Business',
-        address,
-        mapsUrl: href,
-        website,
-        phone,
-      };
-    }));
+  private async extractCards(page: Page): Promise<RawListing[]> {
+    return page.evaluate(`(() => {
+      return Array.from(document.querySelectorAll('div.Nv2PK, div[role="article"]')).map((card) => {
+        const text = (selector) => card.querySelector(selector)?.textContent?.trim() || '';
+        const href = card.querySelector('a.hfpxzc, a[href*="/maps/place/"]')?.getAttribute('href') || '';
+        const ratingText = text('.MW4etd');
+        const reviewsText = text('.UY7F9').replace(/[()]/g, '');
+        const address = text('.W4Efsd:nth-child(2) span') || text('[data-item-id="address"]');
+        const cardText = card.textContent || '';
+        const phone = (cardText.match(/(?:\\+?\\d{1,3}[-.\\s]?)?\\(?\\d{3}\\)?[-.\\s]?\\d{3}[-.\\s]?\\d{4}/) || [])[0] || '';
+        const website = Array.from(card.querySelectorAll('a')).map((link) => link.getAttribute('href') || '').find((url) => /^https?:\\/\\//i.test(url) && !url.includes('google.com') && !url.includes('ggpht.com')) || '';
+        return {
+          name: text('.qBF1Pd') || text('h3'),
+          rating: parseFloat(ratingText) || 0,
+          reviews: parseInt(reviewsText.replace(/,/g, ''), 10) || 0,
+          category: text('.W4Efsd:nth-child(1) span') || 'Local Business',
+          address,
+          mapsUrl: href,
+          website,
+          phone,
+        };
+      });
+    })()`) as Promise<RawListing[]>;
   }
 
   private async extractFromPageDOM(page: Page): Promise<RawListing[]> {
