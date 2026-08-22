@@ -30,27 +30,27 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 bg-slate-900/90 backdrop-blur-xl border-r border-slate-800 flex flex-col h-screen sticky top-0 z-30">
+    <aside className="w-64 bg-white border-r border-slate-200/80 flex flex-col h-screen sticky top-0 z-30 shadow-sm">
       {/* Brand Header */}
-      <div className="p-6 border-b border-slate-800/80 flex items-center justify-between">
+      <div className="p-6 border-b border-slate-100 flex items-center justify-between">
         <Link href="/dashboard" className="flex items-center space-x-3 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-sky-400 p-[1px] shadow-lg shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-            <div className="w-full h-full bg-slate-950 rounded-[11px] flex items-center justify-center">
-              <Zap className="w-5 h-5 text-indigo-400 fill-indigo-400/20" />
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 p-[1px] shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
+            <div className="w-full h-full bg-white rounded-[11px] flex items-center justify-center">
+              <Zap className="w-5 h-5 text-blue-600 fill-blue-600/10" />
             </div>
           </div>
           <div>
-            <span className="font-bold text-lg text-white tracking-tight flex items-center gap-1.5">
-              LeadFlow <span className="text-xs px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-500/30">PRO</span>
+            <span className="font-bold text-lg text-slate-900 tracking-tight flex items-center gap-1.5 group-hover:text-blue-600 transition-colors">
+              LeadFlow <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold border border-blue-200">PRO</span>
             </span>
-            <p className="text-[11px] text-slate-400">Zero-API Lead Engine</p>
+            <p className="text-[11px] text-slate-500">Zero-API Lead Engine</p>
           </div>
         </Link>
       </div>
 
       {/* Navigation Items */}
       <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
-        <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
           Core Platform
         </div>
         {NAV_ITEMS.map((item) => {
@@ -63,24 +63,24 @@ export function Sidebar() {
               href={item.href}
               className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group ${
                 isActive
-                  ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 shadow-inner'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                  ? 'bg-blue-50/80 text-blue-700 border border-blue-100/85 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
               <div className="flex items-center space-x-3">
                 <Icon
                   className={`w-4 h-4 transition-colors ${
-                    isActive ? 'text-indigo-400' : 'text-slate-400 group-hover:text-slate-200'
+                    isActive ? 'text-blue-600' : 'text-slate-450 group-hover:text-slate-800'
                   }`}
                 />
                 <span>{item.label}</span>
               </div>
               {item.badge && (
                 <span
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                  className={`text-[9px] font-semibold px-2 py-0.5 rounded-full ${
                     item.badge === 'NVIDIA AI'
-                      ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
-                      : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      ? 'bg-purple-100 text-purple-700 border border-purple-200/60'
+                      : 'bg-emerald-100 text-emerald-700 border border-emerald-200/60'
                   }`}
                 >
                   {item.badge}
@@ -92,13 +92,13 @@ export function Sidebar() {
       </nav>
 
       {/* Footer Banner */}
-      <div className="p-4 border-t border-slate-800/80">
-        <div className="p-3.5 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/90 border border-slate-700/60 relative overflow-hidden">
+      <div className="p-4 border-t border-slate-100">
+        <div className="p-3.5 rounded-xl bg-gradient-to-br from-blue-50/50 to-indigo-50/50 border border-blue-100/60 relative overflow-hidden">
           <div className="flex items-center gap-2 mb-1.5">
-            <Sparkles className="w-4 h-4 text-amber-400" />
-            <span className="text-xs font-semibold text-white">NVIDIA NIM Active</span>
+            <Sparkles className="w-4 h-4 text-indigo-600 animate-pulse" />
+            <span className="text-xs font-semibold text-slate-800">NVIDIA NIM Active</span>
           </div>
-          <p className="text-[11px] text-slate-400 leading-snug">
+          <p className="text-[11px] text-slate-600 leading-snug">
             Free 40 RPM Open-Source AI Email Generator Ready
           </p>
         </div>

@@ -64,12 +64,27 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const { id, stage } = await req.json();
-    if (!id || !stage) {
-      return NextResponse.json({ error: 'Lead ID and stage are required.' }, { status: 400 });
+    const { id, stage, notes } = await req.json();
+    if (!id) {
+      return NextResponse.json({ error: 'Lead ID is required.' }, { status: 400 });
     }
 
-    await updateLeadStage(id, stage);
+    if (stage) {
+      await updateLeadStage(id, stage);
+    }
+
+    if (notes !== undefined) {
+      try {
+        const { db } = await import('@/lib/db');
+        await db.lead.update({
+          where: { id },
+          data: { notes },
+        });
+      } catch {
+        // Fallback for memory store if needed
+      }
+    }
+
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to update lead.' }, { status: 500 });

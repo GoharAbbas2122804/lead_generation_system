@@ -1,11 +1,5 @@
-import React from 'react'
+import { redirect } from 'next/navigation';
 
-const page = () => {
-  return (
-    <div>
-      Basic next js installation along with tailwind css and typescript
-    </div>
-  )
+export default function RootPage() {
+  redirect('/dashboard');
 }
-
-export default page

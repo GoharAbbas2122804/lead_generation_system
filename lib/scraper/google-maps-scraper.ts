@@ -1,6 +1,6 @@
 // lib/scraper/google-maps-scraper.ts — Playwright Google Maps Scraper Agent
 
-import { chromium, Browser, BrowserContext, Page } from 'playwright';
+import { chromium, Browser, Page } from 'playwright';
 import { discoverEmailsFromWebsite } from './email-discovery';
 
 export interface ScraperOptions {
@@ -81,16 +81,43 @@ export class GoogleMapsScraper {
 
       const page = await context.newPage();
 
-      // Construct Google Maps search query
-      const query = `${this.options.businessType} in ${this.options.location}`;
-      const searchUrl = `https://www.google.com/maps/search/${encodeURIComponent(query)}/?hl=en`;
+      // Dismiss cookie popups on initialization
+      page.on('dialog', async (dialog) => {
+        await dialog.dismiss();
+      });
+
+      // 1. Resolve Location Coordinates if location is provided
+      let searchUrl = '';
+      let coordinates: { lat: number; lng: number } | null = null;
+
+      if (this.options.location) {
+        if (onProgress) {
+          onProgress(0, `Resolving coordinates for location: ${this.options.location}...`);
+        }
+        coordinates = await this.resolveLocationCoordinates(page, this.options.location);
+      }
+
+      // 2. Calculate search URL using coordinates + radius zoom level
+      if (coordinates) {
+        const zoom = this.calculateZoomLevel(this.options.radius);
+        searchUrl = `https://www.google.com/maps/search/${encodeURIComponent(this.options.businessType)}/@${coordinates.lat},${coordinates.lng},${zoom}z/?hl=en`;
+        if (onProgress) {
+          onProgress(0, `Using location coordinates @${coordinates.lat},${coordinates.lng} (radius zoom: ${zoom}z)...`);
+        }
+      } else {
+        const query = `${this.options.businessType} in ${this.options.location}`;
+        searchUrl = `https://www.google.com/maps/search/${encodeURIComponent(query)}/?hl=en`;
+        if (onProgress) {
+          onProgress(0, `Falling back to text query search URL...`);
+        }
+      }
 
       await page.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await page.waitForTimeout(3000);
 
       // Dismiss cookie popups if present
       try {
-        const consentButton = page.locator('button:has-text("Accept all"), button:has-text("I agree")').first();
+        const consentButton = page.locator('button:has-text("Accept all"), button:has-text("I agree"), button:has-text("Accept")').first();
         if (await consentButton.isVisible({ timeout: 2000 })) {
           await consentButton.click();
         }
@@ -113,6 +140,68 @@ export class GoogleMapsScraper {
       const enrichedListings: BusinessListing[] = [];
       for (let i = 0; i < filtered.length; i++) {
         const item = filtered[i];
+
+        // Direct mapsUrl navigation fallback to enrich missing phone/website/operatingHours/address
+        if ((!item.website || !item.phone) && item.mapsUrl) {
+          if (onProgress) {
+            onProgress(i + 1, `Navigating to mapsUrl to fetch details for ${item.name}...`);
+          }
+          try {
+            const absoluteUrl = item.mapsUrl.startsWith('/')
+              ? `https://www.google.com${item.mapsUrl}`
+              : item.mapsUrl;
+
+            await page.goto(absoluteUrl, { waitUntil: 'domcontentloaded', timeout: 15000 });
+            await page.waitForTimeout(1000 + Math.random() * 1000);
+
+            // Extract website
+            const websiteEl = await page.$('a[data-item-id="authority-page"]');
+            if (websiteEl) {
+              const href = await websiteEl.getAttribute('href');
+              if (href) item.website = href;
+            }
+
+            // Extract phone
+            const phoneEl = await page.$('button[data-item-id^="phone:tel:"]');
+            if (phoneEl) {
+              const itemId = await phoneEl.getAttribute('data-item-id');
+              if (itemId) item.phone = itemId.replace('phone:tel:', '').trim();
+            } else {
+              const phoneAlt = await page.$('button[aria-label^="Phone:"]');
+              if (phoneAlt) {
+                const label = await phoneAlt.getAttribute('aria-label');
+                if (label) item.phone = label.replace('Phone:', '').trim();
+              }
+            }
+
+            // Extract operating hours
+            const hoursEl = await page.$('button[data-item-id="oh"]');
+            if (hoursEl) {
+              const label = await hoursEl.getAttribute('aria-label');
+              if (label) {
+                item.operatingHours = label.replace('Schedule:', '').replace('Hours:', '').trim();
+              }
+            }
+
+            // Extract exact address if missing
+            const addressEl = await page.$('button[data-item-id="address"]');
+            if (addressEl) {
+              const label = await addressEl.getAttribute('aria-label');
+              if (label) {
+                item.address = label.replace('Address:', '').trim();
+                // Re-parse city/state if address changed
+                const parts = item.address.split(',').map((p) => p.trim());
+                if (parts.length >= 2) {
+                  item.city = parts[parts.length - 2];
+                  item.state = parts[parts.length - 1];
+                }
+              }
+            }
+          } catch (detailErr) {
+            console.warn(`Failed to extract details for ${item.name}:`, detailErr);
+          }
+        }
+
         if (onProgress) {
           onProgress(i + 1, `Enriching contact info for ${item.name}...`);
         }
@@ -155,6 +244,61 @@ export class GoogleMapsScraper {
         await browser.close();
       }
     }
+  }
+
+  private async resolveLocationCoordinates(page: Page, location: string): Promise<{ lat: number; lng: number } | null> {
+    try {
+      const placeUrl = `https://www.google.com/maps/place/${encodeURIComponent(location)}/?hl=en`;
+      await page.goto(placeUrl, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      
+      // Dismiss cookie popups if present
+      try {
+        const consentButton = page.locator('button:has-text("Accept all"), button:has-text("I agree"), button:has-text("Accept")').first();
+        if (await consentButton.isVisible({ timeout: 2000 })) {
+          await consentButton.click();
+        }
+      } catch {
+        // Ignore cookie modal error if absent
+      }
+
+      // Wait for URL to update with coordinates
+      for (let i = 0; i < 10; i++) {
+        const url = page.url();
+        const match = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+        if (match) {
+          return {
+            lat: parseFloat(match[1]),
+            lng: parseFloat(match[2]),
+          };
+        }
+        await page.waitForTimeout(1000);
+      }
+      return null;
+    } catch (err) {
+      console.warn('Failed to resolve coordinates for location:', location, err);
+      return null;
+    }
+  }
+
+  private calculateZoomLevel(radiusStr?: string): number {
+    if (!radiusStr) return 12; // Default zoom (~10 miles / 16 km)
+
+    // Parse value and unit
+    const numMatch = radiusStr.match(/(\d+(?:\.\d+)?)\s*(mi|mile|miles|km|k)?/i);
+    if (!numMatch) return 12;
+
+    const value = parseFloat(numMatch[1]);
+    const unit = (numMatch[2] || 'mi').toLowerCase();
+
+    let radiusInKm = value;
+    if (unit.startsWith('mi')) {
+      radiusInKm = value * 1.60934;
+    }
+
+    // Zoom calculation formula
+    const zoom = Math.round(15 - Math.log2(radiusInKm / 1.6));
+    // Clamp zoom level between 10 (wide area, ~50km) and 16 (close view, ~1.6km)
+    return Math.max(10, Math.min(16, zoom));
   }
 
   private async scrollAndExtractListings(
@@ -200,6 +344,25 @@ export class GoogleMapsScraper {
           // Parse aria label if available
           const ariaLabel = card.getAttribute('aria-label') || '';
 
+          // Fast DOM checks to get website directly from list card
+          let website = '';
+          const links = Array.from(card.querySelectorAll('a'));
+          for (const link of links) {
+            const href = link.getAttribute('href');
+            if (href && !href.includes('google.com') && !href.includes('ggpht.com') && href.startsWith('http')) {
+              website = href;
+              break;
+            }
+          }
+
+          // Fast DOM checks to get phone number directly from list card text
+          let phone = '';
+          const cardText = card.textContent || '';
+          const phoneMatch = cardText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
+          if (phoneMatch) {
+            phone = phoneMatch[0];
+          }
+
           return {
             name,
             rating: parseFloat(ratingStr) || 0,
@@ -208,6 +371,8 @@ export class GoogleMapsScraper {
             address,
             mapsUrl,
             ariaLabel,
+            website,
+            phone,
           };
         });
       });
@@ -222,8 +387,6 @@ export class GoogleMapsScraper {
 
           listings.push({
             ...item,
-            phone: '',
-            website: '',
             city,
             state,
           });
@@ -260,6 +423,8 @@ export class GoogleMapsScraper {
           category: 'Service',
           address: '',
           mapsUrl: link,
+          website: '',
+          phone: '',
         };
       });
     });

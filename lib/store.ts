@@ -43,6 +43,10 @@ export interface LeadRecord {
   lastContactedAt?: string;
   createdAt: string;
   updatedAt: string;
+  linkedin?: string;
+  facebook?: string;
+  instagram?: string;
+  twitter?: string;
 }
 
 export interface ActivityRecord {
@@ -295,7 +299,7 @@ export async function getScrapeJobs(): Promise<ScrapeJobRecord[]> {
   try {
     const dbJobs = await db.scrapeJob.findMany({ orderBy: { createdAt: 'desc' }, take: 20 });
     if (dbJobs.length > 0) {
-      return dbJobs.map((j) => ({
+      return dbJobs.map((j: any) => ({
         id: j.id,
         query: j.query,
         location: j.location || '',
@@ -346,6 +350,10 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
       isEmailVerified: true,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
+      linkedin: listing.socials?.linkedin || '',
+      facebook: listing.socials?.facebook || '',
+      instagram: listing.socials?.instagram || '',
+      twitter: listing.socials?.twitter || '',
     };
 
     try {
@@ -371,6 +379,10 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
           leadScore: newLead.leadScore,
           source: newLead.source,
           isEmailVerified: newLead.isEmailVerified,
+          linkedin: newLead.linkedin,
+          facebook: newLead.facebook,
+          instagram: newLead.instagram,
+          twitter: newLead.twitter,
         },
       });
     } catch {
@@ -388,7 +400,7 @@ export async function getLeads(): Promise<LeadRecord[]> {
   try {
     const dbLeads = await db.lead.findMany({ orderBy: { createdAt: 'desc' } });
     if (dbLeads.length > 0) {
-      return dbLeads.map((l) => ({
+      return dbLeads.map((l: any) => ({
         id: l.id,
         businessName: l.businessName,
         category: l.category || '',
@@ -413,6 +425,10 @@ export async function getLeads(): Promise<LeadRecord[]> {
         lastContactedAt: l.lastContactedAt?.toISOString(),
         createdAt: l.createdAt.toISOString(),
         updatedAt: l.updatedAt.toISOString(),
+        linkedin: l.linkedin || '',
+        facebook: l.facebook || '',
+        instagram: l.instagram || '',
+        twitter: l.twitter || '',
       }));
     }
   } catch {
@@ -475,4 +491,13 @@ export async function createProject(projectData: Omit<ProjectRecord, 'id' | 'cre
   };
   inMemoryProjects.unshift(newProj);
   return newProj;
+}
+
+export async function updateProject(id: string, updates: Partial<ProjectRecord>): Promise<ProjectRecord | null> {
+  const idx = inMemoryProjects.findIndex((p) => p.id === id);
+  if (idx !== -1) {
+    inMemoryProjects[idx] = { ...inMemoryProjects[idx], ...updates } as ProjectRecord;
+    return inMemoryProjects[idx];
+  }
+  return null;
 }
