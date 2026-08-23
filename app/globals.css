@@ -5,23 +5,24 @@
    DESIGN TOKENS — AuthKit "Frosted Glass Cathedral at Midnight"
    ───────────────────────────────────────────────────────────── */
 :root {
-  /* Colors */
-  --color-midnight-canvas: #05060f;
-  --color-steel-plate: #2f343e;
-  --color-fog-veil: #9da7ba;
-  --color-moon-mist: #c7d3ea;
-  --color-frost-glow: #d1e4fa;
-  --color-ice-highlight: #d8ecf8;
-  --gradient-ice-highlight: linear-gradient(0deg, #d8ecf8 0%, #98c0ef 100%);
+  /* Colors — Pearl Midnight System */
+  --color-midnight-canvas: #060608;
+  --color-steel-plate: #1d1e24;
+  --color-fog-veil: #9593a6;
+  --color-moon-mist: #d1cbd9;
+  --color-frost-glow: #f3e8f4;
+  --color-ice-highlight: #ffe7ff;
+  --gradient-ice-highlight: linear-gradient(180deg, #ffe7ff 0%, #d4b8e5 100%);
   --color-pure-white: #ffffff;
-  --color-void-violet: #663af3;
-  --color-blueprint-blue: #b6d9fc;
+  --color-pearl-accent: #ffe7ff;
+  --color-void-violet: #080808;
+  --color-blueprint-blue: #e2d9f3;
   --color-ember-glow: #e46d4c;
-  --color-signal-blue: #027dea;
-  --color-deep-teal: #269684;
-  --color-gridline-blue: #3f4959;
-  --color-glass-edge: rgba(186, 215, 247, 0.12);
-  --color-luminous-fill: rgba(199, 211, 234, 0.12);
+  --color-signal-blue: #d4b8e5;
+  --color-deep-teal: #36a495;
+  --color-gridline-blue: #2a2833;
+  --color-glass-edge: rgba(255, 231, 255, 0.12);
+  --color-luminous-fill: rgba(255, 231, 255, 0.08);
 
   /* Semantic status (kept minimal, cool-tinted) */
   --mint: #66e0b1;
@@ -142,7 +143,7 @@ body {
 button, input, select, textarea { font: inherit; }
 button, a, select { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid var(--color-void-violet);
+  outline: 2px solid rgba(255, 231, 255, 0.5);
   outline-offset: 3px;
 }
 a { color: inherit; text-decoration: none; }
@@ -481,36 +482,51 @@ a { color: inherit; text-decoration: none; }
   transition: transform .16s cubic-bezier(.23, 1, .32, 1), background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
 }
 
-/* PRIMARY — Void Violet filled pill (sole chromatic CTA) */
+/* PRIMARY — Pearl 3D Pill button */
 .button-primary {
-  padding: 10px 20px;
+  padding: 10px 22px;
   border: none;
   border-radius: var(--radius-buttons);
-  color: #ffffff;
-  background: var(--color-void-violet);
-  box-shadow: 0 0 0 1px rgba(102, 58, 243, 0.5) inset, 0 8px 24px rgba(102, 58, 243, 0.25);
+  color: rgba(255, 255, 255, 0.9);
+  background: #080808;
+  box-shadow:
+    inset 0 0.3rem 0.9rem rgba(255, 255, 255, 0.3),
+    inset 0 -0.1rem 0.3rem rgba(0, 0, 0, 0.7),
+    inset 0 -0.4rem 0.9rem rgba(255, 255, 255, 0.5),
+    0 1.5rem 2rem rgba(0, 0, 0, 0.3);
   letter-spacing: -0.01em;
+  position: relative;
 }
 .button-primary:hover {
-  background: #7648ff;
   transform: translateY(-1px);
-  box-shadow: 0 0 0 1px rgba(118, 72, 255, 0.6) inset, 0 12px 32px rgba(102, 58, 243, 0.35);
+  box-shadow:
+    inset 0 0.3rem 0.5rem rgba(255, 255, 255, 0.4),
+    inset 0 -0.1rem 0.3rem rgba(0, 0, 0, 0.7),
+    inset 0 -0.4rem 0.9rem rgba(255, 255, 255, 0.7),
+    0 2rem 2.5rem rgba(0, 0, 0, 0.4);
 }
 
-/* SECONDARY — Ghost pill */
+/* SECONDARY — Secondary Pearl pill */
 .button-secondary {
   padding: 9px 18px;
   border-radius: var(--radius-buttons);
   border: none;
   color: var(--color-frost-glow);
-  background: rgba(186, 214, 247, 0.06);
-  box-shadow: rgba(186, 215, 247, 0.12) 0px 0px 0px 1px inset;
+  background: #121215;
+  box-shadow:
+    inset 0 0.2rem 0.6rem rgba(255, 255, 255, 0.2),
+    inset 0 -0.1rem 0.3rem rgba(0, 0, 0, 0.8),
+    inset 0 -0.3rem 0.7rem rgba(255, 255, 255, 0.3),
+    0 1rem 1.5rem rgba(0, 0, 0, 0.2);
   letter-spacing: -0.01em;
 }
 .button-secondary:hover {
-  background: rgba(186, 214, 247, 0.10);
+  background: #18181c;
   color: var(--color-ice-highlight);
-  box-shadow: rgba(186, 215, 247, 0.18) 0px 0px 0px 1px inset;
+  box-shadow:
+    inset 0 0.3rem 0.6rem rgba(255, 255, 255, 0.3),
+    inset 0 -0.1rem 0.3rem rgba(0, 0, 0, 0.8),
+    inset 0 -0.3rem 0.7rem rgba(255, 255, 255, 0.4);
 }
 
 /* DANGER */
@@ -523,19 +539,26 @@ a { color: inherit; text-decoration: none; }
   padding: 0 18px;
   border: none;
   border-radius: var(--radius-buttons);
-  color: var(--danger);
-  background: rgba(255, 126, 141, 0.07);
-  box-shadow: rgba(255, 126, 141, 0.18) 0px 0px 0px 1px inset;
+  color: #ff9da8;
+  background: #1f0b0e;
+  box-shadow:
+    inset 0 0.3rem 0.8rem rgba(255, 126, 141, 0.35),
+    inset 0 -0.1rem 0.3rem rgba(0, 0, 0, 0.8),
+    inset 0 -0.4rem 0.9rem rgba(255, 126, 141, 0.4),
+    0 1.5rem 2rem rgba(0, 0, 0, 0.3);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background .16s ease;
+  transition: background .16s ease, transform .16s ease;
 }
-.button-danger:hover { background: rgba(255, 126, 141, 0.12); }
+.button-danger:hover {
+  background: #280e12;
+  transform: translateY(-1px);
+}
 
 .button-primary:disabled, .button-secondary:disabled, .button-danger:disabled {
   cursor: not-allowed;
-  opacity: .4;
+  opacity: .45;
   transform: none;
 }
 
@@ -546,18 +569,18 @@ a { color: inherit; text-decoration: none; }
   border-radius: var(--radius-buttons);
   border: none;
   color: var(--color-fog-veil);
-  background: rgba(186, 214, 247, 0.04);
-  box-shadow: rgba(186, 215, 247, 0.10) 0px 0px 0px 1px inset;
+  background: #0d0d10;
+  box-shadow: inset 0 0.15rem 0.4rem rgba(255, 255, 255, 0.2), inset 0 -0.1rem 0.2rem rgba(0, 0, 0, 0.8);
   cursor: pointer;
 }
-.icon-button:hover { color: var(--color-frost-glow); background: rgba(186, 214, 247, 0.08); }
+.icon-button:hover { color: var(--color-frost-glow); background: #141418; }
 
 .button-count {
   min-width: 18px;
-  padding: 2px 5px;
+  padding: 2px 6px;
   border-radius: 99px;
-  color: var(--color-void-violet);
-  background: rgba(102, 58, 243, 0.14);
+  color: #ffe7ff;
+  background: rgba(255, 231, 255, 0.12);
   font-family: var(--font-mono);
   font-size: 9px;
 }

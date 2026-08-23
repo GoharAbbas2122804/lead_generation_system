@@ -126,20 +126,20 @@ AuthKit renders a midnight product-launch aesthetic: a near-black canvas with fr
 
 ## Components
 
-### Pill Button (Primary Ghost)
-**Role:** Default button — used for 'Get started', 'Continue with Google/Microsoft', 'Learn more' links
+### Smoky Animated Button System (`PearlButton`)
+**Role:** Standard interactive action button across the application (Scraper launch/stop, Leads database export & modal actions, Email engine dispatch, Project onboarding).
 
-999px radius, padding 8px 16px, background rgba(186,214,247,0.06) (faint frost wash), text #ffffff, 1px inset border rgba(186,215,247,0.12) of frosted blue-white. Weight 500, 14px Untitled Sans. Hover lightens the frost wash to rgba(186,214,247,0.12).
-
-### Pill Button (Outlined)
-**Role:** Secondary navigation button — header GitHub icon, secondary CTAs
-
-999px radius, padding 8px 16px, transparent background, text #d1e4fa, 1px inset border rgba(186,215,247,0.12). Same geometry as primary ghost; only the fill differs.
-
-### Violet CTA Button
-**Role:** Sole chromatic CTA — appears only inside auth-form mockups as the 'Continue' submit button
-
-Solid fill #663af3, white text, 6px radius, padding 12px 24px, weight 500. The only place a non-monochrome button appears; its vivid violet punches against the midnight palette.
+- **Radius:** 9999px (Capsule geometry)
+- **Background Base:** `#07070a` (Primary), `#0e0e12` (Secondary), `#16080a` (Danger)
+- **Moving Smoke Animation:** Fluid animated multi-layered radial blobs (`.smoke-layer` with `mix-blend-mode: screen` and `filter: blur(16px)`) animating continuously with `@keyframes smokeFlow1`, `@keyframes smokeFlow2`, `@keyframes smokeFlow3`.
+- **Captured Theme Colors:** Violet (`#663af3`), Frosted Pearl White (`#ffe7ff`), Blueprint Indigo (`#3b82f6`), and Ember Glow (`#e46d4c`).
+- **Centered Layout:** Text and icon are centered (`display: flex; align-items: center; justify-content: center; text-align: center`).
+- **Glass Specular Shine:** Top curvature shine overlay (`linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 60%)`).
+- **Sizing Scale:**
+  - `sm`: Height `36px`, padding `0 18px`, font `13px`
+  - `md`: Height `44px`, padding `0 26px`, font `14px` (Default UI size)
+  - `lg`: Height `52px`, padding `0 34px`, font `16px`
+  - `xl`: Height `64px`, padding `0 44px`, font `19px`
 
 ### Glass Card (Feature)
 **Role:** Feature cards, icon containers, section panels

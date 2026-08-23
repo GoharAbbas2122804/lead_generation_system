@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, PanelLeft, Play } from 'lucide-react';
+import { Bell, PanelLeft } from 'lucide-react';
 import { useSidebar } from './sidebar-context';
 
 const PAGE_NAMES: Record<string, string> = {
@@ -45,11 +45,6 @@ export function Header() {
 
       {/* Right — actions */}
       <div className="topbar-actions">
-        <Link href="/dashboard/scraper" className="button-primary">
-          <Play size={12} fill="currentColor" />
-          <span>New Scrape</span>
-        </Link>
-
         <button type="button" className="icon-button" aria-label="Notifications">
           <Bell size={14} strokeWidth={1.8} />
           <span className="sr-only">Notifications</span>

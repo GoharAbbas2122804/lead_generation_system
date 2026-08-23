@@ -1,4 +1,3 @@
-'use me';
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -10,6 +9,7 @@ import {
   CheckCircle,
   Briefcase,
 } from 'lucide-react';
+import { PearlButton } from '@/components/ui/pearl-button';
 
 interface Milestone {
   name: string;
@@ -170,36 +170,36 @@ export default function ClientProjectsPage() {
   };
 
   return (
-    <div className="space-y-8 animate-fadeIn text-slate-800">
+    <div className="space-y-8 animate-fadeIn text-slate-100">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-100">
             Client Projects CRM
           </h1>
-          <p className="text-slate-500 text-sm mt-1 font-medium">
+          <p className="text-slate-400 text-sm mt-1 font-medium">
             Track onboarding milestones, contract deliverables, and monthly retainer values of won deals.
           </p>
         </div>
-        <button
+        <PearlButton
           onClick={() => setShowAddForm(!showAddForm)}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs shadow-md shadow-blue-500/10 transition-all hover:scale-105 active:scale-95"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Onboard Won Lead</span>
-        </button>
+          size="sm"
+          variant="primary"
+          icon={<Plus className="w-4 h-4" />}
+          label="Onboard Won Lead"
+        />
       </div>
 
       {/* Grid: Value Summary & Form */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Metric Card */}
-        <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between relative overflow-hidden group shadow-sm">
+        <div className="surface-card rounded-2xl p-6 flex flex-col justify-between relative overflow-hidden group shadow-sm">
           <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full blur-3xl -mr-5 -mt-5"></div>
           <div>
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
               Active Retainers Value
             </span>
-            <span className="text-3xl font-extrabold bg-gradient-to-r from-emerald-600 to-blue-600 bg-clip-text text-transparent mt-2 block">
+            <span className="text-3xl font-extrabold bg-gradient-to-r from-emerald-400 to-purple-300 bg-clip-text text-transparent mt-2 block">
               ${getTotalContractValue().toLocaleString()}
             </span>
           </div>
@@ -211,18 +211,18 @@ export default function ClientProjectsPage() {
         {/* Add Project Form (Dropdown block) */}
         {showAddForm && (
           <div className="lg:col-span-3">
-            <form onSubmit={handleCreateProject} className="glass-panel rounded-2xl p-6 space-y-4 animate-slideDown shadow-sm">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                  <Briefcase className="w-4 h-4 text-blue-600" /> Onboard New Retainer Contract
+            <form onSubmit={handleCreateProject} className="surface-card rounded-2xl p-6 space-y-4 animate-slideDown shadow-sm">
+              <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                <span className="text-xs font-bold text-slate-100 uppercase tracking-wider flex items-center gap-1.5">
+                  <Briefcase className="w-4 h-4 text-[#ffe7ff]" /> Onboard New Retainer Contract
                 </span>
-                {statusMsg && <span className="text-xs text-emerald-600 font-semibold">{statusMsg}</span>}
-                {errorMsg && <span className="text-xs text-red-600 font-semibold">{errorMsg}</span>}
+                {statusMsg && <span className="text-xs text-emerald-400 font-semibold">{statusMsg}</span>}
+                {errorMsg && <span className="text-xs text-red-400 font-semibold">{errorMsg}</span>}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-550 uppercase tracking-wider block">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                     Project Label / Name
                   </label>
                   <input
@@ -230,19 +230,19 @@ export default function ClientProjectsPage() {
                     placeholder="e.g. Next.js Website & Local SEO"
                     value={newProjName}
                     onChange={(e) => setNewProjName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs outline-none focus:border-blue-500 font-medium"
+                    className="w-full px-3 py-2 rounded-xl border border-white/10 bg-black/40 text-slate-100 text-xs outline-none focus:border-purple-400 font-medium"
                     required
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-550 uppercase tracking-wider block">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                     Choose Won Client Lead
                   </label>
                   <select
                     value={selectedLeadId}
                     onChange={(e) => setSelectedLeadId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-850 text-xs outline-none focus:border-blue-500 font-medium"
+                    className="w-full px-3 py-2 rounded-xl border border-white/10 bg-black/40 text-slate-100 text-xs outline-none focus:border-purple-400 font-medium"
                   >
                     {wonLeads.length === 0 ? (
                       <option value="">No won leads available (move stages first)</option>
@@ -258,48 +258,48 @@ export default function ClientProjectsPage() {
 
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-550 uppercase tracking-wider block">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                       Contract Value ($)
                     </label>
                     <input
                       type="number"
                       value={projValue}
                       onChange={(e) => setProjValue(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-850 text-xs outline-none focus:border-blue-500 font-medium"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-black/40 text-slate-100 text-xs outline-none focus:border-purple-400 font-medium"
                       required
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-550 uppercase tracking-wider block">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                       Contract Due Date
                     </label>
                     <input
                       type="date"
                       value={dueDate}
                       onChange={(e) => setDueDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-850 text-xs outline-none focus:border-blue-500 font-medium"
+                      className="w-full px-3 py-2 rounded-xl border border-white/10 bg-black/40 text-slate-100 text-xs outline-none focus:border-purple-400 font-medium"
                     />
                   </div>
                 </div>
               </div>
 
               <div className="flex justify-end gap-3 pt-2">
-                <button
+                <PearlButton
                   type="button"
                   onClick={() => setShowAddForm(false)}
-                  className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800 text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
+                  size="sm"
+                  variant="secondary"
+                  label="Cancel"
+                />
+                <PearlButton
                   type="submit"
                   disabled={submitting || (wonLeads.length === 0 && !newProjName)}
-                  className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition-all flex items-center gap-1.5 shadow-sm"
-                >
-                  {submitting ? <Loader className="w-3 animate-spin" /> : null}
-                  <span>Initialize Contract</span>
-                </button>
+                  size="sm"
+                  variant="primary"
+                  icon={submitting ? <Loader className="w-3 animate-spin" /> : undefined}
+                  label="Initialize Contract"
+                />
               </div>
             </form>
           </div>
