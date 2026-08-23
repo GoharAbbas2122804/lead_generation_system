@@ -2,38 +2,42 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, FolderKanban, Kanban, Mail, MapPin, Settings, Sparkles, Users, Zap } from 'lucide-react';
+import {
+  BarChart3, FolderKanban, Kanban, Mail,
+  MapPin, Settings, Users, Zap, Sparkles,
+} from 'lucide-react';
+import { useSidebar } from './sidebar-context';
 
-const NAV_ITEMS = [
-  { label: 'Overview',       href: '/dashboard',          icon: BarChart3 },
-  { label: 'Scraper Hub',    href: '/dashboard/scraper',  icon: MapPin,       badge: 'LIVE' },
-  { label: 'Leads database', href: '/dashboard/leads',    icon: Users },
-  { label: 'Pipeline board', href: '/dashboard/pipeline', icon: Kanban },
-  { label: 'Email engine',   href: '/dashboard/email',    icon: Mail,         badge: 'AI' },
-  { label: 'Client projects',href: '/dashboard/projects', icon: FolderKanban },
-  { label: 'Settings',       href: '/dashboard/settings', icon: Settings },
+const NAV = [
+  { label: 'Overview',        href: '/dashboard',          icon: BarChart3 },
+  { label: 'Scraper Hub',     href: '/dashboard/scraper',  icon: MapPin,        badge: 'LIVE' },
+  { label: 'Leads',           href: '/dashboard/leads',    icon: Users },
+  { label: 'Pipeline',        href: '/dashboard/pipeline', icon: Kanban },
+  { label: 'Email Engine',    href: '/dashboard/email',    icon: Mail,          badge: 'AI' },
+  { label: 'Projects',        href: '/dashboard/projects', icon: FolderKanban },
+  { label: 'Settings',        href: '/dashboard/settings', icon: Settings },
 ];
 
 export function Sidebar() {
-  const pathname = usePathname();
+  const pathname  = usePathname();
+  const { collapsed } = useSidebar();
 
   return (
-    <aside className="sidebar">
-      {/* Brand */}
-      <Link href="/dashboard" className="brand">
+    <aside className={`sidebar${collapsed ? ' collapsed' : ''}`}>
+
+      {/* ── Brand ── */}
+      <Link href="/dashboard" className="brand" title="LeadPilot">
         <span className="brand-mark">
-          <Zap size={18} fill="currentColor" />
+          <Zap size={17} fill="currentColor" />
         </span>
         <span className="brand-copy">
           <span className="brand-name">LeadPilot</span>
-          <span className="brand-subtitle">Maps to momentum</span>
         </span>
       </Link>
 
-      {/* Navigation */}
-      <nav className="nav">
-        <p className="nav-label">Workspace</p>
-        {NAV_ITEMS.map(({ label, href, icon: Icon, badge }) => {
+      {/* ── Navigation ── */}
+      <nav className="nav" aria-label="Main navigation">
+        {NAV.map(({ label, href, icon: Icon, badge }) => {
           const active = pathname === href || (href !== '/dashboard' && pathname.startsWith(href));
           return (
             <Link
@@ -41,10 +45,11 @@ export function Sidebar() {
               href={href}
               className={`nav-item${active ? ' active' : ''}`}
               title={label}
+              aria-current={active ? 'page' : undefined}
             >
               <span className="nav-main">
-                <Icon className="nav-icon" size={15} />
-                <span>{label}</span>
+                <Icon className="nav-icon" size={15} strokeWidth={1.8} />
+                <span className="nav-label-text">{label}</span>
               </span>
               {badge && <span className="nav-badge">{badge}</span>}
             </Link>
@@ -52,14 +57,11 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* Footer system card */}
+      {/* ── Footer ── */}
       <div className="sidebar-footer">
-        <div className="system-card">
-          <div className="system-row">
-            <Sparkles size={14} />
-            <span>Enrichment ready</span>
-          </div>
-          <p>Maps discovery and contact intelligence are standing by.</p>
+        <div className="system-indicator" title="Enrichment ready">
+          <Sparkles size={13} className="system-icon" />
+          <span className="system-text">Enrichment ready</span>
         </div>
       </div>
     </aside>

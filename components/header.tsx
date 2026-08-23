@@ -1,51 +1,61 @@
 'use client';
 
 import Link from 'next/link';
-import { Bell, Database, Play } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { Bell, PanelLeft, Play } from 'lucide-react';
+import { useSidebar } from './sidebar-context';
+
+const PAGE_NAMES: Record<string, string> = {
+  '/dashboard':          'Overview',
+  '/dashboard/scraper':  'Scraper Hub',
+  '/dashboard/leads':    'Leads',
+  '/dashboard/pipeline': 'Pipeline',
+  '/dashboard/email':    'Email Engine',
+  '/dashboard/projects': 'Projects',
+  '/dashboard/settings': 'Settings',
+};
 
 export function Header() {
+  const { toggle } = useSidebar();
+  const pathname   = usePathname();
+
+  // Match the most specific segment first
+  const segments = Object.keys(PAGE_NAMES)
+    .sort((a, b) => b.length - a.length);
+  const pageName = segments.find(k => pathname === k || pathname.startsWith(k + '/'))
+    ? PAGE_NAMES[segments.find(k => pathname === k || pathname.startsWith(k + '/'))!]
+    : 'Dashboard';
+
   return (
     <header className="topbar">
-      {/* Left — context breadcrumb */}
-      <div className="topbar-context">
-        <span className="status-dot" />
-        <span>LeadPilot</span>
-        <span style={{ color: 'rgba(186,215,247,0.3)' }}>/</span>
-        <strong style={{ color: 'var(--color-frost-glow)', fontWeight: 500 }}>Signal room</strong>
+
+      {/* Left — toggle + page title */}
+      <div className="topbar-left">
+        <button
+          className="sidebar-toggle-btn"
+          onClick={toggle}
+          aria-label="Toggle sidebar"
+          type="button"
+        >
+          <PanelLeft size={16} strokeWidth={1.8} />
+        </button>
+
+        <span className="topbar-page-title">{pageName}</span>
       </div>
 
       {/* Right — actions */}
       <div className="topbar-actions">
-        {/* Data-layer status (hidden on small) */}
-        <div className="hidden items-center gap-2 text-[11px] font-mono md:flex" style={{ color: 'var(--color-fog-veil)' }}>
-          <Database size={13} style={{ color: 'var(--mint)' }} />
-          Data layer ready
-        </div>
-
-        {/* Primary CTA — Void Violet pill */}
         <Link href="/dashboard/scraper" className="button-primary">
-          <Play size={13} fill="currentColor" />
-          <span>Launch Maps scraper</span>
+          <Play size={12} fill="currentColor" />
+          <span>New Scrape</span>
         </Link>
 
-        {/* Notification icon */}
         <button type="button" className="icon-button" aria-label="Notifications">
-          <Bell size={14} />
+          <Bell size={14} strokeWidth={1.8} />
           <span className="sr-only">Notifications</span>
         </button>
 
-        {/* Avatar — glass ring */}
-        <div
-          className="hidden h-8 w-8 place-items-center rounded-full text-xs font-medium sm:grid"
-          style={{
-            border: '1px solid var(--color-glass-edge)',
-            background: 'rgba(102, 58, 243, 0.12)',
-            color: 'var(--color-frost-glow)',
-            fontFamily: 'var(--font-mono)',
-          }}
-        >
-          GA
-        </div>
+        <div className="topbar-avatar" title="Gohar Abbas">GA</div>
       </div>
     </header>
   );
