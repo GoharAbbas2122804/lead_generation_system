@@ -14,7 +14,7 @@ export async function GET(req: Request) {
 
     if (stage && stage !== 'all' && VALID_STAGES.has(stage)) leads = leads.filter((lead) => lead.stage === stage);
     if (category && category !== 'all') leads = leads.filter((lead) => lead.category.toLowerCase() === category.toLowerCase());
-    if (search) leads = leads.filter((lead) => [lead.businessName, lead.category, lead.city, lead.state, lead.email, lead.phone, lead.address].some((value) => value.toLowerCase().includes(search)));
+    if (search) leads = leads.filter((lead) => [lead.businessName, lead.summary || '', lead.category, lead.city, lead.state, lead.email, lead.phone, lead.address].some((value) => value.toLowerCase().includes(search)));
 
     if (params.get('export') === 'true') {
       const headers = ['Business Name', 'Category', 'Address', 'City', 'State', 'Phone', 'Website', 'Email', 'Rating', 'Reviews', 'Stage', 'Score', 'Google Maps URL'];

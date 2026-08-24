@@ -32,6 +32,8 @@ model ScrapeJob {
   radius       String?
   businessType String?
   filters      String?   // JSON string: { minRating: 4, hasWebsite: true, etc. }
+  targetLat    Float?
+  targetLng    Float?
   status       String    @default("pending") // pending, running, completed, failed
   resultsCount Int       @default(0)
   startedAt    DateTime?
@@ -50,6 +52,7 @@ model Lead {
 
   // Business Info
   businessName    String
+  summary         String?
   category        String?
   address         String?
   city            String?
@@ -64,6 +67,8 @@ model Lead {
   rating          Float?
   reviewCount     Int?
   mapsUrl         String?
+  latitude        Float?
+  longitude       Float?
   operatingHours  String?     // JSON object/string
   
   // Social Profiles

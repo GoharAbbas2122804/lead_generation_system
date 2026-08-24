@@ -9,6 +9,8 @@ export interface ScrapeJobRecord {
   location: string;
   radius: string;
   businessType: string;
+  targetLat?: number;
+  targetLng?: number;
   filters: ScrapeFilters;
   status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
   resultsCount: number;
@@ -21,6 +23,7 @@ export interface ScrapeJobRecord {
 export interface LeadRecord {
   id: string;
   businessName: string;
+  summary?: string;
   category: string;
   address: string;
   city: string;
@@ -33,6 +36,8 @@ export interface LeadRecord {
   rating: number;
   reviewCount: number;
   mapsUrl: string;
+  latitude?: number;
+  longitude?: number;
   operatingHours?: string;
   stage: 'new' | 'contacted' | 'engaged' | 'qualified' | 'meeting' | 'proposal' | 'negotiation' | 'won' | 'lost';
   tags: string[];
@@ -288,6 +293,8 @@ export async function createScrapeJob(jobData: Omit<ScrapeJobRecord, 'id' | 'cre
         location: jobData.location,
         radius: jobData.radius,
         businessType: jobData.businessType,
+        targetLat: jobData.targetLat,
+        targetLng: jobData.targetLng,
         filters: JSON.stringify(jobData.filters),
         status: 'running',
       },
@@ -333,6 +340,8 @@ export async function getScrapeJobs(): Promise<ScrapeJobRecord[]> {
         location: j.location || '',
         radius: j.radius || '5km',
         businessType: j.businessType || '',
+        targetLat: j.targetLat || undefined,
+        targetLng: j.targetLng || undefined,
         filters: j.filters ? JSON.parse(j.filters) : {},
         status: j.status as ScrapeJobRecord['status'],
         resultsCount: j.resultsCount,
@@ -364,6 +373,7 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
     const newLead: LeadRecord = {
       id: `lead_${Date.now()}_${Math.random().toString(36).substring(7)}`,
       businessName: listing.name,
+      summary: listing.summary || '',
       category: listing.category || 'Local Business',
       address: listing.address,
       city: listing.city || '',
@@ -376,6 +386,8 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
       rating: Number.isFinite(listing.rating) ? listing.rating : 0,
       reviewCount: Number.isFinite(listing.reviews) ? listing.reviews : 0,
       mapsUrl: listing.mapsUrl || '',
+      latitude: listing.latitude,
+      longitude: listing.longitude,
       operatingHours: listing.operatingHours || '',
       stage: 'new',
       tags: ['Google Maps Scraped', listing.rating >= 4.7 ? 'High Rating' : 'Standard'],
@@ -395,6 +407,7 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
       await db.lead.create({
         data: {
           businessName: newLead.businessName,
+          summary: newLead.summary,
           category: newLead.category,
           address: newLead.address,
           city: newLead.city,
@@ -407,6 +420,8 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
           rating: newLead.rating,
           reviewCount: newLead.reviewCount,
           mapsUrl: newLead.mapsUrl,
+          latitude: newLead.latitude,
+          longitude: newLead.longitude,
           operatingHours: newLead.operatingHours,
           stage: newLead.stage,
           tags: JSON.stringify(newLead.tags),
@@ -445,7 +460,7 @@ export async function updateLead(id: string, updates: Partial<Pick<LeadRecord, '
   if (memoryIndex !== -1) inMemoryLeads[memoryIndex] = { ...inMemoryLeads[memoryIndex], ...updates, updatedAt: new Date().toISOString() };
   try {
     const saved = await db.lead.update({ where: { id }, data: updates });
-    return { id: saved.id, businessName: saved.businessName, category: saved.category || '', address: saved.address || '', city: saved.city || '', state: saved.state || '', country: saved.country || 'USA', phone: saved.phone || '', website: saved.website || '', email: saved.email || '', emails: parseJson(saved.emails, []), rating: saved.rating || 0, reviewCount: saved.reviewCount || 0, mapsUrl: saved.mapsUrl || '', operatingHours: saved.operatingHours || '', stage: saved.stage as LeadRecord['stage'], tags: parseJson(saved.tags, []), notes: saved.notes || '', leadScore: saved.leadScore || 0, source: saved.source, isEmailVerified: saved.isEmailVerified, lastContactedAt: saved.lastContactedAt?.toISOString(), createdAt: saved.createdAt.toISOString(), updatedAt: saved.updatedAt.toISOString(), linkedin: saved.linkedin || '', facebook: saved.facebook || '', instagram: saved.instagram || '', twitter: saved.twitter || '' };
+    return { id: saved.id, businessName: saved.businessName, summary: saved.summary || '', category: saved.category || '', address: saved.address || '', city: saved.city || '', state: saved.state || '', country: saved.country || 'USA', phone: saved.phone || '', website: saved.website || '', email: saved.email || '', emails: parseJson(saved.emails, []), rating: saved.rating || 0, reviewCount: saved.reviewCount || 0, mapsUrl: saved.mapsUrl || '', latitude: saved.latitude || undefined, longitude: saved.longitude || undefined, operatingHours: saved.operatingHours || '', stage: saved.stage as LeadRecord['stage'], tags: parseJson(saved.tags, []), notes: saved.notes || '', leadScore: saved.leadScore || 0, source: saved.source, isEmailVerified: saved.isEmailVerified, lastContactedAt: saved.lastContactedAt?.toISOString(), createdAt: saved.createdAt.toISOString(), updatedAt: saved.updatedAt.toISOString(), linkedin: saved.linkedin || '', facebook: saved.facebook || '', instagram: saved.instagram || '', twitter: saved.twitter || '' };
   } catch {
     return memoryIndex === -1 ? null : inMemoryLeads[memoryIndex] || null;
   }
@@ -458,6 +473,7 @@ export async function getLeads(): Promise<LeadRecord[]> {
       return dbLeads.map((l) => ({
         id: l.id,
         businessName: l.businessName,
+        summary: l.summary || '',
         category: l.category || '',
         address: l.address || '',
         city: l.city || '',
@@ -470,6 +486,8 @@ export async function getLeads(): Promise<LeadRecord[]> {
         rating: l.rating || 0,
         reviewCount: l.reviewCount || 0,
         mapsUrl: l.mapsUrl || '',
+        latitude: l.latitude || undefined,
+        longitude: l.longitude || undefined,
         operatingHours: l.operatingHours || '',
         stage: l.stage as LeadRecord['stage'],
         tags: parseJson(l.tags, []),

@@ -22,6 +22,7 @@ const asList = (value: string[] | undefined) => value?.join('; ') || '';
 
 export const LEAD_EXPORT_COLUMNS: LeadExportColumn[] = [
   { key: 'businessName', label: 'Business name', group: 'Identity', defaultSelected: true, getValue: (lead) => lead.businessName },
+  { key: 'summary', label: 'Business summary', group: 'Identity', getValue: (lead) => lead.summary },
   { key: 'category', label: 'Category', group: 'Identity', defaultSelected: true, getValue: (lead) => lead.category },
   { key: 'rating', label: 'Rating', group: 'Identity', defaultSelected: true, getValue: (lead) => lead.rating },
   { key: 'reviewCount', label: 'Reviews', group: 'Identity', defaultSelected: true, getValue: (lead) => lead.reviewCount },
@@ -34,6 +35,8 @@ export const LEAD_EXPORT_COLUMNS: LeadExportColumn[] = [
   { key: 'state', label: 'State', group: 'Location', getValue: (lead) => lead.state },
   { key: 'country', label: 'Country', group: 'Location', getValue: (lead) => lead.country },
   { key: 'mapsUrl', label: 'Google Maps URL', group: 'Location', getValue: (lead) => lead.mapsUrl },
+  { key: 'latitude', label: 'Latitude', group: 'Location', getValue: (lead) => lead.latitude },
+  { key: 'longitude', label: 'Longitude', group: 'Location', getValue: (lead) => lead.longitude },
   { key: 'website', label: 'Website', group: 'Source', defaultSelected: true, getValue: (lead) => lead.website },
   { key: 'source', label: 'Source', group: 'Source', getValue: (lead) => lead.source },
   { key: 'linkedin', label: 'LinkedIn', group: 'Source', getValue: (lead) => lead.linkedin },

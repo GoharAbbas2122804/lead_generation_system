@@ -10,6 +10,8 @@ type StartBody = {
   businessType?: unknown;
   radius?: unknown;
   maxResults?: unknown;
+  targetLat?: unknown;
+  targetLng?: unknown;
   filters?: unknown;
 };
 
@@ -18,25 +20,47 @@ function numberInRange(value: unknown, fallback: number, min: number, max: numbe
   return Number.isFinite(parsed) ? Math.min(Math.max(Math.floor(parsed), min), max) : fallback;
 }
 
+function optionalNumber(value: unknown, min: number, max: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.min(Math.max(parsed, min), max) : undefined;
+}
+
+function optionalText(value: unknown, max = 120) {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json() as StartBody;
     const location = typeof body.location === 'string' ? body.location.trim() : '';
     const businessType = typeof body.businessType === 'string' ? body.businessType.trim() : '';
-    const radius = typeof body.radius === 'string' ? body.radius.trim() : `${numberInRange(body.radius, 5, 1, 100)}km`;
+    const radiusKm = numberInRange(body.radius, 5, 1, 100);
+    const radius = typeof body.radius === 'string' ? body.radius.trim() : `${radiusKm}km`;
     const maxResults = numberInRange(body.maxResults, 25, 1, 100);
-    const filters: ScrapeFilters = body.filters && typeof body.filters === 'object' ? body.filters as ScrapeFilters : {};
+    const targetLat = optionalNumber(body.targetLat, -90, 90);
+    const targetLng = optionalNumber(body.targetLng, -180, 180);
+    const rawFilters = body.filters && typeof body.filters === 'object' ? body.filters as Record<string, unknown> : {};
+    const filters: ScrapeFilters = {
+      minRating: optionalNumber(rawFilters.minRating, 0, 5),
+      minReviews: optionalNumber(rawFilters.minReviews, 0, 1_000_000),
+      hasWebsite: rawFilters.hasWebsite === true,
+      hasPhone: rawFilters.hasPhone === true,
+      hasEmail: rawFilters.hasEmail === true,
+      nameQuery: optionalText(rawFilters.nameQuery),
+      locationQuery: optionalText(rawFilters.locationQuery),
+      summaryQuery: optionalText(rawFilters.summaryQuery),
+    };
 
     if (!location || !businessType) return NextResponse.json({ error: 'Location and business type are required.' }, { status: 400 });
     if (location.length > 120 || businessType.length > 120) return NextResponse.json({ error: 'Location and business type must be 120 characters or fewer.' }, { status: 400 });
 
-    const job = await createScrapeJob({ query: `${businessType} in ${location}`, location, radius, businessType, filters });
+    const job = await createScrapeJob({ query: `${businessType} in ${location}`, location, radius, businessType, targetLat, targetLng, filters });
     const controller = new AbortController();
     registerJobController(job.id, controller);
 
     after(async () => {
       try {
-        const scraper = new GoogleMapsScraper({ location, businessType, radius, maxResults, filters, signal: controller.signal });
+        const scraper = new GoogleMapsScraper({ location, businessType, radius, maxResults, targetLat, targetLng, filters, signal: controller.signal });
         const results = await scraper.run((count, currentItem) => {
           void updateScrapeJobProgress(job.id, { resultsCount: count, progressMessage: currentItem || `Scraped ${count} listings so far...` });
         });

@@ -7,7 +7,6 @@ export interface PearlButtonProps extends React.ButtonHTMLAttributes<HTMLButtonE
   size?: 'sm' | 'md' | 'lg' | 'xl';
   variant?: 'primary' | 'secondary' | 'danger';
   icon?: React.ReactNode;
-  showSparkles?: boolean;
 }
 
 export const PearlButton: React.FC<PearlButtonProps> = ({
@@ -17,7 +16,6 @@ export const PearlButton: React.FC<PearlButtonProps> = ({
   size = 'md',
   variant = 'primary',
   icon,
-  showSparkles = false,
   disabled,
   ...props
 }) => {

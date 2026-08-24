@@ -38,3 +38,19 @@ The demo-data browser smoke test verified five populated lead rows and a working
 The export dialog remained stable through preset and checkbox interactions in the browser. Its grouped selector UI, accessible close control, and CSV/Excel download actions stayed visible while the leads table remained intact behind the modal.
 
 A browser click was issued against the CSV action in the populated export dialog. Chrome’s download history did not show a completed item, so the local Downloads directory is checked separately; pure export regression coverage already validates the generated CSV and workbook contents.
+
+## Globe redesign design reference
+
+The remote repository now includes `design.md`, which defines the required direction: a midnight canvas `#05060f`, frosted glass surfaces, blueprint grid, monochrome blue-white text, Void Violet `#663af3` for primary CTA use, 16px cards, 6px inputs/badges, pill buttons, generous 24px card padding, and display headings with a cool ice-highlight gradient. The globe targeting UI will use these tokens while adding geospatial signal visualization without introducing unrelated visual accents.
+
+The local checkout was fast-forwarded to remote `main` at `2dc387e` so the implementation builds on the user’s latest design work rather than the earlier baseline.
+
+## Globe research
+
+The official `react-globe.gl` and `globe.gl` documentation supports the required interaction model: `onGlobeClick` returns latitude/longitude, `pointData`/`pointsData` renders location markers, `labelsData` renders location labels, and `ringsData` provides animated concentric rings. The component also supports camera point-of-view methods and `onControlsChange` for user rotation/zoom. The implementation will use a client-only dynamic import in Next.js, a location marker, rings for the selected radius, and a clear selected-area summary beside the globe. References: https://github.com/vasturiano/react-globe.gl and https://globe.gl/.
+
+## Globe targeting browser verification
+
+The local scraper route now renders a real animated WebGL globe canvas with a New York target marker, selected-market HUD, geographic coordinates, pulsing radius indicator, click-to-pin hint, location presets, 1–100 km radius control, result cap, and filters for business name, address/city, business summary, minimum Google rating, minimum review count, phone, email, and website. The browser console showed no client exceptions on initial load.
+
+Manual globe interaction was verified in the browser: clicking the WebGL canvas updated the location input and HUD to `Custom pin 0.00°, 0.00°`, switched the location state to `Pinned`, and updated the displayed target coordinates without a console exception.

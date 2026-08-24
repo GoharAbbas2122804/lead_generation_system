@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Bell, PanelLeft } from 'lucide-react';
 import { useSidebar } from './sidebar-context';

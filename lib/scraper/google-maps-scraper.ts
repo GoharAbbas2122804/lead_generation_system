@@ -7,6 +7,9 @@ export interface ScrapeFilters {
   hasWebsite?: boolean;
   hasPhone?: boolean;
   hasEmail?: boolean;
+  nameQuery?: string;
+  locationQuery?: string;
+  summaryQuery?: string;
 }
 
 export interface ScraperOptions {
@@ -14,6 +17,8 @@ export interface ScraperOptions {
   businessType: string;
   radius?: string;
   maxResults?: number;
+  targetLat?: number;
+  targetLng?: number;
   filters?: ScrapeFilters;
   signal?: AbortSignal;
 }
@@ -23,6 +28,7 @@ export interface BusinessListing {
   rating: number;
   reviews: number;
   category: string;
+  summary?: string;
   address: string;
   phone?: string;
   website?: string;
@@ -37,6 +43,8 @@ export interface BusinessListing {
   };
   city?: string;
   state?: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 type RawListing = Omit<BusinessListing, 'emails'>;
@@ -105,7 +113,9 @@ export class GoogleMapsScraper {
       page.on('dialog', (dialog) => dialog.dismiss().catch(() => undefined));
 
       onProgress?.(0, `Resolving location: ${this.options.location}...`);
-      const coordinates = await this.resolveLocationCoordinates(page, this.options.location);
+      const coordinates = Number.isFinite(this.options.targetLat) && Number.isFinite(this.options.targetLng)
+        ? { lat: this.options.targetLat as number, lng: this.options.targetLng as number }
+        : await this.resolveLocationCoordinates(page, this.options.location);
       assertNotAborted(this.options.signal);
       const searchUrl = coordinates
         ? `https://www.google.com/maps/search/${encodeURIComponent(this.options.businessType)}/@${coordinates.lat},${coordinates.lng},${this.calculateZoomLevel(this.options.radius)}z/?hl=en`
@@ -132,7 +142,12 @@ export class GoogleMapsScraper {
         await new Promise((resolve) => setTimeout(resolve, 400 + Math.random() * 600));
       }
 
-      return this.options.filters?.hasEmail ? enriched.filter((listing) => listing.emails.length > 0) : enriched;
+      return enriched.filter((listing) => {
+        const filters = this.options.filters;
+        if (filters?.hasEmail && listing.emails.length === 0) return false;
+        if (filters?.summaryQuery && !(listing.summary || '').toLowerCase().includes(filters.summaryQuery.trim().toLowerCase())) return false;
+        return true;
+      });
     } catch (error) {
       if (this.options.signal?.aborted) throw new Error('Scrape job was cancelled.');
       const message = error instanceof Error ? error.message : 'Unknown scraper error.';
@@ -195,7 +210,8 @@ export class GoogleMapsScraper {
         if (seen.has(key)) continue;
         seen.add(key);
         const parts = item.address.split(',').map((part) => part.trim()).filter(Boolean);
-        listings.push({ ...item, city: parts.length >= 2 ? parts[parts.length - 2] : '', state: parts.length >= 1 ? parts[parts.length - 1] : '' });
+        const coordinates = parseCoordinates(normalizeUrl(item.mapsUrl));
+        listings.push({ ...item, city: parts.length >= 2 ? parts[parts.length - 2] : '', state: parts.length >= 1 ? parts[parts.length - 1] : '', latitude: coordinates?.lat, longitude: coordinates?.lng });
         added += 1;
         onProgress?.(listings.length, item.name);
         if (listings.length >= this.options.maxResults) break;
@@ -217,6 +233,7 @@ export class GoogleMapsScraper {
         const ratingText = text('.MW4etd');
         const reviewsText = text('.UY7F9').replace(/[()]/g, '');
         const address = text('.W4Efsd:nth-child(2) span') || text('[data-item-id="address"]');
+        const summary = text('.W4Efsd:nth-child(3) span') || text('[data-item-id="description"]');
         const cardText = card.textContent || '';
         const phone = (cardText.match(/(?:\\+?\\d{1,3}[-.\\s]?)?\\(?\\d{3}\\)?[-.\\s]?\\d{3}[-.\\s]?\\d{4}/) || [])[0] || '';
         const website = Array.from(card.querySelectorAll('a')).map((link) => link.getAttribute('href') || '').find((url) => /^https?:\\/\\//i.test(url) && !url.includes('google.com') && !url.includes('ggpht.com')) || '';
@@ -225,6 +242,7 @@ export class GoogleMapsScraper {
           rating: parseFloat(ratingText) || 0,
           reviews: parseInt(reviewsText.replace(/,/g, ''), 10) || 0,
           category: text('.W4Efsd:nth-child(1) span') || 'Local Business',
+          summary,
           address,
           mapsUrl: href,
           website,
@@ -248,11 +266,13 @@ export class GoogleMapsScraper {
       const phoneId = await page.locator('button[data-item-id^="phone:tel:"]').first().getAttribute('data-item-id').catch(() => null);
       const phoneLabel = await page.locator('button[aria-label^="Phone:"]').first().getAttribute('aria-label').catch(() => null);
       const hours = await page.locator('button[data-item-id="oh"]').first().getAttribute('aria-label').catch(() => null);
+      const summary = await page.locator('[data-item-id="description"]').first().getAttribute('aria-label').catch(() => null);
       const address = await page.locator('button[data-item-id="address"]').first().getAttribute('aria-label').catch(() => null);
       if (website) item.website = website;
       if (phoneId) item.phone = phoneId.replace('phone:tel:', '').trim();
       else if (phoneLabel) item.phone = phoneLabel.replace(/^Phone:\s*/i, '').trim();
       if (hours) item.operatingHours = hours.replace(/^(Schedule|Hours):\s*/i, '').trim();
+      if (summary) item.summary = normalizeText(summary);
       if (address) {
         item.address = address.replace(/^Address:\s*/i, '').trim();
         const parts = item.address.split(',').map((part) => part.trim()).filter(Boolean);
@@ -272,6 +292,9 @@ export class GoogleMapsScraper {
       if (filters.minReviews !== undefined && listing.reviews < filters.minReviews) return false;
       if (filters.hasPhone && !listing.phone) return false;
       if (filters.hasWebsite && !listing.website) return false;
+      if (filters.nameQuery && !listing.name.toLowerCase().includes(filters.nameQuery.trim().toLowerCase())) return false;
+      const location = `${listing.address} ${listing.city || ''} ${listing.state || ''}`.toLowerCase();
+      if (filters.locationQuery && !location.includes(filters.locationQuery.trim().toLowerCase())) return false;
       return true;
     });
   }
