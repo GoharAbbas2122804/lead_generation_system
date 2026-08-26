@@ -1,7 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import type { GlobeMethods } from 'react-globe.gl';
 
 const Globe = dynamic(() => import('react-globe.gl'), { ssr: false });
 
@@ -17,10 +18,19 @@ type Props = {
 type Marker = { lat: number; lng: number; label: string };
 
 export function TargetingGlobe({ lat, lng, label, radiusKm, locationMode, onPick }: Props) {
+  const globeRef = useRef<GlobeMethods>(null);
+
+  useEffect(() => {
+    if (globeRef.current) {
+      globeRef.current.pointOfView({ lat, lng, altitude: 2.0 }, 1200);
+    }
+  }, [lat, lng]);
+
   const markers = useMemo<Marker[]>(() => [{ lat, lng, label }], [lat, lng, label]);
   const rings = useMemo(() => [{ lat, lng, maxRadius: Math.min(16, Math.max(1.8, radiusKm / 5)) }], [lat, lng, radiusKm]);
 
   return <div className="target-globe-wrap" aria-label={`Targeting globe centered on ${label}, radius ${radiusKm} kilometers`}><div className="target-globe-grid" /><Globe
+    ref={globeRef as any}
     width={760}
     height={480}
     backgroundColor="rgba(0,0,0,0)"

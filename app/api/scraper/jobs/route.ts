@@ -9,7 +9,7 @@ export async function GET(req: Request) {
     const jobs = await getScrapeJobs();
     if (jobId) {
       const job = jobs.find((item) => item.id === jobId) || null;
-      return NextResponse.json({ job, logs: job?.progressMessage ? [job.progressMessage] : [] });
+      return NextResponse.json({ job, logs: job?.logs || (job?.progressMessage ? [job.progressMessage] : []) });
     }
     return NextResponse.json({ jobs });
   } catch (error) {

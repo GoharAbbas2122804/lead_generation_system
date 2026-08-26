@@ -81,9 +81,16 @@ async function readHtml(response: Response): Promise<string> {
   return new TextDecoder().decode(merged);
 }
 
-async function fetchHtml(pageUrl: string, origin: string): Promise<string> {
+async function fetchHtml(pageUrl: string, initialHostname: string, depth = 0): Promise<string> {
+  if (depth > 3) return '';
+  if (!(await isSafeRemoteUrl(pageUrl))) return '';
+
   const url = new URL(pageUrl);
-  if (url.origin !== origin || !(await isSafeRemoteUrl(url.toString()))) return '';
+  const currentHost = url.hostname.toLowerCase();
+  const initHost = initialHostname.toLowerCase();
+  const isSameDomain = currentHost === initHost || currentHost.endsWith('.' + initHost) || initHost.endsWith('.' + currentHost);
+  if (!isSameDomain) return '';
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
@@ -92,7 +99,17 @@ async function fetchHtml(pageUrl: string, origin: string): Promise<string> {
       redirect: 'manual',
       headers: { 'User-Agent': 'LeadPilotBot/1.0 (+https://leadpilot.local)', Accept: 'text/html,application/xhtml+xml' },
     });
-    if (!response.ok || response.status >= 300 && response.status < 400) return '';
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location');
+      if (location) {
+        const nextUrl = new URL(location, url).toString();
+        return fetchHtml(nextUrl, initialHostname, depth + 1);
+      }
+      return '';
+    }
+
+    if (!response.ok) return '';
     const contentType = response.headers.get('content-type') || '';
     if (contentType && !contentType.includes('text/html') && !contentType.includes('application/xhtml+xml')) return '';
     return readHtml(response);
@@ -124,9 +141,11 @@ export async function discoverEmailsFromWebsite(websiteUrl: string): Promise<Enr
   if (!normalizedUrl) return { emails: [], socials };
 
   try {
-    const origin = new URL(normalizedUrl).origin;
-    const paths = [new URL(normalizedUrl).toString(), `${origin}/contact`, `${origin}/about`, `${origin}/contact-us`, `${origin}/team`];
-    const htmlContents = await Promise.all(paths.slice(0, 3).map((url) => fetchHtml(url, origin)));
+    const parsed = new URL(normalizedUrl);
+    const initialHostname = parsed.hostname;
+    const origin = parsed.origin;
+    const paths = [normalizedUrl, `${origin}/contact`, `${origin}/about`, `${origin}/contact-us`, `${origin}/team`];
+    const htmlContents = await Promise.all(paths.slice(0, 3).map((url) => fetchHtml(url, initialHostname)));
     htmlContents.forEach((html) => collectMatches(html, emails, socials));
   } catch (error) {
     console.warn(`Failed to discover emails for ${websiteUrl}:`, error);

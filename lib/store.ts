@@ -15,6 +15,7 @@ export interface ScrapeJobRecord {
   status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
   resultsCount: number;
   progressMessage?: string;
+  logs?: string[];
   startedAt?: string;
   completedAt?: string;
   createdAt: string;
@@ -276,12 +277,14 @@ const inMemoryProjects: ProjectRecord[] = [
 ];
 
 export async function createScrapeJob(jobData: Omit<ScrapeJobRecord, 'id' | 'createdAt' | 'status' | 'resultsCount'>): Promise<ScrapeJobRecord> {
+  const initialLog = 'Initializing Playwright stealth browser agent...';
   const newJob: ScrapeJobRecord = {
     id: `job_${Date.now()}`,
     ...jobData,
     status: 'running',
     resultsCount: 0,
-    progressMessage: 'Initializing Playwright stealth browser agent...',
+    progressMessage: initialLog,
+    logs: [initialLog],
     startedAt: new Date().toISOString(),
     createdAt: new Date().toISOString(),
   };
@@ -311,7 +314,16 @@ export async function createScrapeJob(jobData: Omit<ScrapeJobRecord, 'id' | 'cre
 export async function updateScrapeJobProgress(id: string, updates: Partial<ScrapeJobRecord>) {
   const idx = inMemoryJobs.findIndex((j) => j.id === id);
   if (idx !== -1) {
-    inMemoryJobs[idx] = { ...inMemoryJobs[idx], ...updates };
+    const job = inMemoryJobs[idx];
+    const updatedLogs = [...(job.logs || [])];
+    if (updates.progressMessage && !updatedLogs.includes(updates.progressMessage)) {
+      updatedLogs.push(updates.progressMessage);
+    }
+    inMemoryJobs[idx] = {
+      ...job,
+      ...updates,
+      logs: updatedLogs,
+    };
   }
 
   try {
@@ -335,21 +347,22 @@ export async function getScrapeJobs(): Promise<ScrapeJobRecord[]> {
       return dbJobs.map((j) => {
         const memoryJob = inMemoryJobs.find((item) => item.id === j.id);
         return {
-        id: j.id,
-        query: j.query,
-        location: j.location || '',
-        radius: j.radius || '5km',
-        businessType: j.businessType || '',
-        targetLat: j.targetLat || undefined,
-        targetLng: j.targetLng || undefined,
-        filters: j.filters ? JSON.parse(j.filters) : {},
-        status: j.status as ScrapeJobRecord['status'],
-        resultsCount: j.resultsCount,
-        progressMessage: memoryJob?.progressMessage || undefined,
-        startedAt: j.startedAt?.toISOString(),
-        completedAt: j.completedAt?.toISOString(),
-        createdAt: j.createdAt.toISOString(),
-      };
+          id: j.id,
+          query: j.query,
+          location: j.location || '',
+          radius: j.radius || '5km',
+          businessType: j.businessType || '',
+          targetLat: j.targetLat || undefined,
+          targetLng: j.targetLng || undefined,
+          filters: j.filters ? JSON.parse(j.filters) : {},
+          status: j.status as ScrapeJobRecord['status'],
+          resultsCount: j.resultsCount,
+          progressMessage: memoryJob?.progressMessage || undefined,
+          logs: memoryJob?.logs || undefined,
+          startedAt: j.startedAt?.toISOString(),
+          completedAt: j.completedAt?.toISOString(),
+          createdAt: j.createdAt.toISOString(),
+        };
       });
     }
   } catch {
