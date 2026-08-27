@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3, FolderKanban, Kanban, Mail,
-  MapPin, Settings, Users, Zap, Sparkles,
+  MapPin, Settings, Users, Sparkles,
 } from 'lucide-react';
 import { useSidebar } from './sidebar-context';
+import { GhostLogo } from './ghost-logo';
 
 const NAV = [
   { label: 'Overview',        href: '/dashboard',          icon: BarChart3 },
@@ -26,12 +27,12 @@ export function Sidebar() {
     <aside className={`sidebar${collapsed ? ' collapsed' : ''}`}>
 
       {/* ── Brand ── */}
-      <Link href="/dashboard" className="brand" title="LeadPilot">
+      <Link href="/dashboard" className="brand" title="Ghost">
         <span className="brand-mark">
-          <Zap size={17} fill="currentColor" />
+          <GhostLogo />
         </span>
         <span className="brand-copy">
-          <span className="brand-name">LeadPilot</span>
+          <span className="brand-name">Ghost</span>
         </span>
       </Link>
 

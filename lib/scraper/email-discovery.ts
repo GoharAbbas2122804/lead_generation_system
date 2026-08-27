@@ -97,7 +97,7 @@ async function fetchHtml(pageUrl: string, initialHostname: string, depth = 0): P
     const response = await fetch(url, {
       signal: controller.signal,
       redirect: 'manual',
-      headers: { 'User-Agent': 'LeadPilotBot/1.0 (+https://leadpilot.local)', Accept: 'text/html,application/xhtml+xml' },
+      headers: { 'User-Agent': 'GhostBot/1.0 (+https://ghost.local)', Accept: 'text/html,application/xhtml+xml' },
     });
 
     if (response.status >= 300 && response.status < 400) {

@@ -29,9 +29,9 @@ The GSAP React guide recommends `useGSAP()` as a replacement for `useEffect()`/`
 
 ## Browser verification
 
-The local Next.js dashboard at `http://localhost:3000/dashboard` renders the redesigned LeadPilot shell, dark signal-room dashboard, navigation, KPI cards, pipeline chart, focus queue, and activity trail. The browser console showed no runtime exceptions after the page loaded. The browser tab still displays the starter title `Create Next App`, so root metadata should be updated before commit.
+The local Next.js dashboard at `http://localhost:3000/dashboard` renders the redesigned Ghost shell, dark signal-room dashboard, navigation, KPI cards, pipeline chart, focus queue, and activity trail. The browser console showed no runtime exceptions after the page loaded. The browser tab still displays the starter title `Create Next App`, so root metadata should be updated before commit.
 
-The final local browser smoke tests verified the `LeadPilot — Maps to momentum` title, branded shell, leads database, and scraper control room. The leads page correctly shows an empty-state when no database is configured; the scraper page shows the corrected business type, location, radius, result cap, website/email filters, latest-job card, progress bar, and terminal stream. No client runtime exception appeared during these route loads.
+The final local browser smoke tests verified the `Ghost — Maps to momentum` title, branded shell, leads database, and scraper control room. The leads page correctly shows an empty-state when no database is configured; the scraper page shows the corrected business type, location, radius, result cap, website/email filters, latest-job card, progress bar, and terminal stream. No client runtime exception appeared during these route loads.
 
 The demo-data browser smoke test verified five populated lead rows and a working export configurator. The dialog exposes 26 typed fields grouped into Identity, Contact, Location, Pipeline, and Source, with Recommended, All fields, Clear fields, CSV, and Excel workbook actions. The UI correctly reports 11 recommended fields selected by default.
 

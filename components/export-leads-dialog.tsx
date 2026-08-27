@@ -25,7 +25,7 @@ export function ExportLeadsDialog({ leads, scopeLabel }: Props) {
   const setPreset = (preset: 'recommended' | 'all' | 'none') => setSelected(preset === 'recommended' ? getDefaultLeadExportKeys() : preset === 'all' ? LEAD_EXPORT_COLUMNS.map((column) => column.key) : []);
   const exportFile = (kind: 'csv' | 'xlsx') => {
     if (!leads.length || !selected.length) return;
-    const filename = `leadpilot-${kind}-${new Date().toISOString().slice(0, 10)}.${kind}`;
+    const filename = `ghost-${kind}-${new Date().toISOString().slice(0, 10)}.${kind}`;
     if (kind === 'csv') downloadLeadsCsv(leads, selected, filename);
     else downloadLeadsExcel(leads, selected, filename, scopeLabel);
     setOpen(false);
