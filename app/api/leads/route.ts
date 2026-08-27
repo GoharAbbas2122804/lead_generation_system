@@ -20,7 +20,7 @@ export async function GET(req: Request) {
       const headers = ['Business Name', 'Category', 'Address', 'City', 'State', 'Phone', 'Website', 'Email', 'Rating', 'Reviews', 'Stage', 'Score', 'Google Maps URL'];
       const rows = leads.map((lead) => [lead.businessName, lead.category, lead.address, lead.city, lead.state, lead.phone, lead.website, lead.email, lead.rating, lead.reviewCount, lead.stage, lead.leadScore, lead.mapsUrl]);
       const content = [headers, ...rows].map((row) => row.map(csv).join(',')).join('\r\n');
-      return new NextResponse(`\ufeff${content}`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="leadpilot-export-${Date.now()}.csv"`, 'Cache-Control': 'no-store' } });
+      return new NextResponse(`\ufeff${content}`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="ghost-export-${Date.now()}.csv"`, 'Cache-Control': 'no-store' } });
     }
     return NextResponse.json({ leads });
   } catch (error) {

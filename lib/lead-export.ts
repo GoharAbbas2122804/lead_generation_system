@@ -102,7 +102,7 @@ export function buildLeadsWorkbook(leads: LeadRecord[], keys: LeadExportKey[], s
   });
 
   const info = XLSX.utils.aoa_to_sheet([
-    ['LeadPilot export'],
+    ['Ghost export'],
     ['Generated', new Date().toISOString()],
     ['Scope', scope],
     ['Lead count', leads.length],
