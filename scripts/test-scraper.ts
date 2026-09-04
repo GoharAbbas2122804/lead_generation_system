@@ -1,6 +1,6 @@
 // scripts/test-scraper.ts — Scraper Verification Test Script
 
-import { GoogleMapsScraper } from '../lib/scraper/google-maps-scraper';
+import { GoogleMapsScraper, parseAddressLocation } from '../lib/scraper/google-maps-scraper';
 import { isSafeUrl, discoverEmailsFromWebsite } from '../lib/scraper/email-discovery';
 
 async function testSSRFValidation() {
@@ -58,8 +58,35 @@ async function testZoomLevelCalculator() {
   }
 }
 
+async function testAddressParsing() {
+  console.log('\n--- Test 3: Address Parsing ---');
+  const testCases = [
+    {
+      address: '14550 State Hwy 121 #100, Frisco, TX 75035, United States',
+      expected: { city: 'Frisco', state: 'TX' },
+    },
+    {
+      address: '4900 Long Prairie Rd #300, Flower Mound, TX 75028, United States',
+      expected: { city: 'Flower Mound', state: 'TX' },
+    },
+    {
+      address: '450 Lexington Ave, New York, NY 10017',
+      expected: { city: 'New York', state: 'NY' },
+    },
+  ];
+
+  for (const testCase of testCases) {
+    const actual = parseAddressLocation(testCase.address);
+    if (actual.city !== testCase.expected.city || actual.state !== testCase.expected.state) {
+      throw new Error(`Address parsing mismatch: ${testCase.address} -> ${JSON.stringify(actual)}`);
+    }
+    console.log(`${testCase.address} -> ${actual.city}, ${actual.state}`);
+  }
+  console.log('✅ Address parsing passed all cases!');
+}
+
 async function testParallelEmailDiscovery() {
-  console.log('\n--- Test 3: Parallel Email Discovery ---');
+  console.log('\n--- Test 4: Parallel Email Discovery ---');
   console.log('Starting parallel email discovery for example.com...');
   const start = Date.now();
   const res = await discoverEmailsFromWebsite('example.com');
@@ -76,7 +103,7 @@ async function testParallelEmailDiscovery() {
 }
 
 async function runScraperExecutionTest() {
-  console.log('\n--- Test 4: Live Playwright Scraper Execution ---');
+  console.log('\n--- Test 5: Live Playwright Scraper Execution ---');
   // Configure scraper for quick testing
   const scraper = new GoogleMapsScraper({
     location: 'Frisco, TX',
@@ -124,6 +151,7 @@ async function runAll() {
   try {
     await testSSRFValidation();
     await testZoomLevelCalculator();
+    await testAddressParsing();
     await testParallelEmailDiscovery();
     
     // Live scraper test runs Playwright, so we make sure headless option is correctly honored
