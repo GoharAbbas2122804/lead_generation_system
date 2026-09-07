@@ -100,7 +100,7 @@ function cleanWebsiteUrl(url: string): string {
 
 function parseCityState(address?: string): { city: string; state: string } {
   if (!address) return { city: '', state: '' };
-  let parts = address.split(',').map((part) => part.trim()).filter(Boolean);
+  const parts = address.split(',').map((part) => part.trim()).filter(Boolean);
   if (parts.length > 0 && ['united states', 'usa', 'us'].includes(parts[parts.length - 1].toLowerCase())) {
     parts.pop();
   }

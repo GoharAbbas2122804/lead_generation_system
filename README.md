@@ -5,13 +5,9 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 First, run the development server:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
 bun dev
+# or
+bun run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
@@ -29,8 +25,16 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Deploying to Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Push your repository to GitHub / GitLab / Bitbucket.
+2. Import the repository in [Vercel](https://vercel.com/new).
+3. Vercel will automatically detect **Next.js** and **Bun** (via `bun.lock`).
+4. Configure your environment variables in **Project Settings -> Environment Variables**:
+   - `DATABASE_URL` (Supabase PostgreSQL connection string)
+   - `DIRECT_URL` (Direct Supabase connection string)
+   - `NVIDIA_API_KEY` (NVIDIA NIM key)
+   - `RESEND_API_KEY` (Resend email key)
+   - `NEXT_PUBLIC_APP_URL` (Production app URL)
+   - `PLAYWRIGHT_HEADLESS="true"`
+5. Click **Deploy**. Vercel will automatically run `bun install`, `prisma generate`, and `next build`.
