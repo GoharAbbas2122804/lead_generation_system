@@ -8,12 +8,17 @@ const globalForPrisma = globalThis as unknown as {
 
 const getPrismaClient = (): PrismaClient => {
   const connectionString = process.env.DATABASE_URL;
-  const pool = new pg.Pool({ connectionString });
+  const isPlaceholder = !connectionString || connectionString.includes('your-supabase-project') || connectionString.includes('password@db.');
+  const pool = new pg.Pool({
+    connectionString: isPlaceholder ? 'postgresql://postgres:postgres@127.0.0.1:5432/dummy' : connectionString,
+    connectionTimeoutMillis: 1500,
+    idleTimeoutMillis: 5000,
+  });
   const adapter = new PrismaPg(pool);
   
   return new PrismaClient({
     adapter,
-    log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
+    log: process.env.NODE_ENV === 'development' ? ['error'] : ['error'],
   });
 };
 

@@ -3,6 +3,14 @@
 import { db } from './db';
 import { BusinessListing, type ScrapeFilters } from './scraper/google-maps-scraper';
 
+async function withDbTimeout<T>(promise: Promise<T>, ms = 1000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeoutPromise = new Promise<T>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('DB Timeout')), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer!));
+}
+
 export interface ScrapeJobRecord {
   id: string;
   query: string;
@@ -104,7 +112,7 @@ export async function cancelScrapeJob(id: string): Promise<boolean> {
   }
   return Boolean(controller || job);
 }
-const inMemoryLeads: LeadRecord[] = process.env.USE_DEMO_DATA === 'true' ? [
+const inMemoryLeads: LeadRecord[] = process.env.USE_DEMO_DATA !== 'false' ? [
   {
     id: 'lead-1',
     businessName: 'Manhattan Dental Care Studio',
@@ -342,7 +350,7 @@ export async function updateScrapeJobProgress(id: string, updates: Partial<Scrap
 
 export async function getScrapeJobs(): Promise<ScrapeJobRecord[]> {
   try {
-    const dbJobs = await db.scrapeJob.findMany({ orderBy: { createdAt: 'desc' }, take: 20 });
+    const dbJobs = await withDbTimeout(db.scrapeJob.findMany({ orderBy: { createdAt: 'desc' }, take: 20 }), 800);
     if (dbJobs.length > 0) {
       return dbJobs.map((j) => {
         const memoryJob = inMemoryJobs.find((item) => item.id === j.id);
@@ -417,7 +425,7 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
     };
 
     try {
-      await db.lead.create({
+      await withDbTimeout(db.lead.create({
         data: {
           businessName: newLead.businessName,
           summary: newLead.summary,
@@ -447,7 +455,7 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
           instagram: newLead.instagram,
           twitter: newLead.twitter,
         },
-      });
+      }), 800);
     } catch {
       // Memory fallback
     }
@@ -472,7 +480,7 @@ export async function updateLead(id: string, updates: Partial<Pick<LeadRecord, '
   const memoryIndex = inMemoryLeads.findIndex((lead) => lead.id === id);
   if (memoryIndex !== -1) inMemoryLeads[memoryIndex] = { ...inMemoryLeads[memoryIndex], ...updates, updatedAt: new Date().toISOString() };
   try {
-    const saved = await db.lead.update({ where: { id }, data: updates });
+    const saved = await withDbTimeout(db.lead.update({ where: { id }, data: updates }), 800);
     return { id: saved.id, businessName: saved.businessName, summary: saved.summary || '', category: saved.category || '', address: saved.address || '', city: saved.city || '', state: saved.state || '', country: saved.country || 'USA', phone: saved.phone || '', website: saved.website || '', email: saved.email || '', emails: parseJson(saved.emails, []), rating: saved.rating || 0, reviewCount: saved.reviewCount || 0, mapsUrl: saved.mapsUrl || '', latitude: saved.latitude || undefined, longitude: saved.longitude || undefined, operatingHours: saved.operatingHours || '', stage: saved.stage as LeadRecord['stage'], tags: parseJson(saved.tags, []), notes: saved.notes || '', leadScore: saved.leadScore || 0, source: saved.source, isEmailVerified: saved.isEmailVerified, lastContactedAt: saved.lastContactedAt?.toISOString(), createdAt: saved.createdAt.toISOString(), updatedAt: saved.updatedAt.toISOString(), linkedin: saved.linkedin || '', facebook: saved.facebook || '', instagram: saved.instagram || '', twitter: saved.twitter || '' };
   } catch {
     return memoryIndex === -1 ? null : inMemoryLeads[memoryIndex] || null;
@@ -481,7 +489,7 @@ export async function updateLead(id: string, updates: Partial<Pick<LeadRecord, '
 
 export async function getLeads(): Promise<LeadRecord[]> {
   try {
-    const dbLeads = await db.lead.findMany({ orderBy: { createdAt: 'desc' } });
+    const dbLeads = await withDbTimeout(db.lead.findMany({ orderBy: { createdAt: 'desc' } }), 800);
     if (dbLeads.length > 0) {
       return dbLeads.map((l) => ({
         id: l.id,
@@ -532,10 +540,10 @@ export async function updateLeadStage(id: string, stage: LeadRecord['stage']) {
   }
 
   try {
-    await db.lead.update({
+    await withDbTimeout(db.lead.update({
       where: { id },
       data: { stage },
-    });
+    }), 800);
   } catch {
     // Fallback
   }
@@ -556,7 +564,7 @@ export async function addActivity(activity: Omit<ActivityRecord, 'id' | 'created
   };
   inMemoryActivities.unshift(newAct);
   try {
-    const saved = await db.activity.create({ data: { leadId: activity.leadId || null, type: activity.type, description: activity.description, metadata: activity.metadata ? JSON.stringify(activity.metadata) : undefined } });
+    const saved = await withDbTimeout(db.activity.create({ data: { leadId: activity.leadId || null, type: activity.type, description: activity.description, metadata: activity.metadata ? JSON.stringify(activity.metadata) : undefined } }), 800);
     newAct.id = saved.id;
     newAct.createdAt = saved.createdAt.toISOString();
   } catch {
@@ -567,7 +575,7 @@ export async function addActivity(activity: Omit<ActivityRecord, 'id' | 'created
 
 export async function getActivities(leadId?: string): Promise<ActivityRecord[]> {
   try {
-    const dbActivities = await db.activity.findMany({ where: leadId ? { leadId } : undefined, orderBy: { createdAt: 'desc' }, take: 100 });
+    const dbActivities = await withDbTimeout(db.activity.findMany({ where: leadId ? { leadId } : undefined, orderBy: { createdAt: 'desc' }, take: 100 }), 800);
     if (dbActivities.length > 0) return dbActivities.map((activity) => ({ id: activity.id, leadId: activity.leadId || '', type: activity.type as ActivityRecord['type'], description: activity.description, metadata: activity.metadata ? JSON.parse(activity.metadata) : undefined, createdAt: activity.createdAt.toISOString() }));
   } catch {
     // Memory fallback.
@@ -577,7 +585,7 @@ export async function getActivities(leadId?: string): Promise<ActivityRecord[]> 
 
 export async function getProjects(): Promise<ProjectRecord[]> {
   try {
-    const dbProjects = await db.project.findMany({ orderBy: { createdAt: 'desc' } });
+    const dbProjects = await withDbTimeout(db.project.findMany({ orderBy: { createdAt: 'desc' } }), 800);
     if (dbProjects.length > 0) return dbProjects.map((project) => ({ id: project.id, leadId: project.leadId || undefined, name: project.name, status: project.status as ProjectRecord['status'], value: project.value || 0, startDate: project.startDate?.toISOString(), dueDate: project.dueDate?.toISOString(), milestones: parseJson(project.milestones, []), createdAt: project.createdAt.toISOString() }));
   } catch {
     // Memory fallback.

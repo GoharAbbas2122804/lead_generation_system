@@ -102,24 +102,28 @@ export function GhostLogo({ className = "", size }: GhostLogoProps) {
 
         {/* Eyes (dark midnight color for contrast against gradient) */}
         <motion.ellipse
+          cx={80 + (eyeOffset?.x || 0)}
+          cy={120 + (eyeOffset?.y || 0)}
           rx="20"
           ry="30"
           fill="#060608"
           className="animate-blink"
           animate={{
-            cx: 80 + eyeOffset.x,
-            cy: 120 + eyeOffset.y,
+            cx: 80 + (eyeOffset?.x || 0),
+            cy: 120 + (eyeOffset?.y || 0),
           }}
           transition={{ type: "spring", stiffness: 200, damping: 20 }}
         />
         <motion.ellipse
+          cx={150 + (eyeOffset?.x || 0)}
+          cy={120 + (eyeOffset?.y || 0)}
           rx="20"
           ry="30"
           fill="#060608"
           className="animate-blink"
           animate={{
-            cx: 150 + eyeOffset.x,
-            cy: 120 + eyeOffset.y,
+            cx: 150 + (eyeOffset?.x || 0),
+            cy: 120 + (eyeOffset?.y || 0),
           }}
           transition={{ type: "spring", stiffness: 200, damping: 20 }}
         />
