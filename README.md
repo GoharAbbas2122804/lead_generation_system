@@ -2,16 +2,26 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+Install dependencies and run the development server with Bun:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
+bun run dev
+```
+
+For the live scraper regression, install the Chromium runtime once:
+
+```bash
+bunx playwright install chromium
+bun run test:scraper
+```
+
+The production build and static checks use the same runtime:
+
+```bash
+bun run lint
+bun run typecheck
+bun run build
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.

@@ -72,6 +72,31 @@ function normalizeUrl(value?: string): string {
   return url.startsWith('/') ? `https://www.google.com${url}` : url;
 }
 
+export function parseAddressLocation(address: string): { city: string; state: string } {
+  const parts = normalizeText(address)
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (parts.length < 2) return { city: '', state: '' };
+
+  const countryPattern = /^(?:United States|United States of America|USA)$/i;
+  if (countryPattern.test(parts.at(-1) || '')) parts.pop();
+  if (parts.length < 2) return { city: '', state: '' };
+
+  const stateIndex = parts.findIndex((part, index) => index > 0 && /^[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?$/i.test(part));
+  if (stateIndex > 0) {
+    const statePart = parts[stateIndex] || '';
+    const state = statePart.match(/^([A-Z]{2})/i)?.[1]?.toUpperCase() || statePart;
+    return { city: parts[stateIndex - 1] || '', state };
+  }
+
+  return {
+    city: parts.at(-2) || '',
+    state: parts.at(-1) || '',
+  };
+}
+
 function listingKey(listing: Pick<RawListing, 'name' | 'address' | 'mapsUrl'>): string {
   return normalizeUrl(listing.mapsUrl) || `${normalizeText(listing.name).toLowerCase()}|${normalizeText(listing.address).toLowerCase()}`;
 }
@@ -93,40 +118,21 @@ function cleanWebsiteUrl(url: string): string {
       if (q) return q;
     }
   } catch {
-    // Ignore URL parse error
+    // Return original if parsing fails
   }
   return url;
 }
 
-function parseCityState(address?: string): { city: string; state: string } {
-  if (!address) return { city: '', state: '' };
-  let parts = address.split(',').map((part) => part.trim()).filter(Boolean);
-  if (parts.length > 0 && ['united states', 'usa', 'us'].includes(parts[parts.length - 1].toLowerCase())) {
-    parts.pop();
-  }
-  let city = '';
-  let state = '';
-  if (parts.length >= 1) {
-    const lastPart = parts[parts.length - 1];
-    const stateZipMatch = lastPart.match(/^([a-zA-Z\s]+)(?:\s+\d{5}(?:-\d{4})?)?$/);
-    state = stateZipMatch ? stateZipMatch[1].trim() : lastPart;
-  }
-  if (parts.length >= 2) {
-    city = parts[parts.length - 2];
-  }
-  return { city, state };
-}
-
 function getDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371; // Radius of the earth in km
+  const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-    Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c; // Distance in km
+  const a = 
+    Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+    Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
 }
 
 export class GoogleMapsScraper {
@@ -161,6 +167,7 @@ export class GoogleMapsScraper {
       const coordinates = Number.isFinite(this.options.targetLat) && Number.isFinite(this.options.targetLng)
         ? { lat: this.options.targetLat as number, lng: this.options.targetLng as number }
         : await this.resolveLocationCoordinates(page, this.options.location);
+      
       assertNotAborted(this.options.signal);
       const searchUrl = coordinates
         ? `https://www.google.com/maps/search/${encodeURIComponent(this.options.businessType)}/@${coordinates.lat},${coordinates.lng},${this.calculateZoomLevel(this.options.radius)}z/?hl=en`
@@ -172,26 +179,24 @@ export class GoogleMapsScraper {
       await this.dismissConsent(page);
 
       const rawListings = await this.scrollAndExtractListings(page, onProgress);
-      const preFiltered = this.applyPreFilters(rawListings);
+      const filtered = this.applyPreFilters(rawListings).slice(0, this.options.maxResults);
       const enriched: BusinessListing[] = [];
 
-      for (let index = 0; index < preFiltered.length; index += 1) {
+      for (let index = 0; index < filtered.length; index += 1) {
         assertNotAborted(this.options.signal);
-        if (enriched.length >= this.options.maxResults) {
-          break;
-        }
-
-        const item = { ...preFiltered[index] };
+        const item = { ...filtered[index] };
         if ((!item.website || !item.phone || !item.address) && item.mapsUrl) {
           await this.enrichMapsDetail(page, item, onProgress);
         }
-        onProgress?.(enriched.length + 1, `Discovering contact details for ${item.name}...`);
+        
+        onProgress?.(index + 1, `Discovering contact details for ${item.name}...`);
         const enrichment = item.website ? await discoverEmailsFromWebsite(item.website) : { emails: [], socials: {} };
-        const fullItem: BusinessListing = { ...item, emails: enrichment.emails, socials: enrichment.socials };
-
-        if (this.applyPostFilters(fullItem)) {
-          enriched.push(fullItem);
+        const finalItem: BusinessListing = { ...item, emails: enrichment.emails, socials: enrichment.socials };
+        
+        if (this.applyPostFilters(finalItem)) {
+          enriched.push(finalItem);
         }
+        
         await new Promise((resolve) => setTimeout(resolve, 400 + Math.random() * 600));
       }
 
@@ -210,7 +215,7 @@ export class GoogleMapsScraper {
       const consentButton = page.locator('button:has-text("Accept all"), button:has-text("I agree"), button:has-text("Accept")').first();
       if (await consentButton.isVisible({ timeout: 1500 })) await consentButton.click();
     } catch {
-      // Consent is optional and varies by locale.
+      // Consent is optional
     }
   }
 
@@ -268,13 +273,19 @@ export class GoogleMapsScraper {
         if (seen.has(key)) continue;
         seen.add(key);
 
-        if (item.website) {
-          item.website = cleanWebsiteUrl(item.website);
-        }
-
-        const { city, state } = parseCityState(item.address);
+        const website = item.website ? cleanWebsiteUrl(item.website) : '';
+        const location = parseAddressLocation(item.address);
         const coordinates = parseCoordinates(normalizeUrl(item.mapsUrl));
-        listings.push({ ...item, city, state, latitude: coordinates?.lat, longitude: coordinates?.lng });
+        
+        listings.push({ 
+          ...item, 
+          website,
+          city: location.city, 
+          state: location.state, 
+          latitude: coordinates?.lat, 
+          longitude: coordinates?.lng 
+        });
+        
         added += 1;
         onProgress?.(listings.length, `Found: ${item.name}`);
         if (listings.length >= scrollCap) break;
@@ -299,13 +310,7 @@ export class GoogleMapsScraper {
         const summary = text('.W4Efsd:nth-child(3) span') || text('[data-item-id="description"]');
         const cardText = card.textContent || '';
         const phone = (cardText.match(/(?:\\+?\\d{1,3}[-.\\s]?)?\\(?\\d{3}\\)?[-.\\s]?\\d{3}[-.\\s]?\\d{4}/) || [])[0] || '';
-        const website = Array.from(card.querySelectorAll('a')).map((link) => link.getAttribute('href') || '').find((url) => {
-          if (!/^https?:\\/\\//i.test(url) || url.includes('ggpht.com')) return false;
-          if (url.includes('google.com')) {
-            return url.includes('google.com/url?') || url.includes('google.com/local/url?');
-          }
-          return true;
-        }) || '';
+        const website = Array.from(card.querySelectorAll('a')).map((link) => link.getAttribute('href') || '').find((url) => /^https?:\\/\\//i.test(url) && !url.includes('google.com') && !url.includes('ggpht.com')) || '';
         return {
           name: text('.qBF1Pd') || text('h3'),
           rating: parseFloat(ratingText) || 0,
@@ -324,14 +329,14 @@ export class GoogleMapsScraper {
   private async extractFromPageDOM(page: Page): Promise<RawListing[]> {
     const items = await this.extractCards(page);
     return items.map((item) => {
-      const { city, state } = parseCityState(item.address);
+      const location = parseAddressLocation(item.address);
       return { 
         ...item, 
         category: item.category || 'Local Business', 
         phone: item.phone || '', 
         website: item.website ? cleanWebsiteUrl(item.website) : '',
-        city,
-        state
+        city: location.city,
+        state: location.state
       };
     });
   }
@@ -347,6 +352,7 @@ export class GoogleMapsScraper {
       const hours = await page.locator('button[data-item-id="oh"]').first().getAttribute('aria-label').catch(() => null);
       const summary = await page.locator('[data-item-id="description"]').first().getAttribute('aria-label').catch(() => null);
       const address = await page.locator('button[data-item-id="address"]').first().getAttribute('aria-label').catch(() => null);
+      
       if (website) item.website = cleanWebsiteUrl(website);
       if (phoneId) item.phone = phoneId.replace('phone:tel:', '').trim();
       else if (phoneLabel) item.phone = phoneLabel.replace(/^Phone:\s*/i, '').trim();
@@ -354,9 +360,9 @@ export class GoogleMapsScraper {
       if (summary) item.summary = normalizeText(summary);
       if (address) {
         item.address = address.replace(/^Address:\s*/i, '').trim();
-        const { city, state } = parseCityState(item.address);
-        item.city = city;
-        item.state = state;
+        const location = parseAddressLocation(item.address);
+        item.city = location.city || item.city;
+        item.state = location.state || item.state;
       }
     } catch (error) {
       console.warn(`Failed to enrich ${item.name}:`, error);
@@ -376,8 +382,7 @@ export class GoogleMapsScraper {
 
   private applyPostFilters(listing: BusinessListing): boolean {
     const filters = this.options.filters;
-
-    // Filter by radius if target coordinates and listing coordinates are available
+    
     if (
       this.options.targetLat !== undefined &&
       this.options.targetLng !== undefined &&
@@ -390,15 +395,14 @@ export class GoogleMapsScraper {
     }
 
     if (!filters) return true;
-
     if (filters.hasPhone && !listing.phone) return false;
     if (filters.hasWebsite && !listing.website) return false;
     if (filters.hasEmail && listing.emails.length === 0) return false;
     if (filters.summaryQuery && !(listing.summary || '').toLowerCase().includes(filters.summaryQuery.trim().toLowerCase())) return false;
-
+    
     const location = `${listing.address} ${listing.city || ''} ${listing.state || ''}`.toLowerCase();
     if (filters.locationQuery && !location.includes(filters.locationQuery.trim().toLowerCase())) return false;
-
+    
     return true;
   }
 }

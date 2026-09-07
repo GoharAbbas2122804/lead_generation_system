@@ -30,7 +30,7 @@ export function TargetingGlobe({ lat, lng, label, radiusKm, locationMode, onPick
   const rings = useMemo(() => [{ lat, lng, maxRadius: Math.min(16, Math.max(1.8, radiusKm / 5)) }], [lat, lng, radiusKm]);
 
   return <div className="target-globe-wrap" aria-label={`Targeting globe centered on ${label}, radius ${radiusKm} kilometers`}><div className="target-globe-grid" /><Globe
-    ref={globeRef as any}
+    ref={globeRef as unknown as React.RefObject<GlobeMethods>}
     width={760}
     height={480}
     backgroundColor="rgba(0,0,0,0)"
