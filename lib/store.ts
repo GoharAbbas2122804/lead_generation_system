@@ -1,7 +1,7 @@
 // lib/store.ts — Central Lead & Job Data Store (Prisma DB + In-Memory Fallback)
 
 import { db } from './db';
-import { BusinessListing, type ScrapeFilters } from './scraper/google-maps-scraper';
+import { BusinessListing, type ScrapeFilters } from './scraper';
 
 async function withDbTimeout<T>(promise: Promise<T>, ms = 1000): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
@@ -380,7 +380,7 @@ export async function getScrapeJobs(): Promise<ScrapeJobRecord[]> {
   return inMemoryJobs;
 }
 
-export async function addScrapedLeads(jobId: string, listings: BusinessListing[]): Promise<LeadRecord[]> {
+export async function addScrapedLeads(jobId: string, listings: BusinessListing[], source = 'google'): Promise<LeadRecord[]> {
   const added: LeadRecord[] = [];
   const existing = await getLeads();
   const seen = new Set(existing.map((lead) => `${lead.businessName.toLowerCase()}|${lead.address.toLowerCase()}`));
@@ -390,6 +390,15 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
     if (seen.has(duplicateKey)) continue;
     seen.add(duplicateKey);
     const email = listing.emails[0] || '';
+
+    const effectiveSource = listing.source || source;
+    const effectiveTags = listing.tags && listing.tags.length > 0
+      ? listing.tags
+      : [`${effectiveSource.toUpperCase()} Scraped`, listing.rating >= 4.7 ? 'High Rating' : 'Standard'];
+
+    const effectiveScore = typeof listing.leadScore === 'number'
+      ? listing.leadScore
+      : Math.min(100, Math.max(0, Math.floor((listing.rating || 0) * 15 + Math.min(listing.reviews || 0, 50))));
 
     const newLead: LeadRecord = {
       id: `lead_${Date.now()}_${Math.random().toString(36).substring(7)}`,
@@ -411,11 +420,11 @@ export async function addScrapedLeads(jobId: string, listings: BusinessListing[]
       longitude: listing.longitude,
       operatingHours: listing.operatingHours || '',
       stage: 'new',
-      tags: ['Google Maps Scraped', listing.rating >= 4.7 ? 'High Rating' : 'Standard'],
-      notes: `Scraped via query job ${jobId}`,
-      leadScore: Math.min(100, Math.max(0, Math.floor((listing.rating || 0) * 15 + Math.min(listing.reviews || 0, 50)))),
-      source: 'google_maps',
-      isEmailVerified: false,
+      tags: effectiveTags,
+      notes: listing.notes || `Scraped via query job ${jobId} from ${effectiveSource}`,
+      leadScore: effectiveScore,
+      source: effectiveSource,
+      isEmailVerified: Boolean(listing.isEmailVerified),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       linkedin: listing.socials?.linkedin || '',

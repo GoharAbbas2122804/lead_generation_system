@@ -1,51 +1,8 @@
 import { chromium, type Browser, type Page } from 'playwright';
 import { discoverEmailsFromWebsite } from './email-discovery';
 
-export interface ScrapeFilters {
-  minRating?: number;
-  minReviews?: number;
-  hasWebsite?: boolean;
-  hasPhone?: boolean;
-  hasEmail?: boolean;
-  nameQuery?: string;
-  locationQuery?: string;
-  summaryQuery?: string;
-}
-
-export interface ScraperOptions {
-  location: string;
-  businessType: string;
-  radius?: string;
-  maxResults?: number;
-  targetLat?: number;
-  targetLng?: number;
-  filters?: ScrapeFilters;
-  signal?: AbortSignal;
-}
-
-export interface BusinessListing {
-  name: string;
-  rating: number;
-  reviews: number;
-  category: string;
-  summary?: string;
-  address: string;
-  phone?: string;
-  website?: string;
-  emails: string[];
-  mapsUrl: string;
-  operatingHours?: string;
-  socials?: {
-    linkedin?: string;
-    facebook?: string;
-    instagram?: string;
-    twitter?: string;
-  };
-  city?: string;
-  state?: string;
-  latitude?: number;
-  longitude?: number;
-}
+import type { BusinessListing, ScraperOptions, ScrapeFilters } from './types';
+export type { BusinessListing, ScraperOptions, ScrapeFilters };
 
 type RawListing = Omit<BusinessListing, 'emails'>;
 

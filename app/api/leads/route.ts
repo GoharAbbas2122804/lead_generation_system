@@ -9,16 +9,18 @@ export async function GET(req: Request) {
     const params = new URL(req.url).searchParams;
     const stage = params.get('stage');
     const category = params.get('category');
+    const source = params.get('source');
     const search = params.get('search')?.trim().toLowerCase();
     let leads = await getLeads();
 
     if (stage && stage !== 'all' && VALID_STAGES.has(stage)) leads = leads.filter((lead) => lead.stage === stage);
     if (category && category !== 'all') leads = leads.filter((lead) => lead.category.toLowerCase() === category.toLowerCase());
-    if (search) leads = leads.filter((lead) => [lead.businessName, lead.summary || '', lead.category, lead.city, lead.state, lead.email, lead.phone, lead.address].some((value) => value.toLowerCase().includes(search)));
+    if (source && source !== 'all') leads = leads.filter((lead) => (lead.source || 'google_maps').toLowerCase() === source.toLowerCase());
+    if (search) leads = leads.filter((lead) => [lead.businessName, lead.summary || '', lead.category, lead.city, lead.state, lead.email, lead.phone, lead.address, lead.source].some((value) => value?.toLowerCase().includes(search)));
 
     if (params.get('export') === 'true') {
-      const headers = ['Business Name', 'Category', 'Address', 'City', 'State', 'Phone', 'Website', 'Email', 'Rating', 'Reviews', 'Stage', 'Score', 'Google Maps URL'];
-      const rows = leads.map((lead) => [lead.businessName, lead.category, lead.address, lead.city, lead.state, lead.phone, lead.website, lead.email, lead.rating, lead.reviewCount, lead.stage, lead.leadScore, lead.mapsUrl]);
+      const headers = ['Business Name', 'Source', 'Category', 'Address', 'City', 'State', 'Phone', 'Website', 'Email', 'Rating', 'Reviews', 'Stage', 'Score', 'Profile / Maps URL'];
+      const rows = leads.map((lead) => [lead.businessName, lead.source, lead.category, lead.address, lead.city, lead.state, lead.phone, lead.website, lead.email, lead.rating, lead.reviewCount, lead.stage, lead.leadScore, lead.mapsUrl]);
       const content = [headers, ...rows].map((row) => row.map(csv).join(',')).join('\r\n');
       return new NextResponse(`\ufeff${content}`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="ghost-export-${Date.now()}.csv"`, 'Cache-Control': 'no-store' } });
     }
