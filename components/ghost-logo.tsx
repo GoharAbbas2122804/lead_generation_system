@@ -58,6 +58,7 @@ export function GhostLogo({ className = "", size }: GhostLogoProps) {
   return (
     <motion.div
       className={`relative select-none ${className}`}
+      suppressHydrationWarning
       style={{
         width: size ? `${size}px` : "100%",
         height: size ? `${size * (289 / 231)}px` : "100%",
@@ -78,6 +79,7 @@ export function GhostLogo({ className = "", size }: GhostLogoProps) {
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 231 289"
         className="w-full h-full"
+        suppressHydrationWarning
       >
         <defs>
           <clipPath id="ghostShapeClip">
@@ -85,16 +87,14 @@ export function GhostLogo({ className = "", size }: GhostLogoProps) {
           </clipPath>
         </defs>
 
-        <foreignObject width="231" height="289" clipPath="url(#ghostShapeClip)">
-          <div className="w-full h-full relative">
+        <foreignObject width="231" height="289" clipPath="url(#ghostShapeClip)" suppressHydrationWarning>
+          <div className="w-full h-full relative" suppressHydrationWarning>
             {mounted ? (
               <MeshGradient colors={colors} className="w-full h-full" speed={1} />
             ) : (
               <div
-                className="w-full h-full"
-                style={{
-                  background: `radial-gradient(circle at 20% 20%, #FFB3D9 0%, #87CEEB 35%, #4A90E2 70%, #1A1A2E 100%)`,
-                }}
+                className="w-full h-full ghost-logo-gradient"
+                suppressHydrationWarning
               />
             )}
           </div>
@@ -108,6 +108,7 @@ export function GhostLogo({ className = "", size }: GhostLogoProps) {
           ry="30"
           fill="#060608"
           className="animate-blink"
+          suppressHydrationWarning
           animate={{
             cx: 80 + (eyeOffset?.x || 0),
             cy: 120 + (eyeOffset?.y || 0),
@@ -121,6 +122,7 @@ export function GhostLogo({ className = "", size }: GhostLogoProps) {
           ry="30"
           fill="#060608"
           className="animate-blink"
+          suppressHydrationWarning
           animate={{
             cx: 150 + (eyeOffset?.x || 0),
             cy: 120 + (eyeOffset?.y || 0),
@@ -128,23 +130,6 @@ export function GhostLogo({ className = "", size }: GhostLogoProps) {
           transition={{ type: "spring", stiffness: 200, damping: 20 }}
         />
       </svg>
-
-      <style jsx>{`
-        .animate-blink {
-          animation: blink 4s infinite ease-in-out;
-        }
-
-        @keyframes blink {
-          0%,
-          90%,
-          100% {
-            ry: 30;
-          }
-          95% {
-            ry: 3;
-          }
-        }
-      `}</style>
     </motion.div>
   );
 }

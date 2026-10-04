@@ -24,7 +24,7 @@ export function Sidebar() {
   const { collapsed } = useSidebar();
 
   return (
-    <aside className={`sidebar${collapsed ? ' collapsed' : ''}`}>
+    <aside className={`sidebar${collapsed ? ' collapsed' : ''}`} suppressHydrationWarning>
 
       {/* ── Brand ── */}
       <Link href="/dashboard" className="brand" title="Ghost">
@@ -37,7 +37,7 @@ export function Sidebar() {
       </Link>
 
       {/* ── Navigation ── */}
-      <nav className="nav" aria-label="Main navigation">
+      <nav className="nav" aria-label="Main navigation" suppressHydrationWarning>
         {NAV.map(({ label, href, icon: Icon, badge }) => {
           const active = pathname === href || (href !== '/dashboard' && pathname.startsWith(href));
           return (

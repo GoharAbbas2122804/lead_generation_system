@@ -192,6 +192,7 @@ export function Preloader({ children }: { children: React.ReactNode }) {
         {loading && (
           <motion.div
             key="preloader-overlay"
+            suppressHydrationWarning
             initial={{ opacity: 1 }}
             exit={{
               opacity: 0,
@@ -273,8 +274,8 @@ export function Preloader({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Right Content Column - Large white percentage counter */}
-            <div className="flex items-center justify-end select-none z-10 order-1 md:order-2 w-full md:w-auto">
-              <span className="text-[10rem] sm:text-[12rem] md:text-[15rem] lg:text-[18rem] font-bold font-display text-white leading-none tracking-tighter tabular-nums opacity-90">
+            <div className="flex items-center justify-end select-none z-10 order-1 md:order-2 w-full md:w-auto" suppressHydrationWarning>
+              <span className="text-[10rem] sm:text-[12rem] md:text-[15rem] lg:text-[18rem] font-bold font-display text-white leading-none tracking-tighter tabular-nums opacity-90" suppressHydrationWarning>
                 {rounded}
               </span>
             </div>
