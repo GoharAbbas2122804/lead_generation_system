@@ -19,6 +19,14 @@ import {
   Briefcase,
   Home,
   Database,
+  BookOpen,
+  Info,
+  Sparkles,
+  Target,
+  X,
+  Check,
+  ArrowRight,
+  ExternalLink,
 } from 'lucide-react';
 import { PearlButton } from '@/components/ui/pearl-button';
 import { TargetingGlobe } from '@/components/targeting-globe';
@@ -70,66 +78,128 @@ const statusCopy: Record<Job['status'], string> = {
   cancelled: 'Cancelled',
 };
 
-const SOURCE_DETAILS: Record<DataSourceType, { label: string; placeholder: string; buttonLabel: string; category: string }> = {
+export interface SourceMeta {
+  label: string;
+  placeholder: string;
+  buttonLabel: string;
+  category: string;
+  targetAudience: string;
+  description: string;
+  scrapedFields: string[];
+  pitchAngle: string;
+  badge: string;
+}
+
+const SOURCE_DETAILS: Record<DataSourceType, SourceMeta> = {
   google: {
     label: 'Google Maps (Local Businesses)',
     placeholder: 'Dentists, law firms, boutique hotels, architects…',
     buttonLabel: 'Run Maps discovery',
     category: 'Local Search',
+    targetAudience: 'Brick & mortar stores, clinics, contractors, hospitality',
+    description: 'Scrapes Google Business profiles directly with real-time location coordinates and domain email extraction.',
+    scrapedFields: ['Business Name', 'Direct Phone', 'Full Street Address', 'Website URL', 'Star Rating', 'Review Count', 'Hours', 'Domain Emails'],
+    pitchAngle: 'Local SEO ranking boost, Google Review acceleration, modern website redesign',
+    badge: 'Local Dominance',
   },
   yelp: {
     label: 'Yelp (Restaurants & Services)',
     placeholder: 'Restaurants, contractors, repair shops, spas…',
     buttonLabel: 'Run Yelp discovery',
     category: 'Local Search',
+    targetAudience: 'Local consumer services, dining, nightlife, home repairs',
+    description: 'Scrapes Yelp directory listings, pricing tiers, customer reviews, and web domains.',
+    scrapedFields: ['Business Title', 'Phone Number', 'Address & Neighborhood', 'Price Tier ($$)', 'Rating & Reviews', 'Website Link', 'Emails'],
+    pitchAngle: 'Reputation management, Google-to-Yelp sync, landing page speed optimization',
+    badge: 'Consumer Reviews',
   },
   yellowpages: {
     label: 'YellowPages (Directory & Trades)',
     placeholder: 'Plumbers, roofers, HVAC, electricians…',
     buttonLabel: 'Run YellowPages discovery',
     category: 'Local Search',
+    targetAudience: 'Established trade contractors & commercial suppliers',
+    description: 'Scrapes established contractors, years in business, and commercial directory profiles.',
+    scrapedFields: ['Company Name', 'Trade Category', 'Direct Phone', 'Street Address', 'Years in Business', 'Website', 'Domain Emails'],
+    pitchAngle: 'Legacy business modernization, replacing print-directory ad spend with automated funnels',
+    badge: 'Contractor Trades',
   },
   clutch: {
     label: 'Clutch.co (B2B Agencies & IT Services)',
     placeholder: 'Marketing agency, software house, IT services, web design…',
     buttonLabel: 'Run Clutch B2B scrape',
     category: 'B2B & Tech',
+    targetAudience: 'Software houses, digital marketing agencies, IT & cloud MSPs',
+    description: 'Goldmine for B2B services. Scrapes verified client reviews, hourly billing rates, and project size minimums.',
+    scrapedFields: ['Agency Name', 'Hourly Rate ($100-$199/hr)', 'Min Project Size ($10k-$50k)', 'Client Rating & Reviews', 'Headcount', 'Domain & Emails'],
+    pitchAngle: 'White-label development, client overflow fulfillment, specialized software subcontracting',
+    badge: 'B2B Goldmine',
   },
   g2: {
     label: 'G2.com (SaaS & Software Companies)',
     placeholder: 'CRM software, marketing automation, cybersecurity, dev tools…',
     buttonLabel: 'Run G2 software scrape',
     category: 'B2B & Tech',
+    targetAudience: 'SaaS providers, software vendors, cloud product teams',
+    description: 'Scrapes software vendor profiles, verified user satisfaction scores, and product categories.',
+    scrapedFields: ['Software Product', 'Parent Company', 'G2 Star Rating', 'User Review Count', 'Software Category', 'Headquarters', 'Domain & Emails'],
+    pitchAngle: 'Enterprise software integrations, competitor displacement campaigns, outbound demo generation',
+    badge: 'SaaS Intelligence',
   },
   crunchbase: {
     label: 'AngelList / Crunchbase (Funded Startups)',
     placeholder: 'Fintech, generative AI, healthtech, robotics, clean energy…',
     buttonLabel: 'Run startup capital scrape',
     category: 'B2B & Tech',
+    targetAudience: 'Venture-backed startups with fresh capital (Seed, Series A, Series B)',
+    description: 'Scrapes high-growth startups that recently closed venture funding and have budget to deploy.',
+    scrapedFields: ['Startup Name', 'Funding Round (Seed/Series A)', 'Capital Raised ($M)', 'Founders / Leadership', 'Tech Sector', 'Domain & Corporate Emails'],
+    pitchAngle: 'Funded startups must grow rapidly: pitch fractional engineering, design sprints, or outbound growth engines',
+    badge: 'Capital Influx',
   },
   linkedin: {
     label: 'LinkedIn (Decision Makers: CEOs, HR, VPs)',
     placeholder: 'CEO, Founder, VP of Sales, HR Director, CTO…',
     buttonLabel: 'Run LinkedIn executive scrape',
     category: 'Decision Makers',
+    targetAudience: 'C-Suite leaders, Department Heads, and Founders',
+    description: 'Extracts the exact executive holding budget authority, bypassing receptionists and gatekeepers.',
+    scrapedFields: ['Executive Full Name', 'Exact Job Title', 'Company Name', 'Seniority Level', 'Headquarters City', 'LinkedIn Profile URL', 'Corporate Email'],
+    pitchAngle: 'Direct executive cold outreach, high-ticket consulting, account-based marketing (ABM)',
+    badge: 'Executive Authority',
   },
   apollo: {
     label: 'Apollo.io (Verified B2B Emails & Direct Phones)',
     placeholder: 'VP of Sales, Chief Marketing Officer, Head of Talent…',
     buttonLabel: 'Run Apollo verified scrape',
     category: 'Decision Makers',
+    targetAudience: 'B2B Decision makers with deliverable direct contact info',
+    description: 'Scrapes verified corporate email addresses and direct office/mobile phone dials.',
+    scrapedFields: ['Contact Full Name', 'Verified Deliverable Email', 'Direct Mobile / Phone Dial', 'Job Title', 'Company Name', 'Company Size', 'Verified Domain'],
+    pitchAngle: 'Instant cold calling and high-deliverability multi-touch email sequences',
+    badge: 'Verified Direct Dials',
   },
   indeed: {
     label: 'Indeed / Glassdoor (High-Intent Hiring Signals)',
     placeholder: 'Web Developer, React Engineer, SEO Specialist, Sales Rep…',
     buttonLabel: 'Run hiring intent scrape',
     category: 'High-Intent Signals',
+    targetAudience: 'Companies actively spending money to recruit specialized talent',
+    description: 'If a company is hiring a Web Developer, they need a website right now. Scrapes open jobs as high-intent buying signals.',
+    scrapedFields: ['Hiring Company Name', 'Open Job Role', 'Posting Date', 'Estimated Compensation / Budget', 'Job Location', 'Company Website', 'Recruiting Contacts'],
+    pitchAngle: 'Pitch agency services as a faster, cheaper, turnkey alternative to hiring full-time staff',
+    badge: 'Active Hiring Intent',
   },
   zillow: {
     label: 'Zillow / Realtor.com (Active Real Estate Agents)',
     placeholder: 'Luxury waterfront condos, residential estates, commercial…',
     buttonLabel: 'Run real estate agent scrape',
     category: 'High-Intent Signals',
+    targetAudience: 'Top-producing real estate listing agents, brokers, and property teams',
+    description: 'Scrapes active MLS property listings to capture listing agents with active inventory and commission.',
+    scrapedFields: ['Listing Agent Name', 'Brokerage / Agency', 'Active Listing Address & Price', 'Agent Direct Cell Phone', 'Agent Email', 'Listing Volume', 'Property Specialty'],
+    pitchAngle: 'Drone video tours, virtual staging, paid Meta listing ads, agent personal branding sites',
+    badge: 'High Commission',
   },
 };
 
@@ -149,6 +219,7 @@ export default function ScraperHubPage() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [backendStatus, setBackendStatus] = useState<{ online: boolean; mode: string }>({ online: false, mode: 'checking' });
+  const [guideModalOpen, setGuideModalOpen] = useState(false);
 
   const checkHealth = useCallback(async () => {
     try {
@@ -323,7 +394,29 @@ export default function ScraperHubPage() {
             Target local businesses, B2B agencies, software firms, funded startups, executives, hiring intent, or active real estate listings.
           </p>
         </div>
-        <div data-reveal="actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div data-reveal="actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setGuideModalOpen(true)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '11px',
+              fontWeight: 500,
+              padding: '5px 12px',
+              borderRadius: '999px',
+              background: 'rgba(102, 58, 243, 0.14)',
+              border: '1px solid rgba(186, 215, 247, 0.24)',
+              color: '#d8ecf8',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+            }}
+            title="Interactive breakdown of what each scraper extracts and targets"
+          >
+            <BookOpen size={13} style={{ color: '#a78bfa' }} />
+            <span>Scraper Capabilities Directory</span>
+          </button>
           <div
             style={{
               display: 'inline-flex',
@@ -423,9 +516,30 @@ export default function ScraperHubPage() {
           </div>
 
           {/* ── Data Source Selector ── */}
-          <label className="field-label" htmlFor="dataSource">
-            Intelligence Data Source
-          </label>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+            <label className="field-label" htmlFor="dataSource" style={{ margin: 0 }}>
+              Intelligence Data Source
+            </label>
+            <button
+              type="button"
+              onClick={() => setGuideModalOpen(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '11px',
+                color: '#98c0ef',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                padding: '0 2px',
+                textDecoration: 'underline',
+              }}
+            >
+              <Info size={12} />
+              <span>What does this scrape?</span>
+            </button>
+          </div>
           <select
             id="dataSource"
             value={dataSource}
@@ -455,6 +569,87 @@ export default function ScraperHubPage() {
               <option value="zillow">Zillow / Realtor.com (Active Real Estate Agents & MLS Listings)</option>
             </optgroup>
           </select>
+
+          {/* ── Active Engine Extraction Scope & Pitch Scope ── */}
+          <div
+            style={{
+              padding: '11px 13px',
+              borderRadius: '8px',
+              background: 'rgba(102, 58, 243, 0.08)',
+              border: '1px solid rgba(186, 215, 247, 0.16)',
+              marginTop: '5px',
+              marginBottom: '4px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: '#d8ecf8', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <Target size={13} style={{ color: '#a78bfa' }} />
+                Target: {activeSourceMeta.targetAudience}
+              </span>
+              <span
+                style={{
+                  fontSize: '9px',
+                  fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  padding: '2px 7px',
+                  borderRadius: '999px',
+                  background: 'rgba(102, 58, 243, 0.28)',
+                  color: '#d8ecf8',
+                  border: '1px solid rgba(186, 215, 247, 0.2)',
+                }}
+              >
+                {activeSourceMeta.badge}
+              </span>
+            </div>
+
+            <p style={{ margin: 0, fontSize: '11px', color: '#9593a6', lineHeight: 1.4 }}>
+              {activeSourceMeta.description}
+            </p>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', marginTop: '2px' }}>
+              <span style={{ fontSize: '9px', color: '#777f96', fontWeight: 600, textTransform: 'uppercase', fontFamily: 'monospace' }}>
+                Data Extracted:
+              </span>
+              {activeSourceMeta.scrapedFields.map((field) => (
+                <span
+                  key={field}
+                  style={{
+                    fontSize: '10px',
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    color: '#ffe7ff',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                  }}
+                >
+                  <Check size={9} style={{ color: '#66e0b1' }} />
+                  {field}
+                </span>
+              ))}
+            </div>
+
+            <div
+              style={{
+                fontSize: '11px',
+                color: '#66e0b1',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                paddingTop: '5px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+              }}
+            >
+              <Sparkles size={11} style={{ flexShrink: 0 }} />
+              <span><b>Pitch Angle:</b> {activeSourceMeta.pitchAngle}</span>
+            </div>
+          </div>
 
           {/* ── Search Target / Role ── */}
           <label className="field-label" htmlFor="businessType">
@@ -871,6 +1066,214 @@ export default function ScraperHubPage() {
           <span>Zillow & Realtor agents with active listings & direct phones</span>
         </div>
       </section>
+
+      {/* ── Scraper Intelligence Capabilities Directory Modal ── */}
+      {guideModalOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setGuideModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(5, 6, 15, 0.85)',
+            backdropFilter: 'blur(12px)',
+            zIndex: 100,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+            overflowY: 'auto',
+          }}
+        >
+          <div
+            className="surface-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '960px',
+              width: '100%',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              padding: '28px',
+              borderRadius: '16px',
+              background: '#0c0e17',
+              border: '1px solid rgba(186, 215, 247, 0.22)',
+              boxShadow: '0 24px 64px rgba(0, 0, 0, 0.7)',
+            }}
+          >
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '20px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', paddingBottom: '16px' }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                  <span className="eyebrow" style={{ color: '#a78bfa' }}>Universal Scraper Architecture</span>
+                  <span style={{ fontSize: '10px', background: 'rgba(102, 58, 243, 0.2)', color: '#d8ecf8', padding: '2px 8px', borderRadius: '999px', border: '1px solid rgba(102, 58, 243, 0.3)' }}>
+                    10 Intelligence Engines
+                  </span>
+                </div>
+                <h2 style={{ fontSize: '24px', fontWeight: 600, color: '#f3e8f4', margin: '4px 0' }}>
+                  Which Engine Scrapes What?
+                </h2>
+                <p style={{ color: '#9593a6', fontSize: '13px', margin: 0 }}>
+                  A complete operational matrix of every discovery engine, target entities, extracted data points, and sales pitch strategies.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setGuideModalOpen(false)}
+                aria-label="Close directory modal"
+                style={{ padding: '8px', borderRadius: '50%', background: 'rgba(255,255,255,0.06)' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Matrix Cards Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(430px, 1fr))', gap: '16px' }}>
+              {(Object.keys(SOURCE_DETAILS) as DataSourceType[]).map((key) => {
+                const meta = SOURCE_DETAILS[key];
+                const isSelected = dataSource === key;
+                return (
+                  <div
+                    key={key}
+                    style={{
+                      padding: '16px',
+                      borderRadius: '12px',
+                      background: isSelected ? 'rgba(102, 58, 243, 0.12)' : 'rgba(255, 255, 255, 0.02)',
+                      border: isSelected ? '1px solid rgba(102, 58, 243, 0.4)' : '1px solid rgba(186, 215, 247, 0.1)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    {/* Source Top */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                      <div>
+                        <span style={{ fontSize: '10px', color: '#777f96', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600 }}>
+                          {meta.category}
+                        </span>
+                        <h3 style={{ fontSize: '15px', fontWeight: 600, color: isSelected ? '#ffffff' : '#d8ecf8', margin: '2px 0 0' }}>
+                          {meta.label}
+                        </h3>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '9px',
+                          fontWeight: 600,
+                          textTransform: 'uppercase',
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          background: isSelected ? '#663af3' : 'rgba(255, 255, 255, 0.06)',
+                          color: '#ffffff',
+                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                        }}
+                      >
+                        {meta.badge}
+                      </span>
+                    </div>
+
+                    {/* Target */}
+                    <div style={{ fontSize: '12px', color: '#c7d3ea', display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
+                      <Target size={14} style={{ color: '#a78bfa', flexShrink: 0, marginTop: '2px' }} />
+                      <span><b>Hunts:</b> {meta.targetAudience}</span>
+                    </div>
+
+                    {/* Description */}
+                    <p style={{ fontSize: '11px', color: '#8c95a6', margin: 0, lineHeight: 1.45 }}>
+                      {meta.description}
+                    </p>
+
+                    {/* Extracted Data Badges */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
+                      <span style={{ fontSize: '9px', color: '#777f96', textTransform: 'uppercase', fontWeight: 600 }}>
+                        Data:
+                      </span>
+                      {meta.scrapedFields.map((field) => (
+                        <span
+                          key={field}
+                          style={{
+                            fontSize: '10px',
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            background: 'rgba(255, 255, 255, 0.04)',
+                            border: '1px solid rgba(255, 255, 255, 0.07)',
+                            color: '#ffe7ff',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '2px',
+                          }}
+                        >
+                          <Check size={8} style={{ color: '#66e0b1' }} />
+                          {field}
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* Pitch Angle */}
+                    <div
+                      style={{
+                        fontSize: '11px',
+                        color: '#66e0b1',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '5px',
+                        paddingTop: '6px',
+                        borderTop: '1px solid rgba(255, 255, 255, 0.05)',
+                        marginTop: 'auto',
+                      }}
+                    >
+                      <Sparkles size={12} style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span><b>Pitch:</b> {meta.pitchAngle}</span>
+                    </div>
+
+                    {/* Select Engine Button */}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSourceChange(key);
+                          setGuideModalOpen(false);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '6px 12px',
+                          borderRadius: '6px',
+                          fontSize: '11px',
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                          background: isSelected ? 'rgba(102, 58, 243, 0.3)' : 'rgba(255, 255, 255, 0.06)',
+                          border: isSelected ? '1px solid #663af3' : '1px solid rgba(255, 255, 255, 0.12)',
+                          color: '#ffffff',
+                          transition: 'all 0.15s ease',
+                        }}
+                      >
+                        {isSelected ? 'Currently Selected' : 'Select This Engine'}
+                        <ArrowRight size={12} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Footer */}
+            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: '11px', color: '#777f96' }}>
+                All engines integrate with MX-tested SMTP verification & Obscura stealth proxy rotation.
+              </span>
+              <PearlButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => setGuideModalOpen(false)}
+                label="Close Directory"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
