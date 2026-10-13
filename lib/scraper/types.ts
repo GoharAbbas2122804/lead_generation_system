@@ -58,6 +58,7 @@ export interface BusinessListing {
   };
   city?: string;
   state?: string;
+  country?: string;
   latitude?: number;
   longitude?: number;
   tags?: string[];

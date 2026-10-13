@@ -541,6 +541,61 @@ export async function getLeads(): Promise<LeadRecord[]> {
   return inMemoryLeads;
 }
 
+export async function findMatchingLeads(criteria: {
+  dataSource: string;
+  businessType: string;
+  location: string;
+  filters?: ScrapeFilters;
+}): Promise<LeadRecord[]> {
+  const allLeads = await getLeads();
+  const searchKeywords = criteria.businessType.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+  const locationTerms = criteria.location.toLowerCase().split(/[,\s]+/).filter((w) => w.length > 1);
+  const filters = criteria.filters || {};
+
+  return allLeads.filter((lead) => {
+    // 1. Source matching
+    const leadSource = (lead.source || 'google').toLowerCase();
+    const targetSource = criteria.dataSource.toLowerCase();
+    if (targetSource === 'yelp' && !leadSource.includes('yelp')) return false;
+    if (targetSource === 'google' && !leadSource.includes('google')) return false;
+
+    // 2. Business type matching
+    if (searchKeywords.length > 0) {
+      const leadText = `${lead.businessName} ${lead.category} ${lead.summary || ''} ${(lead.tags || []).join(' ')}`.toLowerCase();
+      const hasKeyword = searchKeywords.some((kw) => leadText.includes(kw));
+      if (!hasKeyword) return false;
+    }
+
+    // 3. Location matching
+    if (locationTerms.length > 0) {
+      const locText = `${lead.city} ${lead.state} ${lead.address}`.toLowerCase();
+      const hasLocation = locationTerms.some((term) => locText.includes(term));
+      if (!hasLocation) return false;
+    }
+
+    // 4. Rating filter
+    if (typeof filters.minRating === 'number' && filters.minRating > 0) {
+      if ((lead.rating || 0) < filters.minRating) return false;
+    }
+
+    // 5. Review count filter
+    if (typeof filters.minReviews === 'number' && filters.minReviews > 0) {
+      if ((lead.reviewCount || 0) < filters.minReviews) return false;
+    }
+
+    // 6. Has Phone
+    if (filters.hasPhone && !lead.phone) return false;
+
+    // 7. Has Website
+    if (filters.hasWebsite && !lead.website) return false;
+
+    // 8. Has Email
+    if (filters.hasEmail && !lead.email && (!lead.emails || lead.emails.length === 0)) return false;
+
+    return true;
+  });
+}
+
 export async function updateLeadStage(id: string, stage: LeadRecord['stage']) {
   const idx = inMemoryLeads.findIndex((l) => l.id === id);
   if (idx !== -1) {

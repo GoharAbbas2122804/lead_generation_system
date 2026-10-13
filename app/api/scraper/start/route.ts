@@ -1,5 +1,14 @@
+// app/api/scraper/start/route.ts — Database-First Lead Discovery & Dedicated Obscura Backend Dispatcher
+
 import { after, NextResponse } from 'next/server';
-import { addScrapedLeads, createScrapeJob, registerJobController, unregisterJobController, updateScrapeJobProgress } from '@/lib/store';
+import {
+  addScrapedLeads,
+  createScrapeJob,
+  findMatchingLeads,
+  registerJobController,
+  unregisterJobController,
+  updateScrapeJobProgress,
+} from '@/lib/store';
 import type { DataSourceType, ScrapeFilters } from '@/lib/scraper';
 import { executeScrapeWithBackend } from '@/lib/backend-client';
 
@@ -15,6 +24,7 @@ type StartBody = {
   targetLat?: unknown;
   targetLng?: unknown;
   filters?: unknown;
+  forceScrape?: unknown; // Optional override to bypass cache if user explicitly wants fresh scrape
 };
 
 function numberInRange(value: unknown, fallback: number, min: number, max: number) {
@@ -33,6 +43,9 @@ function optionalText(value: unknown, max = 120) {
 
 const VALID_DATA_SOURCES: Set<string> = new Set([
   'google',
+  'yelp',
+  'yellowpages',
+  'tripadvisor',
   'clutch',
   'g2',
   'crunchbase',
@@ -40,8 +53,6 @@ const VALID_DATA_SOURCES: Set<string> = new Set([
   'apollo',
   'indeed',
   'zillow',
-  'yelp',
-  'yellowpages',
 ]);
 
 export async function POST(req: Request) {
@@ -55,9 +66,10 @@ export async function POST(req: Request) {
     const businessType = typeof body.businessType === 'string' ? body.businessType.trim() : '';
     const radiusKm = numberInRange(body.radius, 5, 1, 100);
     const radius = typeof body.radius === 'string' ? body.radius.trim() : `${radiusKm}km`;
-    const maxResults = numberInRange(body.maxResults, 25, 1, 100);
+    const maxResults = numberInRange(body.maxResults, 20, 1, 100);
     const targetLat = optionalNumber(body.targetLat, -90, 90);
     const targetLng = optionalNumber(body.targetLng, -180, 180);
+    const forceScrape = body.forceScrape === true;
     const rawFilters = body.filters && typeof body.filters === 'object' ? (body.filters as Record<string, unknown>) : {};
 
     const filters: ScrapeFilters = {
@@ -84,6 +96,69 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Parameters must be 120 characters or fewer.' }, { status: 400 });
     }
 
+    // ─────────────────────────────────────────────────────────────────────────────
+    // STEP 1: DATABASE-FIRST CHECK
+    // If matching leads exist in the database satisfying user filters, provide them!
+    // ─────────────────────────────────────────────────────────────────────────────
+    const existingDbLeads = await findMatchingLeads({
+      dataSource,
+      businessType,
+      location,
+      filters,
+    });
+
+    console.log(
+      `[DATABASE-FIRST CHECK] Found ${existingDbLeads.length} matching leads in database ` +
+      `for [${dataSource.toUpperCase()}] "${businessType}" in "${location}" (Goal: ${maxResults})`
+    );
+
+    // If we have enough leads in database and forceScrape is not requested, return immediately!
+    if (!forceScrape && existingDbLeads.length >= maxResults) {
+      const deliveredLeads = existingDbLeads.slice(0, maxResults);
+      console.log(`[DATABASE HIT] Satisfied ${deliveredLeads.length}/${maxResults} leads directly from DB cache. No scraper triggered.`);
+
+      // Create an instant completed job record so frontend UI seamlessly registers it
+      const completedJob = await createScrapeJob({
+        query: `[${dataSource.toUpperCase()}] ${businessType} in ${location}`,
+        location,
+        radius,
+        businessType,
+        targetLat,
+        targetLng,
+        filters,
+      });
+
+      await updateScrapeJobProgress(completedJob.id, {
+        status: 'completed',
+        resultsCount: deliveredLeads.length,
+        progressMessage: `Database Hit: Retrieved ${deliveredLeads.length} existing leads matching all filters from database cache.`,
+        completedAt: new Date().toISOString(),
+      });
+
+      return NextResponse.json({
+        success: true,
+        fromDatabase: true,
+        count: deliveredLeads.length,
+        message: `Found ${deliveredLeads.length} matching leads directly in database.`,
+        leads: deliveredLeads,
+        job: {
+          ...completedJob,
+          status: 'completed',
+          resultsCount: deliveredLeads.length,
+          progressMessage: `Retrieved ${deliveredLeads.length} leads directly from database.`,
+        },
+      });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // STEP 2: CACHE MISS / INSUFFICIENT LEADS -> RUN BACKEND SCRAPER
+    // Scraper runs strictly on the backend (scraper_backend port 4000) using Obscura.
+    // ─────────────────────────────────────────────────────────────────────────────
+    const missingCount = maxResults - existingDbLeads.length;
+    const initialLog = existingDbLeads.length > 0
+      ? `Found ${existingDbLeads.length} matching leads in database. Dispatching Obscura backend scraper for ${missingCount} additional leads...`
+      : `No sufficient leads found in database. Dispatching Obscura backend scraper on Port 4000...`;
+
     const job = await createScrapeJob({
       query: `[${dataSource.toUpperCase()}] ${businessType} in ${location}`,
       location,
@@ -94,12 +169,17 @@ export async function POST(req: Request) {
       filters,
     });
 
+    await updateScrapeJobProgress(job.id, {
+      progressMessage: initialLog,
+    });
+
     const controller = new AbortController();
     registerJobController(job.id, controller);
 
+    // Dispatch async execution to backend
     after(async () => {
       try {
-        const { results, executedVia } = await executeScrapeWithBackend(
+        const { results } = await executeScrapeWithBackend(
           {
             dataSource,
             location,
@@ -114,18 +194,20 @@ export async function POST(req: Request) {
           (count, currentItem) => {
             void updateScrapeJobProgress(job.id, {
               resultsCount: count,
-              progressMessage: currentItem || `Discovered ${count} leads from ${dataSource.toUpperCase()}...`,
+              progressMessage: currentItem || `Scraping ${count} leads via Obscura Backend...`,
             });
           }
         );
 
         if (controller.signal.aborted) return;
+
+        // Save newly scraped leads to database
         const savedLeads = await addScrapedLeads(job.id, results, dataSource);
-        const routeLabel = executedVia === 'backend_api' ? 'Dedicated Backend (Port 4000)' : 'Internal Engine';
+
         await updateScrapeJobProgress(job.id, {
           status: 'completed',
           resultsCount: savedLeads.length,
-          progressMessage: `Completed via ${routeLabel}: ${savedLeads.length} leads saved from ${dataSource.toUpperCase()}.`,
+          progressMessage: `Completed via Obscura Backend: ${savedLeads.length} fresh leads extracted and stored in database.`,
           completedAt: new Date().toISOString(),
         });
       } catch (error) {
@@ -136,15 +218,22 @@ export async function POST(req: Request) {
           progressMessage: cancelled ? 'Scrape cancelled.' : `Job failed: ${message}`,
           completedAt: new Date().toISOString(),
         });
-        if (!cancelled) console.error('Async scraper job error:', error);
+        if (!cancelled) console.error('Backend scraper job error:', error);
       } finally {
         unregisterJobController(job.id);
       }
     });
 
-    return NextResponse.json({ success: true, job });
+    return NextResponse.json({
+      success: true,
+      fromDatabase: false,
+      existingDbCount: existingDbLeads.length,
+      neededCount: missingCount,
+      job,
+    });
+
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to start scraping job.';
+    const message = error instanceof Error ? error.message : 'Failed to process lead discovery request.';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

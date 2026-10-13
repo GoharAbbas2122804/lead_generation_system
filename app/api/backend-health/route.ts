@@ -13,7 +13,7 @@ export async function GET() {
     return NextResponse.json({
       online: false,
       url: process.env.SCRAPER_BACKEND_URL || 'http://localhost:4000',
-      mode: 'internal_engine',
+      mode: 'standalone_backend',
       error: error.message,
     });
   }

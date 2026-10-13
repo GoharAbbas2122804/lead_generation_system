@@ -92,9 +92,9 @@ export interface SourceMeta {
 
 const SOURCE_DETAILS: Record<DataSourceType, SourceMeta> = {
   google: {
-    label: 'Google Maps (Local Businesses)',
+    label: 'Google Maps (Obscura Stealth CDP)',
     placeholder: 'Dentists, law firms, boutique hotels, architects…',
-    buttonLabel: 'Run Maps discovery',
+    buttonLabel: 'Run Maps discovery (Obscura)',
     category: 'Local Search',
     targetAudience: 'Brick & mortar stores, clinics, contractors, hospitality',
     description: 'Scrapes Google Business profiles directly with real-time location coordinates and domain email extraction.',
@@ -103,9 +103,9 @@ const SOURCE_DETAILS: Record<DataSourceType, SourceMeta> = {
     badge: 'Local Dominance',
   },
   yelp: {
-    label: 'Yelp (Restaurants & Services)',
+    label: 'Yelp (Obscura Stealth CDP)',
     placeholder: 'Restaurants, contractors, repair shops, spas…',
-    buttonLabel: 'Run Yelp discovery',
+    buttonLabel: 'Run Yelp discovery (Obscura)',
     category: 'Local Search',
     targetAudience: 'Local consumer services, dining, nightlife, home repairs',
     description: 'Scrapes Yelp directory listings, pricing tiers, customer reviews, and web domains.',
@@ -114,7 +114,7 @@ const SOURCE_DETAILS: Record<DataSourceType, SourceMeta> = {
     badge: 'Consumer Reviews',
   },
   yellowpages: {
-    label: 'YellowPages (Directory & Trades)',
+    label: 'YellowPages (Obscura Stealth CDP)',
     placeholder: 'Plumbers, roofers, HVAC, electricians…',
     buttonLabel: 'Run YellowPages discovery',
     category: 'Local Search',
@@ -218,16 +218,26 @@ export default function ScraperHubPage() {
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [backendStatus, setBackendStatus] = useState<{ online: boolean; mode: string }>({ online: false, mode: 'checking' });
+  const [backendStatus, setBackendStatus] = useState<{
+    online: boolean;
+    mode: string;
+    obscuraOnline?: boolean;
+    proxiesCount?: number;
+  }>({ online: false, mode: 'checking' });
   const [guideModalOpen, setGuideModalOpen] = useState(false);
 
   const checkHealth = useCallback(async () => {
     try {
       const res = await fetch('/api/backend-health', { cache: 'no-store' });
-      const data = await res.json() as { online?: boolean; mode?: string };
-      setBackendStatus({ online: Boolean(data.online), mode: data.mode || 'internal_engine' });
+      const data = (await res.json()) as any;
+      setBackendStatus({
+        online: Boolean(data.online),
+        mode: data.mode || 'standalone_backend',
+        obscuraOnline: Boolean(data.obscura?.online),
+        proxiesCount: data.proxyPool?.totalProxies || 0,
+      });
     } catch {
-      setBackendStatus({ online: false, mode: 'internal_engine' });
+      setBackendStatus({ online: false, mode: 'standalone_backend' });
     }
   }, []);
 
@@ -254,6 +264,20 @@ export default function ScraperHubPage() {
 
   const fetchJob = useCallback(async () => {
     try {
+      // 1. Check live backend terminal logs if available
+      try {
+        const bLogRes = await fetch('/api/backend-logs', { cache: 'no-store' });
+        if (bLogRes.ok) {
+          const bData = (await bLogRes.json()) as { logs?: string[] };
+          if (bData.logs && bData.logs.length > 0) {
+            setLogs(bData.logs);
+          }
+        }
+      } catch {
+        // Ignore backend log poll error
+      }
+
+      // 2. Fetch jobs
       const response = await fetch('/api/scraper/jobs', { cache: 'no-store' });
       const data = (await response.json()) as { jobs?: Job[]; error?: string };
       if (!response.ok) throw new Error(data.error || 'Unable to read scrape jobs.');
@@ -262,7 +286,9 @@ export default function ScraperHubPage() {
         setActiveJob(job);
         const logResponse = await fetch(`/api/scraper/jobs?jobId=${encodeURIComponent(job.id)}`, { cache: 'no-store' });
         const logData = (await logResponse.json()) as { logs?: string[] };
-        setLogs(logData.logs || (job.progressMessage ? [job.progressMessage] : []));
+        if (logData.logs && logData.logs.length > 0) {
+          setLogs((current) => (current.length > logData.logs!.length ? current : logData.logs!));
+        }
       }
     } catch (fetchError) {
       setError(fetchError instanceof Error ? fetchError.message : 'Unable to read scrape jobs.');
@@ -277,7 +303,7 @@ export default function ScraperHubPage() {
       () => {
         void fetchJob();
       },
-      activeJob?.status === 'running' ? 2500 : 12000
+      activeJob?.status === 'running' ? 2000 : 10000
     );
     return () => {
       window.clearTimeout(timer);
@@ -336,7 +362,7 @@ export default function ScraperHubPage() {
     setLoading(true);
     setError('');
     setNotice('');
-    setLogs([`Initializing ${activeSourceMeta.label} discovery session…`]);
+    setLogs([`Checking local database for existing leads matching filters…`]);
     const isCustomText = locationMode === 'globe' && location !== target.label;
 
     try {
@@ -354,12 +380,49 @@ export default function ScraperHubPage() {
           filters,
         }),
       });
-      const data = (await response.json()) as { job?: Job; error?: string };
-      if (!response.ok || !data.job) throw new Error(data.error || 'Unable to start scrape.');
-      setActiveJob(data.job);
-      setNotice(`Target locked on ${activeSourceMeta.label}: ${isCustomText ? location : target.label}.`);
+      const data = (await response.json()) as {
+        job?: Job;
+        error?: string;
+        fromDatabase?: boolean;
+        count?: number;
+        leads?: any[];
+        message?: string;
+        existingDbCount?: number;
+        neededCount?: number;
+      };
+
+      if (!response.ok) throw new Error(data.error || 'Unable to process lead request.');
+
+      // Check if satisfied directly from Database cache
+      if (data.fromDatabase) {
+        setNotice(`⚡ Instant Database Hit: Retrieved ${data.count} existing leads matching all filters directly from database cache!`);
+        if (data.job) setActiveJob(data.job);
+        setLogs([
+          `[DATABASE-CACHE] Hit! Matched ${data.count} leads in database for "${businessType.trim()}" in "${location.trim()}".`,
+          `[DATABASE-CACHE] Rating, review volume, and contact requirements 100% satisfied.`,
+          `[WORKFLOW] Leads provided to user instantly. Backend Obscura scraper not required.`
+        ]);
+        return;
+      }
+
+      if (data.job) {
+        setActiveJob(data.job);
+        if (typeof data.existingDbCount === 'number' && data.existingDbCount > 0) {
+          setNotice(`Found ${data.existingDbCount} leads in database. Dispatching Obscura scraper on backend for remaining ${data.neededCount} leads...`);
+          setLogs([
+            `[DATABASE] Found ${data.existingDbCount} matching leads in local database cache.`,
+            `[BACKEND-DISPATCH] Dispatching dedicated Obscura scraper on Port 4000 for ${data.neededCount} additional leads...`,
+          ]);
+        } else {
+          setNotice(`No matching leads in database. Running Obscura headless scraper on dedicated backend...`);
+          setLogs([
+            `[DATABASE] 0 matching leads in local database cache.`,
+            `[BACKEND-DISPATCH] Dispatching Obscura headless browser on backend (Port 4000)...`,
+          ]);
+        }
+      }
     } catch (startError) {
-      setError(startError instanceof Error ? startError.message : 'Unable to start scrape.');
+      setError(startError instanceof Error ? startError.message : 'Unable to start discovery session.');
     } finally {
       setLoading(false);
     }
@@ -426,15 +489,31 @@ export default function ScraperHubPage() {
               fontWeight: 500,
               padding: '4px 10px',
               borderRadius: '999px',
-              background: backendStatus.online ? 'rgba(52, 211, 153, 0.12)' : 'rgba(167, 139, 250, 0.12)',
-              border: `1px solid ${backendStatus.online ? '#34d39944' : '#a78bfa44'}`,
-              color: backendStatus.online ? '#34d399' : '#c4b5fd',
+              background: backendStatus.online
+                ? backendStatus.obscuraOnline
+                  ? 'rgba(52, 211, 153, 0.12)'
+                  : 'rgba(251, 191, 36, 0.12)'
+                : 'rgba(239, 68, 68, 0.12)',
+              border: `1px solid ${
+                backendStatus.online
+                  ? backendStatus.obscuraOnline
+                    ? '#34d39944'
+                    : '#fbbf2444'
+                  : '#ef444444'
+              }`,
+              color: backendStatus.online
+                ? backendStatus.obscuraOnline
+                  ? '#34d399'
+                  : '#fbbf24'
+                : '#ef4444',
               transition: 'all 0.2s ease',
             }}
             title={
               backendStatus.online
-                ? 'Connected to Ghost Scraper Backend on Port 4000'
-                : 'Ghost Scraper Backend offline. Operating on internal Next.js engine.'
+                ? backendStatus.obscuraOnline
+                  ? 'Connected to Obscura Headless Scraper Backend on Port 4000'
+                  : 'Backend online, Obscura daemon waiting on port 9222'
+                : 'Scraper Backend offline (Run: "bun run index.ts" in scraper_backend)'
             }
           >
             <span
@@ -442,11 +521,19 @@ export default function ScraperHubPage() {
                 width: '6px',
                 height: '6px',
                 borderRadius: '50%',
-                background: backendStatus.online ? '#34d399' : '#a78bfa',
-                boxShadow: backendStatus.online ? '0 0 8px #34d399' : 'none',
+                background: backendStatus.online
+                  ? backendStatus.obscuraOnline
+                    ? '#34d399'
+                    : '#fbbf24'
+                  : '#ef4444',
+                boxShadow: backendStatus.online ? '0 0 8px currentColor' : 'none',
               }}
             />
-            {backendStatus.online ? 'Backend: Port 4000 Live' : 'Engine: Internal Ready'}
+            {backendStatus.online
+              ? backendStatus.obscuraOnline
+                ? 'Obscura Engine: Active (Port 4000)'
+                : 'Backend Active (Obscura CDP)'
+              : 'Backend: Offline (Port 4000)'}
           </div>
           <div className="live-badge">
             <span className="status-dot" />
