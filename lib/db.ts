@@ -6,16 +6,39 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
+const connectionString = process.env.DATABASE_URL;
+
+// Evaluates whether a valid, non-placeholder PostgreSQL database is available
+export const isDbConfigured = Boolean(
+  connectionString &&
+  !connectionString.includes('your-supabase-project') &&
+  !connectionString.includes('your-super-secret-password') &&
+  !connectionString.includes('password@db.') &&
+  !connectionString.includes('dummy')
+);
+
 const getPrismaClient = (): PrismaClient => {
-  const connectionString = process.env.DATABASE_URL;
-  const isPlaceholder = !connectionString || connectionString.includes('your-supabase-project') || connectionString.includes('password@db.');
+  if (!isDbConfigured || !connectionString) {
+    // Return a safe dummy proxy so PrismaClient is never instantiated without valid credentials or adapter
+    return new Proxy({} as PrismaClient, {
+      get: (_target, prop) => {
+        if (prop === '$connect' || prop === '$disconnect') {
+          return () => Promise.resolve();
+        }
+        return new Proxy({}, {
+          get: () => () => Promise.reject(new Error('Database not configured')),
+        });
+      },
+    });
+  }
+
   const pool = new pg.Pool({
-    connectionString: isPlaceholder ? 'postgresql://postgres:postgres@127.0.0.1:5432/dummy' : connectionString,
+    connectionString,
     connectionTimeoutMillis: 1500,
     idleTimeoutMillis: 5000,
   });
   const adapter = new PrismaPg(pool);
-  
+
   return new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === 'development' ? ['error'] : ['error'],

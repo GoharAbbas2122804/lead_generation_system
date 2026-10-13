@@ -69,16 +69,20 @@ export async function POST(req: Request) {
     const accessToken = await signAccessToken(payload);
     const refreshToken = await signRefreshToken(payload);
 
-    const cookieStore = await cookies();
-    cookieStore.set(COOKIE_NAME, accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    try {
+      const cookieStore = await cookies();
+      cookieStore.set(COOKIE_NAME, accessToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+    } catch {
+      // Fallback to response.cookies
+    }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       user: {
         id: newUser.id,
@@ -92,6 +96,16 @@ export async function POST(req: Request) {
       refreshToken,
       redirectUrl: grantedRole === 'admin' ? '/admin' : '/dashboard',
     });
+
+    response.cookies.set(COOKIE_NAME, accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 7,
+    });
+
+    return response;
   } catch (error: any) {
     console.error('[Register Error]:', error);
     return NextResponse.json({ error: error?.message || 'Registration failed.' }, { status: 500 });

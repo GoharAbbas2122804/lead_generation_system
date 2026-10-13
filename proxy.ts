@@ -45,6 +45,7 @@ export async function proxy(req: NextRequest) {
   }
 }
 
+export const middleware = proxy;
 export default proxy;
 
 export const config = {

@@ -1,9 +1,12 @@
 // lib/store.ts — Central Lead & Job Data Store (Prisma DB + In-Memory Fallback)
 
-import { db } from './db';
+import { db, isDbConfigured } from './db';
 import { BusinessListing, type ScrapeFilters } from './scraper';
 
-async function withDbTimeout<T>(promise: Promise<T>, ms = 1000): Promise<T> {
+async function withDbTimeout<T>(promise: Promise<T>, ms = 800): Promise<T> {
+  if (!isDbConfigured) {
+    throw new Error('Database not configured');
+  }
   let timer: ReturnType<typeof setTimeout>;
   const timeoutPromise = new Promise<T>((_, reject) => {
     timer = setTimeout(() => reject(new Error('DB Timeout')), ms);
@@ -102,7 +105,7 @@ const inMemoryUsers: UserRecord[] = [
   {
     id: 'user-admin-default',
     email: 'admin@ghostscraper.io',
-    passwordHash: '$2b$10$UYAWnmnLdn8/Bb2AgHvyjOu3gfts.30GJy.XK50hnIGwcJEe30U9e', // Admin@12345
+    passwordHash: '$2b$10$GpUHpXdGL.XQbdIqR9Fmpe9H/53ILyA1RZIEtZenZQICezLxylGHi', // Admin#2026!Secure
     name: 'Ghost Lead Hunter Admin',
     company: 'Ghost Scraper Inc',
     role: 'admin',
@@ -745,28 +748,32 @@ function mapPrismaUser(u: any): UserRecord {
 
 export async function findUserByEmail(email: string): Promise<UserRecord | null> {
   const normalizedEmail = email.trim().toLowerCase();
-  try {
-    const dbUser = await withDbTimeout(
-      db.user.findUnique({ where: { email: normalizedEmail } }),
-      800
-    );
-    if (dbUser) return mapPrismaUser(dbUser);
-  } catch {
-    // Database fallback to memory store
+  if (isDbConfigured) {
+    try {
+      const dbUser = await withDbTimeout(
+        db.user.findUnique({ where: { email: normalizedEmail } }),
+        800
+      );
+      if (dbUser) return mapPrismaUser(dbUser);
+    } catch {
+      // Database fallback to memory store
+    }
   }
   const memUser = inMemoryUsers.find((u) => u.email.toLowerCase() === normalizedEmail);
   return memUser || null;
 }
 
 export async function findUserById(id: string): Promise<UserRecord | null> {
-  try {
-    const dbUser = await withDbTimeout(
-      db.user.findUnique({ where: { id } }),
-      800
-    );
-    if (dbUser) return mapPrismaUser(dbUser);
-  } catch {
-    // Database fallback to memory store
+  if (isDbConfigured) {
+    try {
+      const dbUser = await withDbTimeout(
+        db.user.findUnique({ where: { id } }),
+        800
+      );
+      if (dbUser) return mapPrismaUser(dbUser);
+    } catch {
+      // Database fallback to memory store
+    }
   }
   const memUser = inMemoryUsers.find((u) => u.id === id);
   return memUser || null;
@@ -800,45 +807,51 @@ export async function createUser(data: {
 
   inMemoryUsers.unshift(newUser);
 
-  try {
-    const dbCreated = await withDbTimeout(
-      db.user.create({
-        data: {
-          id: newUser.id,
-          email: newUser.email,
-          password: newUser.passwordHash,
-          name: newUser.name,
-          company: newUser.company,
-          role: newUser.role,
-          plan: newUser.plan,
-        },
-      }),
-      1000
-    );
-    return mapPrismaUser(dbCreated);
-  } catch {
-    // Memory store fallback
-    return newUser;
+  if (isDbConfigured) {
+    try {
+      const dbCreated = await withDbTimeout(
+        db.user.create({
+          data: {
+            id: newUser.id,
+            email: newUser.email,
+            password: newUser.passwordHash,
+            name: newUser.name,
+            company: newUser.company,
+            role: newUser.role,
+            plan: newUser.plan,
+          },
+        }),
+        1000
+      );
+      return mapPrismaUser(dbCreated);
+    } catch {
+      // Memory store fallback
+      return newUser;
+    }
   }
+
+  return newUser;
 }
 
 export async function getAllUsers(): Promise<Omit<UserRecord, 'passwordHash'>[]> {
-  try {
-    const dbUsers = await withDbTimeout(
-      db.user.findMany({
-        orderBy: { createdAt: 'desc' },
-      }),
-      1000
-    );
-    if (dbUsers && dbUsers.length > 0) {
-      return dbUsers.map((u) => {
-        const mapped = mapPrismaUser(u);
-        const { passwordHash, ...safeUser } = mapped;
-        return safeUser;
-      });
+  if (isDbConfigured) {
+    try {
+      const dbUsers = await withDbTimeout(
+        db.user.findMany({
+          orderBy: { createdAt: 'desc' },
+        }),
+        1000
+      );
+      if (dbUsers && dbUsers.length > 0) {
+        return dbUsers.map((u) => {
+          const mapped = mapPrismaUser(u);
+          const { passwordHash, ...safeUser } = mapped;
+          return safeUser;
+        });
+      }
+    } catch {
+      // Fallback to memory store
     }
-  } catch {
-    // Fallback to memory store
   }
 
   return inMemoryUsers.map(({ passwordHash, ...safeUser }) => safeUser);
@@ -851,24 +864,29 @@ export async function updateUserLastLogin(id: string): Promise<void> {
     memUser.lastLoginAt = nowIso;
   }
 
-  try {
-    await withDbTimeout(
-      db.user.update({
-        where: { id },
-        data: { lastLoginAt: new Date() },
-      }),
-      800
-    );
-  } catch {
-    // Memory fallback updated
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.user.update({
+          where: { id },
+          data: { lastLoginAt: new Date() },
+        }),
+        800
+      );
+    } catch {
+      // Memory fallback updated
+    }
   }
 }
 
 export async function getUsersCount(): Promise<number> {
-  try {
-    const count = await withDbTimeout(db.user.count(), 800);
-    return count;
-  } catch {
-    return inMemoryUsers.length;
+  if (isDbConfigured) {
+    try {
+      const count = await withDbTimeout(db.user.count(), 800);
+      return count;
+    } catch {
+      return inMemoryUsers.length;
+    }
   }
+  return inMemoryUsers.length;
 }

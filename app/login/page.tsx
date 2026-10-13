@@ -99,13 +99,8 @@ function SignInForm({ onToggle }: { onToggle: () => void }) {
       if (!res.ok) throw new Error(data.error || 'Authentication failed.');
 
       const from = searchParams.get('from');
-      // Role-based redirect — completely transparent to user
-      if (data.user?.role === 'admin') {
-        router.push(from || '/admin');
-      } else {
-        router.push(from || '/dashboard');
-      }
-      router.refresh();
+      const targetUrl = from || data.redirectUrl || (data.user?.role === 'admin' ? '/admin' : '/dashboard');
+      window.location.href = targetUrl;
     } catch (err: any) {
       setError(err.message || 'Invalid email or password.');
     } finally {
@@ -212,6 +207,10 @@ function SignUpForm({ onToggle }: { onToggle: () => void }) {
     const password = form.get('password') as string;
 
     try {
+      if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+        throw new Error('Password must be at least 8 characters and include both letters and numbers.');
+      }
+
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -220,8 +219,8 @@ function SignUpForm({ onToggle }: { onToggle: () => void }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Registration failed.');
 
-      router.push('/dashboard');
-      router.refresh();
+      const targetUrl = data.redirectUrl || '/dashboard';
+      window.location.href = targetUrl;
     } catch (err: any) {
       setError(err.message || 'Could not create account. Try again.');
     } finally {
@@ -278,6 +277,7 @@ function SignUpForm({ onToggle }: { onToggle: () => void }) {
             autoComplete="new-password"
             placeholder="Password"
           />
+          <p className="text-[11px] text-[#9593a6]">At least 8 characters with letters and numbers</p>
         </div>
 
         <button type="submit" disabled={loading} className="auth-btn-primary mt-2">
