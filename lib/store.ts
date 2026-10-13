@@ -84,7 +84,44 @@ export interface ProjectRecord {
   createdAt: string;
 }
 
+export interface UserRecord {
+  id: string;
+  email: string;
+  passwordHash: string;
+  name: string;
+  company?: string;
+  role: 'user' | 'admin';
+  plan: string;
+  lastLoginAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // In-Memory fallback store for instant interactive prototyping
+const inMemoryUsers: UserRecord[] = [
+  {
+    id: 'user-admin-default',
+    email: 'admin@ghostscraper.io',
+    passwordHash: '$2b$10$UYAWnmnLdn8/Bb2AgHvyjOu3gfts.30GJy.XK50hnIGwcJEe30U9e', // Admin@12345
+    name: 'Ghost Lead Hunter Admin',
+    company: 'Ghost Scraper Inc',
+    role: 'admin',
+    plan: 'enterprise',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'user-client-default',
+    email: 'client@example.com',
+    passwordHash: '$2b$10$R4sy7.9sjrbgbBTEfpIuKuBJCw901eWKjgul4RfRQ0MjkmWwjTJNu', // Client@12345
+    name: 'Alex Mercer',
+    company: 'Growth Scale Labs',
+    role: 'user',
+    plan: 'pro',
+    createdAt: '2026-01-15T00:00:00.000Z',
+    updatedAt: '2026-01-15T00:00:00.000Z',
+  },
+];
 const inMemoryJobs: ScrapeJobRecord[] = [];
 const jobControllers = new Map<string, AbortController>();
 
@@ -685,4 +722,153 @@ export async function updateProject(id: string, updates: Partial<ProjectRecord>)
     return inMemoryProjects[idx];
   }
   return null;
+}
+
+// -------------------------------------------------------------
+// USER & AUTHENTICATION STORE OPERATIONS
+// -------------------------------------------------------------
+
+function mapPrismaUser(u: any): UserRecord {
+  return {
+    id: u.id,
+    email: u.email,
+    passwordHash: u.password || '',
+    name: u.name || '',
+    company: u.company || undefined,
+    role: (u.role === 'admin' ? 'admin' : 'user') as 'user' | 'admin',
+    plan: u.plan || 'free',
+    lastLoginAt: u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : undefined,
+    createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : new Date().toISOString(),
+    updatedAt: u.updatedAt ? new Date(u.updatedAt).toISOString() : new Date().toISOString(),
+  };
+}
+
+export async function findUserByEmail(email: string): Promise<UserRecord | null> {
+  const normalizedEmail = email.trim().toLowerCase();
+  try {
+    const dbUser = await withDbTimeout(
+      db.user.findUnique({ where: { email: normalizedEmail } }),
+      800
+    );
+    if (dbUser) return mapPrismaUser(dbUser);
+  } catch {
+    // Database fallback to memory store
+  }
+  const memUser = inMemoryUsers.find((u) => u.email.toLowerCase() === normalizedEmail);
+  return memUser || null;
+}
+
+export async function findUserById(id: string): Promise<UserRecord | null> {
+  try {
+    const dbUser = await withDbTimeout(
+      db.user.findUnique({ where: { id } }),
+      800
+    );
+    if (dbUser) return mapPrismaUser(dbUser);
+  } catch {
+    // Database fallback to memory store
+  }
+  const memUser = inMemoryUsers.find((u) => u.id === id);
+  return memUser || null;
+}
+
+export async function createUser(data: {
+  email: string;
+  passwordHash: string;
+  name: string;
+  company?: string;
+  role?: 'user' | 'admin';
+  plan?: string;
+}): Promise<UserRecord> {
+  const normalizedEmail = data.email.trim().toLowerCase();
+  const existing = await findUserByEmail(normalizedEmail);
+  if (existing) {
+    throw new Error('A user with this email address already exists.');
+  }
+
+  const newUser: UserRecord = {
+    id: `usr_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+    email: normalizedEmail,
+    passwordHash: data.passwordHash,
+    name: data.name.trim(),
+    company: data.company?.trim(),
+    role: data.role || 'user',
+    plan: data.plan || 'free',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  inMemoryUsers.unshift(newUser);
+
+  try {
+    const dbCreated = await withDbTimeout(
+      db.user.create({
+        data: {
+          id: newUser.id,
+          email: newUser.email,
+          password: newUser.passwordHash,
+          name: newUser.name,
+          company: newUser.company,
+          role: newUser.role,
+          plan: newUser.plan,
+        },
+      }),
+      1000
+    );
+    return mapPrismaUser(dbCreated);
+  } catch {
+    // Memory store fallback
+    return newUser;
+  }
+}
+
+export async function getAllUsers(): Promise<Omit<UserRecord, 'passwordHash'>[]> {
+  try {
+    const dbUsers = await withDbTimeout(
+      db.user.findMany({
+        orderBy: { createdAt: 'desc' },
+      }),
+      1000
+    );
+    if (dbUsers && dbUsers.length > 0) {
+      return dbUsers.map((u) => {
+        const mapped = mapPrismaUser(u);
+        const { passwordHash, ...safeUser } = mapped;
+        return safeUser;
+      });
+    }
+  } catch {
+    // Fallback to memory store
+  }
+
+  return inMemoryUsers.map(({ passwordHash, ...safeUser }) => safeUser);
+}
+
+export async function updateUserLastLogin(id: string): Promise<void> {
+  const memUser = inMemoryUsers.find((u) => u.id === id);
+  const nowIso = new Date().toISOString();
+  if (memUser) {
+    memUser.lastLoginAt = nowIso;
+  }
+
+  try {
+    await withDbTimeout(
+      db.user.update({
+        where: { id },
+        data: { lastLoginAt: new Date() },
+      }),
+      800
+    );
+  } catch {
+    // Memory fallback updated
+  }
+}
+
+export async function getUsersCount(): Promise<number> {
+  try {
+    const count = await withDbTimeout(db.user.count(), 800);
+    return count;
+  } catch {
+    return inMemoryUsers.length;
+  }
 }

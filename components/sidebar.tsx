@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3, FolderKanban, Kanban, Mail,
-  MapPin, Settings, Users, Sparkles,
+  MapPin, Settings, Users, Sparkles, Shield, LogOut
 } from 'lucide-react';
 import { useSidebar } from './sidebar-context';
 import { GhostLogo } from './ghost-logo';
@@ -16,6 +16,7 @@ const NAV = [
   { label: 'Pipeline',        href: '/dashboard/pipeline', icon: Kanban },
   { label: 'Email Engine',    href: '/dashboard/email',    icon: Mail,          badge: 'AI' },
   { label: 'Projects',        href: '/dashboard/projects', icon: FolderKanban },
+  { label: 'Admin Portal',    href: '/admin',              icon: Shield,        badge: 'ROOT' },
   { label: 'Settings',        href: '/dashboard/settings', icon: Settings },
 ];
 
@@ -59,11 +60,28 @@ export function Sidebar() {
       </nav>
 
       {/* ── Footer ── */}
-      <div className="sidebar-footer">
+      <div className="sidebar-footer space-y-1">
         <div className="system-indicator" title="Enrichment ready">
           <Sparkles size={13} className="system-icon" />
           <span className="system-text">Enrichment ready</span>
         </div>
+
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await fetch('/api/auth/logout', { method: 'POST' });
+              window.location.href = '/login';
+            } catch {
+              window.location.href = '/login';
+            }
+          }}
+          className="system-indicator w-full text-left cursor-pointer hover:text-[#ff7e8d] hover:bg-[#ff7e8d]/10 transition-colors"
+          title="Sign Out"
+        >
+          <LogOut size={13} className="system-icon text-[#9593a6] group-hover:text-[#ff7e8d]" />
+          <span className="system-text">Sign Out</span>
+        </button>
       </div>
     </aside>
   );

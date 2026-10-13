@@ -9,18 +9,22 @@ datasource db {
 }
 
 model User {
-  id         String      @id @default(uuid())
-  email      String      @unique
-  name       String?
-  company    String?
-  plan       String      @default("free") // free, pro, agency
-  createdAt  DateTime    @default(now())
+  id          String      @id @default(uuid())
+  email       String      @unique
+  password    String?     // bcrypt password hash
+  name        String?
+  company     String?
+  role        String      @default("user") // "user" | "admin"
+  plan        String      @default("free") // free, pro, agency
+  lastLoginAt DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @default(now()) @updatedAt
   
-  scrapeJobs ScrapeJob[]
-  leads      Lead[]
-  sequences  Sequence[]
-  activities Activity[]
-  projects   Project[]
+  scrapeJobs  ScrapeJob[]
+  leads       Lead[]
+  sequences   Sequence[]
+  activities  Activity[]
+  projects    Project[]
 }
 
 model ScrapeJob {
