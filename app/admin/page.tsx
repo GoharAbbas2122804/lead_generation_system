@@ -153,7 +153,7 @@ export default function AdminDashboardPage() {
       ]);
 
       if (statsRes.status === 403 || usersRes.status === 403) {
-        router.push('/login?gateway=admin&error=forbidden');
+        router.push('/login?error=forbidden');
         return;
       }
 

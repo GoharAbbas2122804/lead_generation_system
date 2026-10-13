@@ -1593,3 +1593,77 @@ tbody tr:hover { background: rgba(102, 58, 243, 0.05); }
     ry: 3;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   AUTH UI — split-layout login/signup primitives
+   ───────────────────────────────────────────────────────────── */
+
+.auth-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-moon-mist);
+  line-height: 1.4;
+}
+
+.auth-input {
+  display: flex;
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 231, 255, 0.12);
+  background: rgba(255, 231, 255, 0.04);
+  padding: 0 12px;
+  font-size: 0.875rem;
+  color: var(--color-frost-glow);
+  outline: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.auth-input::placeholder {
+  color: rgba(149, 147, 166, 0.55);
+}
+.auth-input:focus {
+  border-color: rgba(255, 231, 255, 0.35);
+  background: rgba(255, 231, 255, 0.07);
+  box-shadow: 0 0 0 3px rgba(255, 231, 255, 0.06);
+}
+.auth-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.auth-input.pe-10 { padding-right: 40px; }
+
+.auth-btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 231, 255, 0.20);
+  background: var(--color-frost-glow);
+  color: var(--color-midnight-canvas);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+.auth-btn-primary:hover:not(:disabled) { opacity: 0.88; }
+.auth-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.auth-btn-outline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 231, 255, 0.15);
+  background: transparent;
+  color: var(--color-frost-glow);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.auth-btn-outline:hover { background: rgba(255, 231, 255, 0.06); border-color: rgba(255, 231, 255, 0.28); }

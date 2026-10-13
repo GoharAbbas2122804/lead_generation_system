@@ -12,6 +12,7 @@ export async function proxy(req: NextRequest) {
   const isAdminRoute = pathname.startsWith('/admin');
   const isDashboardRoute = pathname.startsWith('/dashboard');
 
+  // Only guard protected routes
   if (!isAdminRoute && !isDashboardRoute) {
     return NextResponse.next();
   }
@@ -20,9 +21,6 @@ export async function proxy(req: NextRequest) {
 
   if (!token) {
     const loginUrl = new URL('/login', req.url);
-    if (isAdminRoute) {
-      loginUrl.searchParams.set('gateway', 'admin');
-    }
     loginUrl.searchParams.set('from', pathname);
     return NextResponse.redirect(loginUrl);
   }
@@ -31,21 +29,18 @@ export async function proxy(req: NextRequest) {
     const { payload } = await jwtVerify(token, secretKey);
     const role = payload.role as string;
 
-    // Strict Admin Gateway verification
+    // Admin routes require admin role
     if (isAdminRoute && role !== 'admin') {
       const loginUrl = new URL('/login', req.url);
-      loginUrl.searchParams.set('gateway', 'admin');
       loginUrl.searchParams.set('error', 'forbidden');
       return NextResponse.redirect(loginUrl);
     }
 
     return NextResponse.next();
   } catch {
-    // Invalid or expired token
+    // Invalid or expired token → send to login
     const loginUrl = new URL('/login', req.url);
-    if (isAdminRoute) {
-      loginUrl.searchParams.set('gateway', 'admin');
-    }
+    loginUrl.searchParams.set('from', pathname);
     return NextResponse.redirect(loginUrl);
   }
 }

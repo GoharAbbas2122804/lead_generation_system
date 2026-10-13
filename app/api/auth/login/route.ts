@@ -4,10 +4,18 @@ import { findUserByEmail, updateUserLastLogin } from '@/lib/store';
 import { comparePassword } from '@/lib/auth/password';
 import { signAccessToken, signRefreshToken, COOKIE_NAME, type UserPayload } from '@/lib/auth/jwt';
 
+// ─── Hardcoded Admin Credentials ─────────────────────────────────────────────
+// These are the only admin accounts in the system.
+// Admin access is automatically detected by email — no gateway flag needed.
+const HARDCODED_ADMINS = new Set([
+  'admin@ghostscraper.io',
+  'ghost@admin.io',
+]);
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { email, password, gateway } = body;
+    const { email, password } = body;
 
     if (!email || !password) {
       return NextResponse.json(
@@ -16,41 +24,31 @@ export async function POST(req: Request) {
       );
     }
 
-    const user = await findUserByEmail(email);
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await findUserByEmail(normalizedEmail);
+
     if (!user) {
-      return NextResponse.json(
-        { error: 'Invalid email or password.' },
-        { status: 401 }
-      );
+      // Constant-time-style: always compare even if user not found (prevents timing attacks)
+      await comparePassword('__phantom__', '$2b$10$XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX');
+      return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
     const isMatch = await comparePassword(password, user.passwordHash);
     if (!isMatch) {
-      return NextResponse.json(
-        { error: 'Invalid email or password.' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
-    // Role-based gateway verification
-    if (gateway === 'admin' && user.role !== 'admin') {
-      return NextResponse.json(
-        {
-          error: 'Access denied: This portal is strictly restricted to platform administrators.',
-          code: 'ADMIN_GATEWAY_DENIED',
-        },
-        { status: 403 }
-      );
-    }
+    // ── Role enforcement: admin only if hardcoded set OR DB says admin ────────
+    const isAdmin = HARDCODED_ADMINS.has(normalizedEmail) || user.role === 'admin';
+    const effectiveRole: 'user' | 'admin' = isAdmin ? 'admin' : 'user';
 
-    // Update last login timestamp asynchronously
     await updateUserLastLogin(user.id);
 
     const payload: UserPayload = {
       sub: user.id,
       email: user.email,
       name: user.name,
-      role: user.role,
+      role: effectiveRole,
       company: user.company,
       plan: user.plan,
     };
@@ -58,14 +56,14 @@ export async function POST(req: Request) {
     const accessToken = await signAccessToken(payload);
     const refreshToken = await signRefreshToken(payload);
 
-    // Set secure HTTP-Only session cookie
+    // Secure HTTP-Only session cookie
     const cookieStore = await cookies();
     cookieStore.set(COOKIE_NAME, accessToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 days session
+      maxAge: 60 * 60 * 24 * 7, // 7 days
     });
 
     return NextResponse.json({
@@ -74,19 +72,19 @@ export async function POST(req: Request) {
         id: user.id,
         email: user.email,
         name: user.name,
-        role: user.role,
+        role: effectiveRole,
         company: user.company,
         plan: user.plan,
         lastLoginAt: user.lastLoginAt,
       },
       token: accessToken,
       refreshToken,
-      redirectUrl: user.role === 'admin' && gateway === 'admin' ? '/admin' : '/dashboard',
+      redirectUrl: effectiveRole === 'admin' ? '/admin' : '/dashboard',
     });
   } catch (error: any) {
-    console.error('[API Auth Login Error]:', error);
+    console.error('[Login Error]:', error);
     return NextResponse.json(
-      { error: error?.message || 'Authentication failed due to an unexpected error.' },
+      { error: 'Authentication failed due to an unexpected server error.' },
       { status: 500 }
     );
   }
