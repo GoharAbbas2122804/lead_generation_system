@@ -6,7 +6,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'ghost-scraper-secure-production-jw
 const secretKey = new TextEncoder().encode(JWT_SECRET);
 const COOKIE_NAME = 'ghost_session';
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   const isAdminRoute = pathname.startsWith('/admin');
@@ -49,6 +49,8 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 }
+
+export default proxy;
 
 export const config = {
   matcher: ['/dashboard/:path*', '/admin/:path*'],
