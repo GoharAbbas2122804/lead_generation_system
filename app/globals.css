@@ -146,6 +146,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   outline: 2px solid rgba(255, 231, 255, 0.5);
   outline-offset: 3px;
 }
+select {
+  color-scheme: dark;
+}
+select option, select optgroup {
+  background-color: #0c0d14 !important;
+  color: #f3e8f4 !important;
+}
 a { color: inherit; text-decoration: none; }
 
 /* Font utility classes */

@@ -121,9 +121,16 @@ export function Preloader({ children }: { children: React.ReactNode }) {
   const reduced = !!useReducedMotion();
 
   React.useEffect(() => {
+    // If user already viewed preloader in this session, skip or do ultra-brief transition
+    const hasSeen = typeof window !== 'undefined' && sessionStorage.getItem('ghost_preloader_seen');
+    if (hasSeen) {
+      setLoading(false);
+      return;
+    }
+
     let raf = 0;
     let start: number | null = null;
-    const durationMs = 4000; // Plays for 4 seconds on every initial load or refresh
+    const durationMs = 2000; // Snappy 2s branded intro
 
     const tick = (timestamp: number) => {
       if (start === null) start = timestamp;
@@ -148,8 +155,11 @@ export function Preloader({ children }: { children: React.ReactNode }) {
       if (elapsed >= durationMs) {
         // Keep 100% visible briefly before triggering layout reveal
         setTimeout(() => {
+          try {
+            sessionStorage.setItem('ghost_preloader_seen', 'true');
+          } catch {}
           setLoading(false);
-        }, 500);
+        }, 300);
         return;
       }
       raf = requestAnimationFrame(tick);
