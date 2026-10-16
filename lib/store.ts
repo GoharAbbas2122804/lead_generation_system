@@ -3,7 +3,7 @@
 import { db, isDbConfigured } from './db';
 import { BusinessListing, type ScrapeFilters } from './scraper';
 
-async function withDbTimeout<T>(promise: Promise<T>, ms = 800): Promise<T> {
+async function withDbTimeout<T>(promise: Promise<T>, ms = 8000): Promise<T> {
   if (!isDbConfigured) {
     throw new Error('Database not configured');
   }
@@ -867,11 +867,11 @@ export async function updateUserLastLogin(id: string): Promise<void> {
   if (isDbConfigured) {
     try {
       await withDbTimeout(
-        db.user.update({
+        db.user.updateMany({
           where: { id },
           data: { lastLoginAt: new Date() },
         }),
-        800
+        8000
       );
     } catch {
       // Memory fallback updated

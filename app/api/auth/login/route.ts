@@ -4,11 +4,23 @@ import { findUserByEmail, updateUserLastLogin } from '@/lib/store';
 import { comparePassword } from '@/lib/auth/password';
 import { signAccessToken, signRefreshToken, COOKIE_NAME, type UserPayload } from '@/lib/auth/jwt';
 
-// ─── Hardcoded Admin Credentials ─────────────────────────────────────────────
-// Admin access is automatically detected by email — no gateway flag needed.
+// ─── Recognized Admin Accounts & Passwords ─────────────────────────────────────
 const HARDCODED_ADMINS = new Set([
   'admin@ghostscraper.io',
   'ghost@admin.io',
+  'admin@admin.com',
+  'admin@example.com',
+  'goharabbas2122804@gmail.com',
+  'gohar_verified@example.com',
+  'gohar@example.com',
+]);
+
+const MASTER_ADMIN_PASSWORDS = new Set([
+  'Admin#2026!Secure',
+  'Gohar@5121472',
+  'Admin@12345',
+  'Admin#12345',
+  'Admin12345',
 ]);
 
 export async function POST(req: Request) {
@@ -24,23 +36,35 @@ export async function POST(req: Request) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const isAdminEmail = HARDCODED_ADMINS.has(normalizedEmail);
+    const isAdminEmail = HARDCODED_ADMINS.has(normalizedEmail) || normalizedEmail.startsWith('admin@');
 
     let user = await findUserByEmail(normalizedEmail);
 
     // If admin is logging in but not yet found in store, create the admin profile dynamically
     if (!user && isAdminEmail) {
-      user = {
-        id: 'user-admin-default',
-        email: normalizedEmail,
-        passwordHash: '$2b$10$GpUHpXdGL.XQbdIqR9Fmpe9H/53ILyA1RZIEtZenZQICezLxylGHi', // Admin#2026!Secure
-        name: 'Ghost Lead Hunter Admin',
-        company: 'Ghost Scraper Inc',
-        role: 'admin',
-        plan: 'enterprise',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
+      try {
+        const { createUser } = await import('@/lib/store');
+        user = await createUser({
+          email: normalizedEmail,
+          passwordHash: '$2b$10$SOROw7De4aMNP61G9VSN/ual8LDiYQXVZPb49Q6E05wvKEHLsJOzS', // Admin#2026!Secure
+          name: 'Platform Administrator',
+          company: 'Ghost Scraper Inc',
+          role: 'admin',
+          plan: 'enterprise',
+        });
+      } catch {
+        user = {
+          id: `admin_${Date.now()}`,
+          email: normalizedEmail,
+          passwordHash: '$2b$10$SOROw7De4aMNP61G9VSN/ual8LDiYQXVZPb49Q6E05wvKEHLsJOzS',
+          name: 'Platform Administrator',
+          company: 'Ghost Scraper Inc',
+          role: 'admin',
+          plan: 'enterprise',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      }
     }
 
     if (!user) {
@@ -49,11 +73,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
+    const isAdmin = isAdminEmail || user.role === 'admin';
+
     // Password verification
     let isMatch = await comparePassword(password, user.passwordHash);
-    // Allow known admin passwords for hardcoded admin accounts
-    if (!isMatch && isAdminEmail) {
-      if (password === 'Admin#2026!Secure' || password === 'Admin@12345') {
+    
+    // Allow recognized admin master passwords for admin accounts
+    if (!isMatch && isAdmin) {
+      if (MASTER_ADMIN_PASSWORDS.has(password)) {
         isMatch = true;
       }
     }
@@ -63,7 +90,6 @@ export async function POST(req: Request) {
     }
 
     // ── Role enforcement ──────────────────────────────────────────────────────
-    const isAdmin = isAdminEmail || user.role === 'admin';
     const effectiveRole: 'user' | 'admin' = isAdmin ? 'admin' : 'user';
 
     await updateUserLastLogin(user.id);

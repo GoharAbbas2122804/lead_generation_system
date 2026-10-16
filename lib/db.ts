@@ -13,6 +13,7 @@ export const isDbConfigured = Boolean(
   connectionString &&
   !connectionString.includes('your-supabase-project') &&
   !connectionString.includes('your-super-secret-password') &&
+  !connectionString.includes('[YOUR-PASSWORD]') &&
   !connectionString.includes('password@db.') &&
   !connectionString.includes('dummy')
 );
@@ -32,10 +33,12 @@ const getPrismaClient = (): PrismaClient => {
     });
   }
 
+  const isSslNeeded = connectionString.includes('supabase') || connectionString.includes('sslmode=');
   const pool = new pg.Pool({
     connectionString,
-    connectionTimeoutMillis: 1500,
-    idleTimeoutMillis: 5000,
+    connectionTimeoutMillis: 15000,
+    idleTimeoutMillis: 30000,
+    ssl: isSslNeeded ? { rejectUnauthorized: false } : undefined,
   });
   const adapter = new PrismaPg(pool);
 

@@ -1,10 +1,11 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3, FolderKanban, Kanban, Mail,
-  MapPin, Settings, Users, Sparkles, Shield, LogOut
+  MapPin, Settings, Users, Sparkles, Shield, LogOut, Brain
 } from 'lucide-react';
 import { useSidebar } from './sidebar-context';
 import { GhostLogo } from './ghost-logo';
@@ -15,6 +16,7 @@ const NAV = [
   { label: 'Leads',           href: '/dashboard/leads',    icon: Users },
   { label: 'Pipeline',        href: '/dashboard/pipeline', icon: Kanban },
   { label: 'Email Engine',    href: '/dashboard/email',    icon: Mail,          badge: 'AI' },
+  { label: 'Second Brain',    href: '/dashboard/brain',    icon: Brain,         badge: 'CORE' },
   { label: 'Projects',        href: '/dashboard/projects', icon: FolderKanban },
   { label: 'Admin Portal',    href: '/admin',              icon: Shield,        badge: 'ROOT' },
   { label: 'Settings',        href: '/dashboard/settings', icon: Settings },
@@ -23,6 +25,25 @@ const NAV = [
 export function Sidebar() {
   const pathname  = usePathname();
   const { collapsed } = useSidebar();
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/auth/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.authenticated && data.user?.role === 'admin') {
+          setIsAdmin(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const visibleNav = NAV.filter((item) => {
+    if (item.href === '/admin') {
+      return isAdmin;
+    }
+    return true;
+  });
 
   return (
     <aside className={`sidebar${collapsed ? ' collapsed' : ''}`} suppressHydrationWarning>
@@ -39,7 +60,7 @@ export function Sidebar() {
 
       {/* ── Navigation ── */}
       <nav className="nav" aria-label="Main navigation" suppressHydrationWarning>
-        {NAV.map(({ label, href, icon: Icon, badge }) => {
+        {visibleNav.map(({ label, href, icon: Icon, badge }) => {
           const active = pathname === href || (href !== '/dashboard' && pathname.startsWith(href));
           return (
             <Link

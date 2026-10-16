@@ -4,7 +4,17 @@ import { generateColdEmailWithNVIDIA } from '@/lib/ai/nvidia-nim';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { lead, serviceDescription, goal, tone, apiKey } = body;
+    const {
+      lead,
+      serviceDescription,
+      goal,
+      tone,
+      apiKey,
+      brainContext,
+      senderName,
+      senderRole,
+      portfolioUrl,
+    } = body;
 
     if (!lead || !lead.businessName) {
       return NextResponse.json({ error: 'Lead details are required for AI draft generation.' }, { status: 400 });
@@ -16,6 +26,10 @@ export async function POST(req: Request) {
         serviceDescription,
         goal,
         tone,
+        brainContext,
+        senderName,
+        senderRole,
+        portfolioUrl,
       },
       apiKey
     );

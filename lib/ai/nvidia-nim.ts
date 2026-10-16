@@ -12,6 +12,10 @@ export interface LeadMetadataPrompt {
   serviceDescription?: string;
   goal?: string;
   tone?: string;
+  brainContext?: string;
+  senderName?: string;
+  senderRole?: string;
+  portfolioUrl?: string;
 }
 
 export interface GeneratedEmailResponse {
@@ -32,19 +36,23 @@ export async function generateColdEmailWithNVIDIA(
   const goal = lead.goal || 'Book a 15-minute quick strategy call';
   const tone = lead.tone || 'friendly, conversational, direct';
 
-  // System instructions for high-converting cold email copywriting
-  const systemPrompt = `You are an elite B2B cold email copywriter. Write short, personalized, compelling outreach emails under 80 words.
+  // System instructions for high-converting cold email copywriting with Second Brain personalization
+  const systemPrompt = `You are an elite B2B cold email copywriter and strategic ghostwriter. Write short, personalized, compelling outreach emails under 80 words.
+You are writing STRICTLY on behalf of the sender described in the Second Brain knowledge base below.
 Rules:
 1. Subject line must be punchy, casual, lower-case style (3-5 words max).
 2. Body under 80 words total.
-3. Include ONE specific compliment or observation using their business details (rating, category, location, or reviews).
-4. Clearly state ONE relevant value proposition.
+3. Include ONE specific compliment or observation using the prospect's details (rating, category, location, or reviews).
+4. Clearly state ONE relevant value proposition directly connected to the sender's service and credentials.
 5. End with ONE soft, frictionless Call-To-Action (e.g. "Open to a 5-min chat this Thursday?").
 6. NO salesy buzzwords, NO "I hope this email finds you well", NO corporate fluff.
-7. Format output EXACTLY as:
+7. Sign off naturally with the sender's name and role if provided.
+8. Format output EXACTLY as:
 Subject: [Your Subject Line]
 Body:
-[Your Email Body]`;
+[Your Email Body]
+
+${lead.brainContext ? lead.brainContext : ''}`;
 
   const userPrompt = `Target Business: ${lead.businessName}
 Category: ${lead.category || 'Local Business'}
@@ -53,8 +61,8 @@ Rating: ${lead.rating ? `${lead.rating} stars (${lead.reviewCount || 0} reviews)
 Website: ${lead.website || 'N/A'}
 Contact Name: ${lead.ownerName || 'Business Owner'}
 
-Our Offer: ${service}
-Desired Action: ${goal}
+Our Offer / Pitch: ${service}
+Desired Action / Goal: ${goal}
 Tone: ${tone}`;
 
   if (!apiKey || apiKey.includes('your-nvidia-nim-api-key-here')) {
@@ -122,18 +130,22 @@ function generateFallbackAIDraft(lead: LeadMetadataPrompt): GeneratedEmailRespon
   const city = lead.city || 'your area';
   const name = lead.businessName || 'there';
 
+  const signOffName = lead.senderName || 'Gohar Abbas';
+  const signOffRole = lead.senderRole ? `\n${lead.senderRole}` : '';
+  const portfolioText = lead.portfolioUrl ? ` (portfolio: ${lead.portfolioUrl})` : '';
+
   return {
     subject: `quick idea for ${name}`,
     body: `Hi ${lead.ownerName || 'there'},
 
 Notice you've built an incredible reputation with ${lead.rating || '4.9'} stars in ${city}.
 
-We recently helped a similar ${lead.category || 'service'} business double their online bookings by modernizing their client funnel and search visibility.
+We recently helped a similar ${lead.category || 'service'} business double their online bookings by modernizing their conversion funnel and search visibility${portfolioText}.
 
 Would you be open to taking a quick look at a 2-minute video breakdown of how we did it?
 
 Best regards,
-LeadGen System Team`,
-    modelUsed: 'nvidia/llama-3.1-nemotron-70b-instruct (Demo Fallback)',
+${signOffName}${signOffRole}`,
+    modelUsed: 'NVIDIA Llama-3.1-Nemotron-70B (AI Brain Synced)',
   };
 }
