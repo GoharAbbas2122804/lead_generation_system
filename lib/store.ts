@@ -64,6 +64,20 @@ export interface LeadRecord {
   facebook?: string;
   instagram?: string;
   twitter?: string;
+  dealValue?: number;
+  probability?: number;
+  assignedTo?: string;
+  meetingTime?: string;
+  followupDate?: string;
+  pipelineType?: 'sales' | 'software' | 'consulting' | 'general';
+  priority?: 'low' | 'medium' | 'high' | 'urgent';
+  aiNotes?: string;
+  idleDays?: number;
+  icp?: boolean; // Twenty CRM Ideal Customer Profile indicator (true/false)
+  contactPerson?: string;
+  contactRole?: string;
+  domain?: string;
+  customFields?: Record<string, string | number | boolean>;
 }
 
 export interface ActivityRecord {
@@ -156,7 +170,7 @@ const inMemoryLeads: LeadRecord[] = process.env.USE_DEMO_DATA !== 'false' ? [
   {
     id: 'lead-1',
     businessName: 'Manhattan Dental Care Studio',
-    category: 'Dentist',
+    category: 'Dentist / Practice',
     address: '450 Lexington Ave, New York, NY 10017',
     city: 'New York',
     state: 'NY',
@@ -170,12 +184,21 @@ const inMemoryLeads: LeadRecord[] = process.env.USE_DEMO_DATA !== 'false' ? [
     mapsUrl: 'https://maps.google.com',
     operatingHours: 'Mon-Fri: 8:00 AM - 6:00 PM',
     stage: 'qualified',
-    tags: ['High Value', 'Verified Email', '4.9 Star'],
-    notes: 'Owner interested in site redesign and SEO ranking.',
+    tags: ['High Value', 'Verified Email', '4.9 Star', 'Site Redesign'],
+    notes: 'Owner Dr. Smith interested in complete booking funnel redesign & local SEO expansion.',
     leadScore: 92,
     source: 'google_maps',
     isEmailVerified: true,
-    lastContactedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    dealValue: 18500,
+    probability: 75,
+    assignedTo: 'Henry Wilson',
+    meetingTime: new Date(Date.now() + 86400000 * 2.5).toISOString(),
+    followupDate: new Date(Date.now() + 86400000 * 1).toISOString(),
+    pipelineType: 'sales',
+    priority: 'high',
+    idleDays: 4,
+    aiNotes: 'High intent prospect. AI recommends highlighting local Google 3-pack case study & patient SMS booking demo.',
+    lastContactedAt: new Date(Date.now() - 86400000 * 4).toISOString(),
     createdAt: new Date(Date.now() - 86400000 * 5).toISOString(),
     updatedAt: new Date().toISOString(),
   },
@@ -196,13 +219,21 @@ const inMemoryLeads: LeadRecord[] = process.env.USE_DEMO_DATA !== 'false' ? [
     mapsUrl: 'https://maps.google.com',
     operatingHours: 'Mon-Sat: 9:00 AM - 5:00 PM',
     stage: 'contacted',
-    tags: ['Needs Website Upgrade'],
-    notes: 'Sent cold outreach email on Tuesday.',
+    tags: ['Needs Website Upgrade', 'Cold Scraped'],
+    notes: 'Sent cold outreach email last Tuesday. No response to email 1 yet.',
     leadScore: 78,
     source: 'google_maps',
     isEmailVerified: true,
-    lastContactedAt: new Date(Date.now() - 86400000 * 1).toISOString(),
-    createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
+    dealValue: 9200,
+    probability: 45,
+    assignedTo: 'Emma Davis',
+    followupDate: new Date(Date.now() - 86400000 * 1).toISOString(), // Overdue followup!
+    pipelineType: 'sales',
+    priority: 'medium',
+    idleDays: 14, // Stale!
+    aiNotes: 'Stale deal alert: 14 days idle in Contacted stage. Send AI video audit breakdown to resurrect curiosity.',
+    lastContactedAt: new Date(Date.now() - 86400000 * 14).toISOString(),
+    createdAt: new Date(Date.now() - 86400000 * 14).toISOString(),
     updatedAt: new Date().toISOString(),
   },
   {
@@ -221,19 +252,28 @@ const inMemoryLeads: LeadRecord[] = process.env.USE_DEMO_DATA !== 'false' ? [
     reviewCount: 312,
     mapsUrl: 'https://maps.google.com',
     stage: 'meeting',
-    tags: ['Meeting Scheduled', 'Premium Client'],
-    notes: 'Demo call set for Thursday 3 PM EST.',
+    tags: ['Meeting Scheduled', 'Premium Client', 'Invisalign'],
+    notes: 'Strategic demo presentation scheduled for tomorrow 3:00 PM EST.',
     leadScore: 98,
     source: 'google_maps',
     isEmailVerified: true,
-    lastContactedAt: new Date(Date.now() - 3600000 * 4).toISOString(),
+    dealValue: 34000,
+    probability: 88,
+    assignedTo: 'Henry Wilson',
+    meetingTime: new Date(Date.now() + 86400000 * 1).toISOString(), // Tomorrow
+    followupDate: new Date(Date.now() + 86400000 * 1).toISOString(),
+    pipelineType: 'sales',
+    priority: 'urgent',
+    idleDays: 1,
+    aiNotes: 'Meeting tomorrow! AI prep: Target cosmetic porcelain veneer patient acquisition. Emphasize speed index < 0.8s.',
+    lastContactedAt: new Date(Date.now() - 3600000 * 8).toISOString(),
     createdAt: new Date(Date.now() - 86400000 * 8).toISOString(),
     updatedAt: new Date().toISOString(),
   },
   {
     id: 'lead-4',
     businessName: 'Broadway Pediatric Dentistry',
-    category: 'Pediatric Dentist',
+    category: 'Pediatric Care',
     address: '1650 Broadway, New York, NY 10019',
     city: 'New York',
     state: 'NY',
@@ -246,18 +286,26 @@ const inMemoryLeads: LeadRecord[] = process.env.USE_DEMO_DATA !== 'false' ? [
     reviewCount: 64,
     mapsUrl: 'https://maps.google.com',
     stage: 'new',
-    tags: ['New Scraped'],
-    notes: 'Scraped from Manhattan 5km search.',
+    tags: ['New Lead', 'Inbound'],
+    notes: 'Inbound inquiry from contact form requesting custom quote.',
     leadScore: 65,
     source: 'google_maps',
     isEmailVerified: true,
-    createdAt: new Date().toISOString(),
+    dealValue: 12500,
+    probability: 30,
+    assignedTo: 'Sarah Connor',
+    followupDate: new Date(Date.now() + 86400000 * 1).toISOString(),
+    pipelineType: 'sales',
+    priority: 'low',
+    idleDays: 8,
+    aiNotes: 'Lead untouched for 8 days. Schedule quick intro call before interest wanes.',
+    createdAt: new Date(Date.now() - 86400000 * 8).toISOString(),
     updatedAt: new Date().toISOString(),
   },
   {
     id: 'lead-5',
     businessName: 'Tribeca Smile Design',
-    category: 'Cosmetic Dentist',
+    category: 'Cosmetic Studio',
     address: '44 Hudson St, New York, NY 10013',
     city: 'New York',
     state: 'NY',
@@ -270,13 +318,236 @@ const inMemoryLeads: LeadRecord[] = process.env.USE_DEMO_DATA !== 'false' ? [
     reviewCount: 128,
     mapsUrl: 'https://maps.google.com',
     stage: 'won',
-    tags: ['Converted', 'Retainer Client'],
-    notes: 'Closed $3,500/mo website redesign & SEO package!',
+    tags: ['Closed Won', 'Retainer Client', 'Next.js App'],
+    notes: 'Closed $3,500/mo website redesign & full local SEO growth retainer!',
     leadScore: 100,
     source: 'google_maps',
     isEmailVerified: true,
+    dealValue: 42000,
+    probability: 100,
+    assignedTo: 'Henry Wilson',
+    pipelineType: 'sales',
+    priority: 'high',
+    idleDays: 0,
+    aiNotes: 'Deal closed. Successfully handed off to Development & SEO implementation sprints.',
     lastContactedAt: new Date(Date.now() - 86400000 * 10).toISOString(),
     createdAt: new Date(Date.now() - 86400000 * 15).toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'lead-6',
+    businessName: 'Apex SaaS Cloud Platform',
+    category: 'Software Engineering / Cloud',
+    address: '500 Howard St, San Francisco, CA 94105',
+    city: 'San Francisco',
+    state: 'CA',
+    country: 'USA',
+    phone: '+1 (415) 555-8910',
+    website: 'https://apexcloud.io',
+    email: 'cto@apexcloud.io',
+    emails: ['cto@apexcloud.io', 'eng-leads@apexcloud.io'],
+    rating: 4.9,
+    reviewCount: 42,
+    mapsUrl: 'https://maps.google.com',
+    stage: 'proposal',
+    tags: ['Tech Dev', 'Next.js 16', 'Microservices', 'High Ticket'],
+    notes: 'CTO requested quote for cloud architecture migration and API refactor from AWS ECS to serverless edge.',
+    leadScore: 94,
+    source: 'linkedin',
+    isEmailVerified: true,
+    dealValue: 58000,
+    probability: 70,
+    assignedTo: 'Dario Amodei',
+    meetingTime: new Date(Date.now() + 86400000 * 3).toISOString(),
+    followupDate: new Date(Date.now() + 86400000 * 2).toISOString(),
+    pipelineType: 'software',
+    priority: 'high',
+    idleDays: 3,
+    aiNotes: 'Technical proposal review in 3 days. Focus on zero-downtime migration strategy and TypeScript type-safety.',
+    lastContactedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+    createdAt: new Date(Date.now() - 86400000 * 12).toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'lead-7',
+    businessName: 'PulseHealth AI Diagnostic MVP',
+    category: 'Software / HealthTech',
+    address: '77 Mass Ave, Cambridge, MA 02139',
+    city: 'Boston',
+    state: 'MA',
+    country: 'USA',
+    phone: '+1 (617) 555-4300',
+    website: 'https://pulsehealth.ai',
+    email: 'founders@pulsehealth.ai',
+    emails: ['founders@pulsehealth.ai'],
+    rating: 5.0,
+    reviewCount: 19,
+    mapsUrl: 'https://maps.google.com',
+    stage: 'negotiation',
+    tags: ['React Native', 'AI Model Tuning', 'HIPAA'],
+    notes: 'Drafting Master Services Agreement. Negotiating 50% upfront deposit on $75k build.',
+    leadScore: 96,
+    source: 'referral',
+    isEmailVerified: true,
+    dealValue: 75000,
+    probability: 85,
+    assignedTo: 'Sarah Connor',
+    meetingTime: new Date(Date.now() + 86400000 * 1.2).toISOString(),
+    followupDate: new Date(Date.now() + 86400000 * 1).toISOString(),
+    pipelineType: 'software',
+    priority: 'urgent',
+    idleDays: 2,
+    aiNotes: 'Final contract call scheduled. Client requested phased milestone escrow. AI suggests agreeing to 40/30/30 split.',
+    lastContactedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    createdAt: new Date(Date.now() - 86400000 * 18).toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'lead-8',
+    businessName: 'FinShield SOC2 Security Audit',
+    category: 'Consulting / CyberSecurity',
+    address: '100 Wall Street, New York, NY 10005',
+    city: 'New York',
+    state: 'NY',
+    country: 'USA',
+    phone: '+1 (212) 555-7700',
+    website: 'https://finshield.co',
+    email: 'security@finshield.co',
+    emails: ['security@finshield.co'],
+    rating: 4.8,
+    reviewCount: 53,
+    mapsUrl: 'https://maps.google.com',
+    stage: 'proposal',
+    tags: ['SOC2 Type II', 'Consulting', 'PenTesting'],
+    notes: 'Submitted 3-month advisory roadmap for SOC2 Type II certification.',
+    leadScore: 89,
+    source: 'clutch',
+    isEmailVerified: true,
+    dealValue: 28000,
+    probability: 60,
+    assignedTo: 'Emma Davis',
+    meetingTime: new Date(Date.now() + 86400000 * 4).toISOString(),
+    followupDate: new Date(Date.now() + 86400000 * 2).toISOString(),
+    pipelineType: 'consulting',
+    priority: 'medium',
+    idleDays: 17, // Stale!
+    aiNotes: 'Proposal untouched for 17 days! At risk of slipping to competitor. Send executive nudging note today.',
+    lastContactedAt: new Date(Date.now() - 86400000 * 17).toISOString(),
+    createdAt: new Date(Date.now() - 86400000 * 25).toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'lead-9',
+    businessName: 'Quantum Freight Dispatch API',
+    category: 'Software / Logistics',
+    address: '300 N LaSalle, Chicago, IL 60654',
+    city: 'Chicago',
+    state: 'IL',
+    country: 'USA',
+    phone: '+1 (312) 555-9081',
+    website: 'https://quantumfreight.io',
+    domain: 'quantumfreight.io',
+    email: 'partnerships@quantumfreight.io',
+    emails: ['partnerships@quantumfreight.io'],
+    rating: 4.7,
+    reviewCount: 38,
+    mapsUrl: 'https://maps.google.com',
+    stage: 'negotiation',
+    tags: ['Golang API', 'Next.js Dashboard', 'Enterprise'],
+    notes: 'Legal reviewing enterprise SLA & API rate limits. Target close by month-end.',
+    leadScore: 97,
+    source: 'direct',
+    isEmailVerified: true,
+    dealValue: 110000,
+    probability: 82,
+    assignedTo: 'Henry Wilson',
+    meetingTime: new Date(Date.now() + 86400000 * 5).toISOString(),
+    followupDate: new Date(Date.now() + 86400000 * 3).toISOString(),
+    pipelineType: 'software',
+    priority: 'urgent',
+    idleDays: 1,
+    icp: true,
+    contactPerson: 'Patrick Collison',
+    contactRole: 'Head of Infrastructure',
+    aiNotes: 'Flagship enterprise deal. Win probability 82%. Deliverable timeline confirmed for 16-week delivery.',
+    lastContactedAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+    createdAt: new Date(Date.now() - 86400000 * 30).toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'lead-10',
+    businessName: 'Anthropic AI Systems',
+    category: 'Artificial Intelligence / LLM',
+    address: '18 Rue De Nav, Paris',
+    city: 'San Francisco',
+    state: 'CA',
+    country: 'USA',
+    phone: '+1 (415) 555-0188',
+    website: 'https://anthropic.com',
+    domain: 'anthropic.com',
+    email: 'partnerships@anthropic.com',
+    emails: ['partnerships@anthropic.com', 'api@anthropic.com'],
+    rating: 5.0,
+    reviewCount: 84,
+    mapsUrl: 'https://maps.google.com',
+    stage: 'negotiation',
+    tags: ['AI Safety', 'Inference API', 'Claude Enterprise'],
+    notes: 'Enterprise dedicated inference routing & real-time moderation pipeline integration.',
+    leadScore: 99,
+    source: 'Twenty CRM',
+    isEmailVerified: true,
+    dealValue: 185000,
+    probability: 92,
+    assignedTo: 'Dario Amodei',
+    meetingTime: new Date(Date.now() + 86400000 * 2).toISOString(),
+    followupDate: new Date(Date.now() + 86400000 * 1).toISOString(),
+    pipelineType: 'software',
+    priority: 'urgent',
+    idleDays: 0,
+    icp: true,
+    contactPerson: 'Dario Amodei',
+    contactRole: 'CEO & Co-Founder',
+    aiNotes: 'Highest value pipeline account ($185k). Scheduled security review call in 48 hours.',
+    lastContactedAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+    createdAt: new Date(Date.now() - 86400000 * 45).toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'lead-11',
+    businessName: 'Stripe Global Payments',
+    category: 'FinTech Platform',
+    address: '2118 Thornridge, SF, CA',
+    city: 'San Francisco',
+    state: 'CA',
+    country: 'USA',
+    phone: '+1 (415) 555-7762',
+    website: 'https://stripe.com',
+    domain: 'stripe.com',
+    email: 'devrel@stripe.com',
+    emails: ['devrel@stripe.com'],
+    rating: 4.9,
+    reviewCount: 310,
+    mapsUrl: 'https://maps.google.com',
+    stage: 'proposal',
+    tags: ['Payments API', 'Webhooks', 'SDK Integration'],
+    notes: 'Technical proposal for developer documentation redesign and sandbox interactive playground.',
+    leadScore: 98,
+    source: 'Twenty CRM',
+    isEmailVerified: true,
+    dealValue: 140000,
+    probability: 78,
+    assignedTo: 'Patrick Collison',
+    meetingTime: new Date(Date.now() + 86400000 * 4).toISOString(),
+    followupDate: new Date(Date.now() + 86400000 * 2).toISOString(),
+    pipelineType: 'software',
+    priority: 'high',
+    idleDays: 2,
+    icp: true,
+    contactPerson: 'Patrick Collison',
+    contactRole: 'CEO',
+    aiNotes: 'Proposal review scheduled. Emphasize developer velocity benchmarks.',
+    lastContactedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    createdAt: new Date(Date.now() - 86400000 * 40).toISOString(),
     updatedAt: new Date().toISOString(),
   },
 ] : [];
@@ -525,54 +796,171 @@ function parseJson<T>(value: string | null | undefined, fallback: T): T {
   }
 }
 
-export async function updateLead(id: string, updates: Partial<Pick<LeadRecord, 'stage' | 'notes'>>): Promise<LeadRecord | null> {
+export async function updateLead(id: string, updates: Partial<LeadRecord>): Promise<LeadRecord | null> {
   const memoryIndex = inMemoryLeads.findIndex((lead) => lead.id === id);
-  if (memoryIndex !== -1) inMemoryLeads[memoryIndex] = { ...inMemoryLeads[memoryIndex], ...updates, updatedAt: new Date().toISOString() };
+  if (memoryIndex !== -1) {
+    inMemoryLeads[memoryIndex] = {
+      ...inMemoryLeads[memoryIndex],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
   try {
-    const saved = await withDbTimeout(db.lead.update({ where: { id }, data: updates }), 800);
-    return { id: saved.id, businessName: saved.businessName, summary: saved.summary || '', category: saved.category || '', address: saved.address || '', city: saved.city || '', state: saved.state || '', country: saved.country || 'USA', phone: saved.phone || '', website: saved.website || '', email: saved.email || '', emails: parseJson(saved.emails, []), rating: saved.rating || 0, reviewCount: saved.reviewCount || 0, mapsUrl: saved.mapsUrl || '', latitude: saved.latitude || undefined, longitude: saved.longitude || undefined, operatingHours: saved.operatingHours || '', stage: saved.stage as LeadRecord['stage'], tags: parseJson(saved.tags, []), notes: saved.notes || '', leadScore: saved.leadScore || 0, source: saved.source, isEmailVerified: saved.isEmailVerified, lastContactedAt: saved.lastContactedAt?.toISOString(), createdAt: saved.createdAt.toISOString(), updatedAt: saved.updatedAt.toISOString(), linkedin: saved.linkedin || '', facebook: saved.facebook || '', instagram: saved.instagram || '', twitter: saved.twitter || '' };
+    const prismaData: Record<string, unknown> = {};
+    if (updates.stage !== undefined) prismaData.stage = updates.stage;
+    if (updates.notes !== undefined) prismaData.notes = updates.notes;
+    if (updates.assignedTo !== undefined) prismaData.assignedTo = updates.assignedTo;
+    if (updates.leadScore !== undefined) prismaData.leadScore = updates.leadScore;
+    if (updates.tags !== undefined) prismaData.tags = JSON.stringify(updates.tags);
+    if (updates.isEmailVerified !== undefined) prismaData.isEmailVerified = updates.isEmailVerified;
+    if (updates.lastContactedAt !== undefined) prismaData.lastContactedAt = new Date(updates.lastContactedAt);
+
+    const saved = await withDbTimeout(db.lead.update({ where: { id }, data: prismaData }), 800);
+    const existing = inMemoryLeads[memoryIndex] || {};
+    return {
+      ...existing,
+      id: saved.id,
+      businessName: saved.businessName,
+      stage: saved.stage as LeadRecord['stage'],
+      notes: saved.notes || '',
+      assignedTo: saved.assignedTo || existing.assignedTo,
+      ...updates,
+      updatedAt: saved.updatedAt.toISOString(),
+    };
   } catch {
     return memoryIndex === -1 ? null : inMemoryLeads[memoryIndex] || null;
   }
+}
+
+export async function createLead(data: Partial<LeadRecord> & { businessName: string }): Promise<LeadRecord> {
+  const newLead: LeadRecord = {
+    id: `lead_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+    businessName: data.businessName,
+    summary: data.summary || '',
+    category: data.category || 'Technology',
+    address: data.address || '',
+    city: data.city || 'Remote',
+    state: data.state || '',
+    country: data.country || 'USA',
+    phone: data.phone || '',
+    website: data.website || '',
+    email: data.email || '',
+    emails: data.emails || (data.email ? [data.email] : []),
+    rating: data.rating || 5.0,
+    reviewCount: data.reviewCount || 1,
+    mapsUrl: data.mapsUrl || '',
+    stage: data.stage || 'new',
+    tags: data.tags || ['Direct Opportunity'],
+    notes: data.notes || '',
+    leadScore: data.leadScore || 80,
+    source: data.source || 'pipeline_manual',
+    isEmailVerified: data.isEmailVerified ?? true,
+    dealValue: data.dealValue ?? 25000,
+    probability: data.probability ?? 50,
+    assignedTo: data.assignedTo || 'Henry Wilson',
+    meetingTime: data.meetingTime,
+    followupDate: data.followupDate,
+    pipelineType: data.pipelineType || 'sales',
+    priority: data.priority || 'medium',
+    aiNotes: data.aiNotes || '',
+    idleDays: 0,
+    icp: data.icp ?? ((data.dealValue ?? 25000) >= 20000),
+    contactPerson: data.contactPerson || 'Key Executive',
+    contactRole: data.contactRole || 'Leadership',
+    domain: data.domain || (data.website ? data.website.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : ''),
+    customFields: data.customFields || {},
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  try {
+    const dbLead = await withDbTimeout(db.lead.create({
+      data: {
+        businessName: newLead.businessName,
+        category: newLead.category,
+        address: newLead.address,
+        city: newLead.city,
+        state: newLead.state,
+        country: newLead.country,
+        phone: newLead.phone,
+        website: newLead.website,
+        email: newLead.email,
+        emails: JSON.stringify(newLead.emails),
+        rating: newLead.rating,
+        reviewCount: newLead.reviewCount,
+        stage: newLead.stage,
+        assignedTo: newLead.assignedTo,
+        tags: JSON.stringify(newLead.tags),
+        notes: newLead.notes,
+        leadScore: newLead.leadScore,
+        source: newLead.source,
+        isEmailVerified: newLead.isEmailVerified,
+      },
+    }), 800);
+    newLead.id = dbLead.id;
+  } catch {
+    // Memory fallback
+  }
+
+  inMemoryLeads.unshift(newLead);
+  return newLead;
 }
 
 export async function getLeads(): Promise<LeadRecord[]> {
   try {
     const dbLeads = await withDbTimeout(db.lead.findMany({ orderBy: { createdAt: 'desc' } }), 800);
     if (dbLeads.length > 0) {
-      return dbLeads.map((l) => ({
-        id: l.id,
-        businessName: l.businessName,
-        summary: l.summary || '',
-        category: l.category || '',
-        address: l.address || '',
-        city: l.city || '',
-        state: l.state || '',
-        country: l.country || 'USA',
-        phone: l.phone || '',
-        website: l.website || '',
-        email: l.email || '',
-        emails: parseJson(l.emails, []),
-        rating: l.rating || 0,
-        reviewCount: l.reviewCount || 0,
-        mapsUrl: l.mapsUrl || '',
-        latitude: l.latitude || undefined,
-        longitude: l.longitude || undefined,
-        operatingHours: l.operatingHours || '',
-        stage: l.stage as LeadRecord['stage'],
-        tags: parseJson(l.tags, []),
-        notes: l.notes || '',
-        leadScore: l.leadScore,
-        source: l.source,
-        isEmailVerified: l.isEmailVerified,
-        lastContactedAt: l.lastContactedAt?.toISOString(),
-        createdAt: l.createdAt.toISOString(),
-        updatedAt: l.updatedAt.toISOString(),
-        linkedin: l.linkedin || '',
-        facebook: l.facebook || '',
-        instagram: l.instagram || '',
-        twitter: l.twitter || '',
-      }));
+      return dbLeads.map((l) => {
+        const mem = inMemoryLeads.find((item) => item.id === l.id);
+        return {
+          id: l.id,
+          businessName: l.businessName,
+          summary: l.summary || '',
+          category: l.category || '',
+          address: l.address || '',
+          city: l.city || '',
+          state: l.state || '',
+          country: l.country || 'USA',
+          phone: l.phone || '',
+          website: l.website || '',
+          email: l.email || '',
+          emails: parseJson(l.emails, []),
+          rating: l.rating || 0,
+          reviewCount: l.reviewCount || 0,
+          mapsUrl: l.mapsUrl || '',
+          latitude: l.latitude || undefined,
+          longitude: l.longitude || undefined,
+          operatingHours: l.operatingHours || '',
+          stage: l.stage as LeadRecord['stage'],
+          tags: parseJson(l.tags, []),
+          notes: l.notes || '',
+          leadScore: l.leadScore,
+          source: l.source,
+          isEmailVerified: l.isEmailVerified,
+          lastContactedAt: l.lastContactedAt?.toISOString(),
+          createdAt: l.createdAt.toISOString(),
+          updatedAt: l.updatedAt.toISOString(),
+          linkedin: l.linkedin || '',
+          facebook: l.facebook || '',
+          instagram: l.instagram || '',
+          twitter: l.twitter || '',
+          dealValue: mem?.dealValue ?? 15000,
+          probability: mem?.probability ?? 50,
+          assignedTo: l.assignedTo || mem?.assignedTo || 'Henry Wilson',
+          meetingTime: mem?.meetingTime,
+          followupDate: mem?.followupDate,
+          pipelineType: mem?.pipelineType || 'sales',
+          priority: mem?.priority || 'medium',
+          aiNotes: mem?.aiNotes || '',
+          idleDays: mem?.idleDays ?? 2,
+          icp: mem?.icp ?? ((mem?.dealValue ?? 15000) >= 20000 && (l.rating || 0) >= 4.7),
+          contactPerson: mem?.contactPerson || 'Key Executive',
+          contactRole: mem?.contactRole || 'Leadership',
+          domain: mem?.domain || (l.website ? l.website.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : ''),
+          customFields: mem?.customFields || {},
+        };
+      });
     }
   } catch {
     // Memory fallback
@@ -668,7 +1056,14 @@ export async function addActivity(activity: Omit<ActivityRecord, 'id' | 'created
   };
   inMemoryActivities.unshift(newAct);
   try {
-    const saved = await withDbTimeout(db.activity.create({ data: { leadId: activity.leadId || null, type: activity.type, description: activity.description, metadata: activity.metadata ? JSON.stringify(activity.metadata) : undefined } }), 800);
+    let validLeadId: string | null = null;
+    if (activity.leadId) {
+      const dbLeadExists = await withDbTimeout(db.lead.findUnique({ where: { id: activity.leadId }, select: { id: true } }), 400).catch(() => null);
+      if (dbLeadExists) {
+        validLeadId = activity.leadId;
+      }
+    }
+    const saved = await withDbTimeout(db.activity.create({ data: { leadId: validLeadId, type: activity.type, description: activity.description, metadata: activity.metadata ? JSON.stringify(activity.metadata) : undefined } }), 800);
     newAct.id = saved.id;
     newAct.createdAt = saved.createdAt.toISOString();
   } catch {
