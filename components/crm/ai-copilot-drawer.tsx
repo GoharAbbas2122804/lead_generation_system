@@ -26,7 +26,7 @@ export function AICopilotDrawer({ isOpen, onClose, leads }: AICopilotDrawerProps
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: `👋 Hello! I am your **Ghost AI Pipeline Copilot**. I have live context on all **${leads.length} deals** in your pipeline. Ask me about revenue forecasting, at-risk accounts, or winning meeting strategies for sales reps and software developers!`,
+      content: `Hello. I am your **Ghost AI Pipeline Copilot**. I have live context on all **${leads.length} deals** in your pipeline. Ask me about revenue forecasting, at-risk accounts, or winning meeting strategies.`,
     },
   ]);
   const [input, setInput] = useState('');
@@ -60,7 +60,7 @@ export function AICopilotDrawer({ isOpen, onClose, leads }: AICopilotDrawerProps
     } catch (err) {
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: `⚠️ Error: ${err instanceof Error ? err.message : 'Copilot unavailable'}` },
+        { role: 'assistant', content: `Error: ${err instanceof Error ? err.message : 'Copilot unavailable'}` },
       ]);
     } finally {
       setLoading(false);
@@ -68,106 +68,106 @@ export function AICopilotDrawer({ isOpen, onClose, leads }: AICopilotDrawerProps
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-lg h-full bg-[#0a0b0e] border-l border-[#2a2833] shadow-2xl flex flex-col text-white">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm animate-fadeIn">
+      <div className="relative w-full max-w-lg h-full bg-[#121316] border-l border-white/10 shadow-2xl flex flex-col text-white">
         {/* Header */}
-        <div className="p-4 border-b border-[#2a2833] flex items-center justify-between bg-[#111218]/90">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-gradient-to-br from-[#663af3]/30 to-[#ffe7ff]/20 text-[#ffe7ff] border border-[#663af3]/40">
+        <div className="p-5 border-b border-white/[0.08] flex items-center justify-between bg-[#17191d]">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-white text-[#17191c] flex items-center justify-center font-bold">
               <Sparkles size={16} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <span>AI Pipeline Copilot</span>
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-[#66e0b1]/15 text-[#66e0b1]">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/10 text-white border border-white/20">
                   Live
                 </span>
               </h2>
-              <p className="text-[11px] text-[#9593a6]">
-                Trained on your active book of business ({leads.length} records)
+              <p className="text-[11px] font-mono text-[#979799]">
+                Live context on {leads.length} pipeline records
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#9593a6] hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+            className="p-2 rounded-full border border-white/15 text-[#979799] hover:text-white hover:border-white/40 transition-colors cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Quick Suggestion Chips */}
-        <div className="p-3 border-b border-[#2a2833]/60 bg-[#0d0e13] flex flex-wrap gap-1.5">
+        <div className="p-3.5 border-b border-white/[0.08] bg-[#121316] flex flex-wrap gap-1.5">
           {QUICK_PROMPTS.map((prompt, i) => (
             <button
               key={i}
               type="button"
               onClick={() => void handleSend(prompt)}
-              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-[#2a2833] text-[11px] text-[#d1cbd9] hover:text-white transition-all text-left flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-mono text-[#d4d6db] hover:text-white transition-all text-left flex items-center gap-1.5 cursor-pointer"
             >
               <span>{prompt}</span>
-              <ArrowUpRight size={10} className="text-[#9593a6]" />
+              <ArrowUpRight size={10} className="text-[#979799]" />
             </button>
           ))}
         </div>
 
         {/* Chat Stream */}
-        <div className="flex-1 p-4 overflow-y-auto space-y-3.5 text-xs">
+        <div className="flex-1 p-5 overflow-y-auto space-y-4 text-xs font-mono">
           {messages.map((msg, idx) => (
             <div
               key={idx}
               className={`flex items-start gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               {msg.role === 'assistant' && (
-                <div className="p-1.5 rounded-lg bg-[#663af3]/20 border border-[#663af3]/30 text-[#d4b8e5] shrink-0 mt-0.5">
-                  <Bot size={13} />
+                <div className="w-6 h-6 rounded-full bg-white/10 border border-white/20 text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <Bot size={12} />
                 </div>
               )}
               <div
-                className={`p-3.5 rounded-2xl max-w-[85%] leading-relaxed ${
+                className={`p-4 rounded-[20px] max-w-[85%] leading-relaxed ${
                   msg.role === 'user'
-                    ? 'bg-gradient-to-r from-[#663af3] to-[#7f52ff] text-white rounded-tr-sm'
-                    : 'bg-[#12131a] border border-[#2a2833] text-[#d1cbd9] rounded-tl-sm whitespace-pre-wrap selection:bg-[#663af3]'
+                    ? 'bg-white text-[#17191c] font-medium font-sans'
+                    : 'bg-[#17191d] border border-white/10 text-[#d4d6db] whitespace-pre-wrap font-sans'
                 }`}
               >
                 {msg.content}
               </div>
               {msg.role === 'user' && (
-                <div className="p-1.5 rounded-lg bg-white/10 text-white shrink-0 mt-0.5">
-                  <User size={13} />
+                <div className="w-6 h-6 rounded-full bg-white text-[#17191c] flex items-center justify-center shrink-0 mt-0.5">
+                  <User size={12} />
                 </div>
               )}
             </div>
           ))}
 
           {loading && (
-            <div className="flex items-center gap-2 text-xs text-[#9593a6] p-2">
-              <Loader2 size={14} className="animate-spin text-[#d4b8e5]" />
+            <div className="flex items-center gap-2 text-xs text-[#979799] p-2 font-mono">
+              <Loader2 size={14} className="animate-spin text-white" />
               <span>Analyzing pipeline telemetry and generating insights…</span>
             </div>
           )}
         </div>
 
-        {/* Input Bar */}
+        {/* Input Bar (Steep AI Composer: white/dark minimal pill container) */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void handleSend();
           }}
-          className="p-3 border-t border-[#2a2833] bg-[#0d0e13] flex items-center gap-2"
+          className="p-4 border-t border-white/[0.08] bg-[#17191d] flex items-center gap-2"
         >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about revenue, stale deals, or software dev pricing…"
-            className="flex-1 px-3 py-2.5 rounded-xl bg-[#15161f] border border-[#2a2833] text-white text-xs placeholder-[#9593a6] focus:outline-none focus:border-[#663af3]"
+            placeholder="Ask anything about pipeline, revenue, or stale accounts…"
+            className="flex-1 px-4 py-2.5 rounded-full bg-[#121316] border border-white/15 text-white text-xs placeholder-[#777b86] focus:outline-none focus:border-white font-mono"
           />
           <button
             type="submit"
             disabled={!input.trim() || loading}
-            className="p-2.5 rounded-xl bg-gradient-to-r from-[#663af3] to-[#8054ff] text-white hover:from-[#7645ff] hover:to-[#9268ff] transition-all cursor-pointer disabled:opacity-40"
+            className="w-10 h-10 rounded-full bg-white text-[#17191c] hover:bg-[#f2f2f3] flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 shrink-0"
           >
             <Send size={14} />
           </button>

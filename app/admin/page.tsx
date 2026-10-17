@@ -727,43 +727,43 @@ export default function AdminDashboardPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={stats?.timelineData || []}>
                     <defs>
-                      <linearGradient id="purpleGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#d4b8e5" stopOpacity={0.4} />
-                        <stop offset="95%" stopColor="#d4b8e5" stopOpacity={0.0} />
+                      <linearGradient id="whiteGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#ffffff" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#ffffff" stopOpacity={0.0} />
                       </linearGradient>
-                      <linearGradient id="tealGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#36a495" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#36a495" stopOpacity={0.0} />
+                      <linearGradient id="grayGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#a3a6af" stopOpacity={0.25} />
+                        <stop offset="95%" stopColor="#a3a6af" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1d1e24" />
-                    <XAxis dataKey="name" stroke="#9593a6" fontSize={11} />
-                    <YAxis stroke="#9593a6" fontSize={11} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                    <XAxis dataKey="name" stroke="#777b86" fontSize={11} />
+                    <YAxis stroke="#777b86" fontSize={11} />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#14151c',
-                        borderColor: '#2a2833',
-                        borderRadius: '8px',
+                        backgroundColor: '#17191c',
+                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        borderRadius: '16px',
                         fontSize: '12px',
-                        color: '#ffe7ff',
+                        color: '#ffffff',
                       }}
                     />
                     <Area
                       type="monotone"
                       dataKey="leads"
-                      stroke="#d4b8e5"
+                      stroke="#ffffff"
                       strokeWidth={2}
                       fillOpacity={1}
-                      fill="url(#purpleGrad)"
+                      fill="url(#whiteGrad)"
                       name="Stored Leads"
                     />
                     <Area
                       type="monotone"
                       dataKey="scraped"
-                      stroke="#36a495"
+                      stroke="#a3a6af"
                       strokeWidth={1.5}
                       fillOpacity={1}
-                      fill="url(#tealGrad)"
+                      fill="url(#grayGrad)"
                       name="Raw Targets"
                     />
                   </AreaChart>

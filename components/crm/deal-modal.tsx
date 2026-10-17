@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, DollarSign, Calendar, User, Tag, Layers, Check, Loader2, Sparkles } from 'lucide-react';
+import { X, Check, Loader2 } from 'lucide-react';
 import type { LeadRecord } from '@/lib/store';
 
 interface DealModalProps {
@@ -105,85 +105,83 @@ export function DealModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!businessName.trim()) {
-      setError('Deal / Business Name is required.');
+      setError('Company name is required.');
       return;
     }
 
     setSaving(true);
     setError('');
 
-    const payload = {
-      id: leadToEdit?.id,
-      businessName: businessName.trim(),
-      category: category.trim(),
-      dealValue: Number(dealValue) || 0,
-      stage,
-      pipelineType,
-      priority,
-      probability: Number(probability) || 0,
-      assignedTo,
-      meetingTime: meetingTime ? new Date(meetingTime).toISOString() : undefined,
-      followupDate: followupDate ? new Date(followupDate).toISOString() : undefined,
-      email: email.trim(),
-      phone: phone.trim(),
-      notes: notes.trim(),
-    };
-
     try {
-      const url = '/api/leads';
-      const method = leadToEdit ? 'PATCH' : 'POST';
-      const res = await fetch(url, {
-        method,
+      const payload = {
+        id: leadToEdit?.id,
+        businessName: businessName.trim(),
+        category: category.trim(),
+        dealValue,
+        stage,
+        pipelineType,
+        priority,
+        probability,
+        assignedTo,
+        meetingTime: meetingTime ? new Date(meetingTime).toISOString() : null,
+        followupDate: followupDate ? new Date(followupDate).toISOString() : null,
+        email: email.trim() || undefined,
+        phone: phone.trim() || undefined,
+        notes: notes.trim() || undefined,
+      };
+
+      const res = await fetch('/api/leads', {
+        method: leadToEdit ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save deal.');
+
       onSaved(data.lead);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Save failed');
+      setError(err instanceof Error ? err.message : 'Error saving opportunity');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#0b0c10] border border-[#2a2833] shadow-2xl p-6 text-white space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
+      <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[24px] bg-[#121316] border border-white/10 shadow-2xl p-6 md:p-8 text-white space-y-5">
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-[#2a2833]/80 pb-4">
+        <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
           <div>
-            <h2 className="text-lg font-bold text-white tracking-tight">
-              {leadToEdit ? 'Edit Deal & Pipeline Record' : 'Create New Pipeline Opportunity'}
+            <h2 className="text-lg font-semibold text-white tracking-tight">
+              {leadToEdit ? `Edit: ${leadToEdit.businessName}` : 'Create New Opportunity'}
             </h2>
-            <p className="text-xs text-[#9593a6]">
-              {leadToEdit
-                ? `Update terms, probability, or assigned team member for ${leadToEdit.businessName}.`
-                : 'Add a new client deal to your revenue pipeline.'}
+            <p className="text-xs text-[#979799] font-mono mt-0.5">
+              Configure financials, owner, stages, and meeting schedules.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#9593a6] hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+            className="p-2 rounded-full border border-white/15 text-[#979799] hover:text-white hover:border-white/40 transition-colors cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-[#ff7e8d]/10 border border-[#ff7e8d]/30 text-xs text-[#ff7e8d]">
+          <div className="p-3 rounded-[16px] bg-white/10 border border-white/20 text-white text-xs font-mono">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-          {/* Business & Category */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <form onSubmit={handleSubmit} className="space-y-4 text-xs font-mono">
+          {/* Company Name & Category */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">
-                Deal / Company Name *
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">
+                Company Name *
               </label>
               <input
                 type="text"
@@ -191,44 +189,44 @@ export function DealModal({
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
                 placeholder="e.g. Acme Cloud Corp"
-                className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white placeholder-[#9593a6] focus:outline-none focus:border-[#663af3]"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white placeholder-[#777b86] focus:outline-none focus:border-white"
               />
             </div>
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">
-                Category / Sector
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">
+                Industry / Category
               </label>
               <input
                 type="text"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                placeholder="e.g. SaaS / Software Dev / Healthcare"
-                className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white placeholder-[#9593a6] focus:outline-none focus:border-[#663af3]"
+                placeholder="e.g. SaaS / Cloud Dev"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white placeholder-[#777b86] focus:outline-none focus:border-white"
               />
             </div>
           </div>
 
           {/* Deal Value & Win Probability */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">
                 Deal Financial Value ($)
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-2.5 text-[#9593a6]">$</span>
+                <span className="absolute left-4 top-2.5 text-[#979799]">$</span>
                 <input
                   type="number"
                   min="0"
                   step="500"
                   value={dealValue}
                   onChange={(e) => setDealValue(Number(e.target.value))}
-                  className="w-full pl-7 pr-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white font-mono focus:outline-none focus:border-[#663af3]"
+                  className="w-full pl-8 pr-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white font-mono focus:outline-none focus:border-white"
                 />
               </div>
             </div>
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-[#d1cbd9] font-medium">Win Probability: {probability}%</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-[#979799] uppercase text-[10px] font-bold">Win Probability: {probability}%</label>
               </div>
               <input
                 type="range"
@@ -237,19 +235,19 @@ export function DealModal({
                 step="5"
                 value={probability}
                 onChange={(e) => setProbability(Number(e.target.value))}
-                className="w-full accent-[#663af3] cursor-pointer mt-2"
+                className="w-full accent-white cursor-pointer mt-2"
               />
             </div>
           </div>
 
           {/* Stage & Pipeline Persona */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">Pipeline Stage</label>
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Pipeline Stage</label>
               <select
                 value={stage}
                 onChange={(e) => setStage(e.target.value as LeadRecord['stage'])}
-                className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white focus:outline-none focus:border-[#663af3]"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white focus:outline-none focus:border-white"
               >
                 {STAGES.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -259,28 +257,28 @@ export function DealModal({
               </select>
             </div>
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">Persona & Workflow</label>
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Persona & Workflow</label>
               <select
                 value={pipelineType}
                 onChange={(e) => setPipelineType(e.target.value as typeof pipelineType)}
-                className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white focus:outline-none focus:border-[#663af3]"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white focus:outline-none focus:border-white"
               >
-                <option value="sales">💼 B2B Sales & Growth Rep</option>
-                <option value="software">💻 Software Dev & Engineering</option>
-                <option value="consulting">🚀 High-Ticket Consulting</option>
-                <option value="general">⚡ General Business</option>
+                <option value="sales">B2B Sales & Growth Rep</option>
+                <option value="software">Software Dev & Engineering</option>
+                <option value="consulting">High-Ticket Consulting</option>
+                <option value="general">General Business</option>
               </select>
             </div>
           </div>
 
           {/* Owner & Priority */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">Assigned Account Owner</label>
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Assigned Owner</label>
               <select
                 value={assignedTo}
                 onChange={(e) => setAssignedTo(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white focus:outline-none focus:border-[#663af3]"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white focus:outline-none focus:border-white"
               >
                 {REPS.map((rep) => (
                   <option key={rep} value={rep}>
@@ -290,93 +288,93 @@ export function DealModal({
               </select>
             </div>
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">Opportunity Priority</label>
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Priority</label>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as typeof priority)}
-                className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white focus:outline-none focus:border-[#663af3]"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white focus:outline-none focus:border-white"
               >
-                <option value="urgent">🔴 Urgent (Closing this week)</option>
-                <option value="high">🟠 High Priority</option>
-                <option value="medium">🔵 Medium Priority</option>
-                <option value="low">⚪ Low / Long-term</option>
+                <option value="urgent">Urgent</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
               </select>
             </div>
           </div>
 
           {/* Meeting Time & Follow-up Date */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">Scheduled Meeting Time</label>
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Scheduled Meeting Time</label>
               <input
                 type="datetime-local"
                 value={meetingTime}
                 onChange={(e) => setMeetingTime(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white font-mono focus:outline-none focus:border-[#663af3]"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white font-mono focus:outline-none focus:border-white"
               />
             </div>
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">Next Follow-up Reminder</label>
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Follow-up Reminder</label>
               <input
                 type="datetime-local"
                 value={followupDate}
                 onChange={(e) => setFollowupDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white font-mono focus:outline-none focus:border-[#663af3]"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white font-mono focus:outline-none focus:border-white"
               />
             </div>
           </div>
 
           {/* Contact Details */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">Client Email</label>
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Direct Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="founder@company.com"
-                className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white placeholder-[#9593a6] focus:outline-none focus:border-[#663af3]"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white placeholder-[#777b86] focus:outline-none focus:border-white"
               />
             </div>
             <div>
-              <label className="block text-[#d1cbd9] font-medium mb-1">Client Phone</label>
+              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Direct Phone</label>
               <input
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+1 (555) 000-0000"
-                className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white placeholder-[#9593a6] focus:outline-none focus:border-[#663af3]"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white placeholder-[#777b86] focus:outline-none focus:border-white"
               />
             </div>
           </div>
 
           {/* Scope / Notes */}
           <div>
-            <label className="block text-[#d1cbd9] font-medium mb-1">
-              Deal Notes & Strategic Scope
+            <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">
+              Deal Notes & Scope
             </label>
             <textarea
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Next.js 16 refactor + Supabase database migration. Client interested in 3-month milestone retainer."
-              className="w-full px-3 py-2 rounded-xl bg-[#12131a] border border-[#2a2833] text-white placeholder-[#9593a6] focus:outline-none focus:border-[#663af3]"
+              placeholder="e.g. Next.js 16 refactor + database architecture."
+              className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white placeholder-[#777b86] focus:outline-none focus:border-white"
             />
           </div>
 
-          {/* Submit Action */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#2a2833]">
+          {/* Submit Actions (Pills) */}
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/[0.08]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-[#9593a6] hover:text-white transition-all cursor-pointer"
+              className="px-5 py-2.5 rounded-full border border-white/15 text-xs text-[#979799] hover:text-white hover:border-white/40 transition-all cursor-pointer font-mono"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#663af3] to-[#8054ff] hover:from-[#7645ff] hover:to-[#9268ff] text-white text-xs font-semibold shadow-md transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-white hover:bg-[#f2f2f3] text-[#17191c] text-xs font-mono font-medium shadow-sm transition-all cursor-pointer disabled:opacity-50"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
               <span>{leadToEdit ? 'Save Changes' : 'Create Opportunity'}</span>

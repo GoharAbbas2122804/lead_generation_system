@@ -97,10 +97,10 @@ export function Sidebar() {
               window.location.href = '/login';
             }
           }}
-          className="system-indicator w-full text-left cursor-pointer hover:text-[#ff7e8d] hover:bg-[#ff7e8d]/10 transition-colors"
+          className="system-indicator w-full text-left cursor-pointer hover:text-[#eb5757] hover:bg-[#eb5757]/10 transition-colors"
           title="Sign Out"
         >
-          <LogOut size={13} className="system-icon text-[#9593a6] group-hover:text-[#ff7e8d]" />
+          <LogOut size={13} className="system-icon text-[#8a8f98] group-hover:text-[#eb5757]" />
           <span className="system-text">Sign Out</span>
         </button>
       </div>

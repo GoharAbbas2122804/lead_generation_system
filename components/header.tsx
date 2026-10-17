@@ -96,16 +96,16 @@ export function Header() {
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-xl bg-[#0c0d12] border border-[#ffe7ff]/15 shadow-2xl p-2 z-50 animate-fadeIn">
-              <div className="px-3 py-2 border-b border-[#ffe7ff]/10">
-                <div className="text-xs font-semibold text-[#ffe7ff] truncate">
+            <div className="absolute right-0 mt-2 w-56 rounded-xl bg-[#0f1011] border border-[#23252a] shadow-xl p-2 z-50">
+              <div className="px-3 py-2 border-b border-[#23252a]">
+                <div className="text-xs font-semibold text-white truncate">
                   {currentUser?.name || 'Gohar Abbas'}
                 </div>
-                <div className="text-[11px] text-[#9593a6] truncate font-mono">
+                <div className="text-[11px] text-[#8a8f98] truncate font-mono">
                   {currentUser?.email || 'admin@ghostscraper.io'}
                 </div>
                 <div className="mt-1">
-                  <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono uppercase bg-[#ffe7ff]/10 text-[#d4b8e5] border border-[#ffe7ff]/10">
+                  <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono uppercase bg-white/5 text-[#d0d6e0] border border-[#23252a]">
                     {currentUser?.role === 'admin' ? 'Root Admin' : 'Client User'}
                   </span>
                 </div>
@@ -116,9 +116,9 @@ export function Header() {
                   <Link
                     href="/admin"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-[#ffe7ff] hover:bg-[#1f1e29] transition-colors"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-[#d0d6e0] hover:text-white hover:bg-[#161718] transition-colors"
                   >
-                    <Shield size={13} className="text-[#d4b8e5]" />
+                    <Shield size={13} className="text-[#8a8f98]" />
                     <span>Admin Gateway</span>
                   </Link>
                 )}
@@ -126,7 +126,7 @@ export function Header() {
                 <Link
                   href="/dashboard"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-[#d1cbd9] hover:bg-[#1f1e29] transition-colors"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-[#d0d6e0] hover:text-white hover:bg-[#161718] transition-colors"
                 >
                   <User size={13} />
                   <span>Client Workspace</span>
@@ -135,7 +135,7 @@ export function Header() {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-[#ff7e8d] hover:bg-[#ff7e8d]/10 transition-colors text-left"
+                  className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-[#eb5757] hover:bg-[#eb5757]/10 transition-colors text-left"
                 >
                   <LogOut size={13} />
                   <span>Sign Out</span>

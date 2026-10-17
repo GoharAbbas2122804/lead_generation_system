@@ -11,11 +11,11 @@ interface GhostLogoProps {
 
 export function GhostLogo({ className = "", size }: GhostLogoProps) {
   const colors = [
-    "#FFB3D9", // Pastel pink
-    "#87CEEB", // Sky blue
-    "#4A90E2", // Medium blue
-    "#2C3E50", // Dark blue-gray
-    "#1A1A2E", // Very dark blue
+    "#ffffff", // Paper white
+    "#f2f2f3", // Mist gray
+    "#a3a6af", // Smoke gray
+    "#4b5563", // Slate gray
+    "#17191c", // Ink black
   ];
 
   const svgRef = useRef<SVGSVGElement | null>(null);

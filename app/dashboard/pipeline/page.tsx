@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Kanban, List, Plus, Search, Filter, Sparkles, Bot,
-  AlertTriangle, RefreshCw, Calendar, ArrowRight, Loader2, Users,
+  Kanban, List, Plus, Search, Bot,
+  AlertTriangle, RefreshCw, Calendar, Loader2, Users,
   Briefcase, Code, Compass, Building2
 } from 'lucide-react';
 import type { LeadRecord } from '@/lib/store';
@@ -20,25 +20,25 @@ import { AICopilotDrawer } from '@/components/crm/ai-copilot-drawer';
 import { NotificationsPopover } from '@/components/crm/notifications-popover';
 import type { PipelineOptimizationResult } from '@/lib/ai/crm-engine';
 
-// Stage configurations for different personas
+// Stage configurations for different personas (Pure Monochrome)
 const SALES_STAGES: StageConfig[] = PIPELINE_STAGES;
 
 const SOFTWARE_DEV_STAGES: StageConfig[] = [
-  { key: 'new', label: 'Inquiry & Scope', dotColor: '#36a495', badgeBg: 'rgba(54,164,149,0.15)' },
-  { key: 'contacted', label: 'Tech Discovery', dotColor: '#027dea', badgeBg: 'rgba(2,125,234,0.15)' },
-  { key: 'meeting', label: 'Arch / Spec Call', dotColor: '#e46d4c', badgeBg: 'rgba(228,109,76,0.15)' },
-  { key: 'proposal', label: 'Estimate & Quote', dotColor: '#f5bb65', badgeBg: 'rgba(245,187,101,0.15)' },
-  { key: 'negotiation', label: 'Contract & Escrow', dotColor: '#663af3', badgeBg: 'rgba(102,58,243,0.2)' },
-  { key: 'won', label: 'Shipped & Retainer', dotColor: '#66e0b1', badgeBg: 'rgba(102,224,177,0.15)' },
+  { key: 'new', label: 'Inquiry & Scope', dotColor: '#ffffff', badgeBg: 'rgba(255,255,255,0.1)' },
+  { key: 'contacted', label: 'Tech Discovery', dotColor: '#d4d6db', badgeBg: 'rgba(212,214,219,0.1)' },
+  { key: 'meeting', label: 'Arch / Spec Call', dotColor: '#a3a6af', badgeBg: 'rgba(163,166,175,0.1)' },
+  { key: 'proposal', label: 'Estimate & Quote', dotColor: '#777b86', badgeBg: 'rgba(119,123,134,0.1)' },
+  { key: 'negotiation', label: 'Contract & Escrow', dotColor: '#f2f2f3', badgeBg: 'rgba(242,242,243,0.1)' },
+  { key: 'won', label: 'Shipped & Retainer', dotColor: '#ffffff', badgeBg: 'rgba(255,255,255,0.15)' },
 ];
 
 const CONSULTING_STAGES: StageConfig[] = [
-  { key: 'new', label: 'Application', dotColor: '#36a495', badgeBg: 'rgba(54,164,149,0.15)' },
-  { key: 'contacted', label: 'Vetting Call', dotColor: '#027dea', badgeBg: 'rgba(2,125,234,0.15)' },
-  { key: 'meeting', label: 'Strategy Session', dotColor: '#e46d4c', badgeBg: 'rgba(228,109,76,0.15)' },
-  { key: 'proposal', label: 'Offer Extended', dotColor: '#f5bb65', badgeBg: 'rgba(245,187,101,0.15)' },
-  { key: 'negotiation', label: 'Closing Review', dotColor: '#663af3', badgeBg: 'rgba(102,58,243,0.2)' },
-  { key: 'won', label: 'Client Onboarded', dotColor: '#66e0b1', badgeBg: 'rgba(102,224,177,0.15)' },
+  { key: 'new', label: 'Application', dotColor: '#ffffff', badgeBg: 'rgba(255,255,255,0.1)' },
+  { key: 'contacted', label: 'Vetting Call', dotColor: '#d4d6db', badgeBg: 'rgba(212,214,219,0.1)' },
+  { key: 'meeting', label: 'Strategy Session', dotColor: '#a3a6af', badgeBg: 'rgba(163,166,175,0.1)' },
+  { key: 'proposal', label: 'Offer Extended', dotColor: '#777b86', badgeBg: 'rgba(119,123,134,0.1)' },
+  { key: 'negotiation', label: 'Closing Review', dotColor: '#f2f2f3', badgeBg: 'rgba(242,242,243,0.1)' },
+  { key: 'won', label: 'Client Onboarded', dotColor: '#ffffff', badgeBg: 'rgba(255,255,255,0.15)' },
 ];
 
 export default function PipelinePage() {
@@ -47,7 +47,7 @@ export default function PipelinePage() {
   const [error, setError] = useState('');
   const [movingId, setMovingId] = useState<string | null>(null);
 
-  // View state: 'companies' (Twenty CRM) | 'board' (Dealflow Kanban) | 'list' (Meya Studio Table)
+  // View state: 'companies' (Twenty CRM) | 'board' (Dealflow Kanban) | 'list' (Table)
   const [viewMode, setViewMode] = useState<'companies' | 'board' | 'list'>('companies');
   const [persona, setPersona] = useState<'all' | 'sales' | 'software' | 'consulting'>('all');
   const [timeframe, setTimeframe] = useState('This Quarter');
@@ -99,40 +99,34 @@ export default function PipelinePage() {
       const res = await fetch('/api/ai/crm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'pipeline_optimization' }),
+        body: JSON.stringify({ action: 'optimize_pipeline' }),
       });
       const data = await res.json();
-      if (res.ok && data.optimization) {
-        setOptimization(data.optimization);
-      }
-    } catch {
-      // ignore
+      if (!res.ok) throw new Error(data.error || 'Optimization failed.');
+      setOptimization(data);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Optimization failed');
     } finally {
       setIsOptimizing(false);
     }
   };
 
-  // Determine active stage configuration based on selected persona
-  const activeStages = useMemo(() => {
-    if (persona === 'software') return SOFTWARE_DEV_STAGES;
-    if (persona === 'consulting') return CONSULTING_STAGES;
-    return SALES_STAGES;
-  }, [persona]);
-
-  // Move lead between stages
+  // Move lead stage
   const handleMoveLead = async (lead: LeadRecord, direction: -1 | 1) => {
-    const stageKeys = activeStages.map((s) => s.key);
-    const currentIndex = stageKeys.indexOf(lead.stage);
-    const nextStage = stageKeys[currentIndex + direction];
-    if (!nextStage) return;
+    const activeStages =
+      persona === 'software'
+        ? SOFTWARE_DEV_STAGES
+        : persona === 'consulting'
+        ? CONSULTING_STAGES
+        : SALES_STAGES;
 
+    const currentIdx = activeStages.findIndex((s) => s.key === lead.stage);
+    if (currentIdx === -1) return;
+    const newIdx = currentIdx + direction;
+    if (newIdx < 0 || newIdx >= activeStages.length) return;
+
+    const nextStage = activeStages[newIdx].key;
     setMovingId(lead.id);
-    setError('');
-
-    // Optimistic UI update
-    setLeads((prev) =>
-      prev.map((item) => (item.id === lead.id ? { ...item, stage: nextStage } : item))
-    );
 
     try {
       const res = await fetch('/api/leads', {
@@ -140,60 +134,68 @@ export default function PipelinePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: lead.id, stage: nextStage }),
       });
-      if (!res.ok) throw new Error('Stage transition failed.');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to move deal.');
+
+      setLeads((prev) =>
+        prev.map((l) => (l.id === lead.id ? { ...l, stage: nextStage } : l))
+      );
     } catch (err) {
-      // Rollback
-      setLeads((prev) => prev.map((item) => (item.id === lead.id ? lead : item)));
-      setError(err instanceof Error ? err.message : 'Stage transition failed.');
+      alert(err instanceof Error ? err.message : 'Failed to advance stage');
     } finally {
       setMovingId(null);
     }
   };
 
-  // Toggle ICP
+  // Toggle ICP fit
   const handleToggleICP = async (lead: LeadRecord) => {
-    const nextICP = !lead.icp;
+    const nextVal = !lead.icp;
     setLeads((prev) =>
-      prev.map((l) => (l.id === lead.id ? { ...l, icp: nextICP } : l))
+      prev.map((l) => (l.id === lead.id ? { ...l, icp: nextVal } : l))
     );
-    if (selectedCompanyForDrawer?.id === lead.id) {
-      setSelectedCompanyForDrawer((prev) => (prev ? { ...prev, icp: nextICP } : null));
-    }
+
     try {
       await fetch('/api/leads', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: lead.id, icp: nextICP }),
+        body: JSON.stringify({ id: lead.id, icp: nextVal }),
       });
     } catch {
-      // Rollback
+      // Revert if error
       setLeads((prev) =>
-        prev.map((l) => (l.id === lead.id ? { ...l, icp: lead.icp } : l))
+        prev.map((l) => (l.id === lead.id ? { ...l, icp: !nextVal } : l))
       );
     }
   };
+
+  // Filtered stage configuration
+  const activeStages = useMemo(() => {
+    if (persona === 'software') return SOFTWARE_DEV_STAGES;
+    if (persona === 'consulting') return CONSULTING_STAGES;
+    return SALES_STAGES;
+  }, [persona]);
 
   // Filtered leads
   const filteredLeads = useMemo(() => {
     return leads.filter((lead) => {
       // Persona filter
       if (persona !== 'all') {
-        if (persona === 'software' && lead.pipelineType !== 'software') return false;
-        if (persona === 'consulting' && lead.pipelineType !== 'consulting') return false;
-        if (persona === 'sales' && lead.pipelineType && lead.pipelineType !== 'sales') return false;
+        const pType = lead.pipelineType || 'sales';
+        if (persona === 'sales' && pType !== 'sales' && pType !== 'general') return false;
+        if (persona === 'software' && pType !== 'software') return false;
+        if (persona === 'consulting' && pType !== 'consulting') return false;
       }
 
-      // Search query
+      // Instant search
       if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matches =
-          lead.businessName.toLowerCase().includes(query) ||
-          lead.category?.toLowerCase().includes(query) ||
-          lead.city?.toLowerCase().includes(query) ||
-          lead.assignedTo?.toLowerCase().includes(query) ||
-          lead.domain?.toLowerCase().includes(query) ||
-          lead.notes?.toLowerCase().includes(query);
-        if (!matches) return false;
+        const q = searchQuery.toLowerCase();
+        const matchesName = lead.businessName.toLowerCase().includes(q);
+        const matchesCategory = (lead.category || '').toLowerCase().includes(q);
+        const matchesOwner = (lead.assignedTo || '').toLowerCase().includes(q);
+        const matchesDomain = (lead.domain || lead.website || '').toLowerCase().includes(q);
+        if (!matchesName && !matchesCategory && !matchesOwner && !matchesDomain) {
+          return false;
+        }
       }
 
       // Owner filter
@@ -254,66 +256,62 @@ export default function PipelinePage() {
   };
 
   return (
-    <div className="space-y-6 pb-20 animate-fadeIn">
+    <div className="space-y-6 pb-20 animate-fadeIn font-sans">
       {/* ── Top Header & Title Bar ── */}
       <section className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#663af3]/20 text-[#d4b8e5] border border-[#663af3]/30 font-mono">
-              Enterprise CRM & Pipeline v3.5
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-white/10 text-white border border-white/20">
+              Pipeline Workspace
             </span>
-            <span className="text-xs text-[#9593a6]">· {leads.length} accounts · Powered by Twenty & Dealflow</span>
+            <span className="text-xs font-mono text-[#979799]">· {leads.length} accounts</span>
           </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white font-display">
+          <h1 className="text-3xl md:text-4xl font-serif font-normal tracking-tight text-white">
             Pipeline & Accounts.
           </h1>
-          <p className="text-xs md:text-sm text-[#9593a6] mt-0.5 max-w-2xl">
-            Unified workspace for Companies, Dealflow Kanban, and high-density tabular records with AI ICP scoring and meeting follow-up automation.
+          <p className="text-xs md:text-sm text-[#979799] mt-0.5 max-w-xl font-normal">
+            Calm, high-density CRM records with autonomous ICP scoring and meeting follow-up automation.
           </p>
         </div>
 
-        {/* Global Action Toolbar */}
+        {/* Global Action Toolbar (Achromatic Pills) */}
         <div className="flex items-center gap-2.5 shrink-0">
-          {/* Notifications Popover */}
           <NotificationsPopover
             leads={leads}
             onOpenMeetingModal={handleOpenMeetingModal}
           />
 
-          {/* AI Copilot Trigger */}
           <button
             type="button"
             onClick={() => setIsCopilotOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#111218] border border-[#2a2833] text-xs font-semibold text-[#d4b8e5] hover:text-white hover:border-[#663af3] shadow-sm transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/15 text-xs font-mono text-white hover:border-white/40 shadow-sm transition-all cursor-pointer"
           >
-            <Bot size={14} className="text-[#663af3]" />
+            <Bot size={14} className="text-white" />
             <span>Ask Copilot</span>
           </button>
 
-          {/* Refresh Leads */}
           <button
             type="button"
             onClick={() => void fetchLeads()}
             aria-label="Refresh pipeline data"
-            className="p-2 rounded-xl bg-[#111218] border border-[#2a2833] text-[#9593a6] hover:text-white hover:border-[#ffe7ff]/20 transition-all cursor-pointer"
+            className="p-2 rounded-full border border-white/15 text-[#979799] hover:text-white hover:border-white/40 transition-all cursor-pointer"
             title="Refresh pipeline"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
 
-          {/* Add Deal Button */}
           <button
             type="button"
             onClick={() => handleOpenAddModal('new')}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#663af3] to-[#8054ff] hover:from-[#7645ff] hover:to-[#9268ff] text-white text-xs font-bold shadow-md shadow-[#663af3]/25 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-5 py-2 rounded-full bg-white hover:bg-[#f2f2f3] text-[#17191c] text-xs font-mono font-medium shadow-sm transition-all cursor-pointer"
           >
             <Plus size={15} />
-            <span>+ New Record</span>
+            <span>New Record</span>
           </button>
         </div>
       </section>
 
-      {/* ── Executive Metrics Ribbon (Dealflow style) ── */}
+      {/* ── Executive Metrics Ribbon (24px Cards) ── */}
       <PipelineMetrics
         leads={leads}
         timeframe={timeframe}
@@ -323,7 +321,7 @@ export default function PipelinePage() {
         isFilteringAtRisk={onlyAtRisk}
       />
 
-      {/* ── AI Smart Advice Banner (Semona style) ── */}
+      {/* ── AI Smart Advice Banner ── */}
       <AIAdviceBanner
         optimization={optimization}
         onRunOptimization={handleRunOptimization}
@@ -334,9 +332,9 @@ export default function PipelinePage() {
 
       {/* ── Stale Deals Alert Bar ── */}
       {staleCount > 0 && !onlyAtRisk && (
-        <div className="flex items-center justify-between p-3 rounded-xl bg-[#191014] border border-[#ff7e8d]/30 text-xs text-[#ff7e8d] animate-fadeIn">
+        <div className="flex items-center justify-between p-3.5 rounded-[18px] bg-[#121316] border border-white/20 text-xs text-white animate-fadeIn font-mono">
           <div className="flex items-center gap-2">
-            <AlertTriangle size={15} className="shrink-0 text-[#ff7e8d]" />
+            <AlertTriangle size={15} className="shrink-0 text-white" />
             <span>
               <strong>{staleCount} deals</strong> are sitting idle longer than usual (&gt;7 days).
             </span>
@@ -344,7 +342,7 @@ export default function PipelinePage() {
           <button
             type="button"
             onClick={() => setOnlyAtRisk(true)}
-            className="text-[11px] font-semibold underline hover:text-white cursor-pointer"
+            className="text-[11px] underline hover:text-[#d4d6db] cursor-pointer"
           >
             View At-Risk Deals &rarr;
           </button>
@@ -352,11 +350,11 @@ export default function PipelinePage() {
       )}
 
       {/* ── Filter, Persona & View Mode Controls Bar ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-2xl bg-[#0b0c10]/90 border border-[#2a2833] text-xs">
-        {/* Left: Persona Workflow Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-[24px] bg-[#121316] border border-white/10 text-xs font-mono">
+        {/* Left: Persona Switcher */}
         <div className="flex items-center gap-1">
-          <span className="text-[11px] font-medium text-[#9593a6] px-2 hidden sm:inline">
-            Workflow:
+          <span className="text-[11px] text-[#777b86] px-2 hidden sm:inline">
+            Track:
           </span>
           {[
             { id: 'all', label: 'Universal', icon: Compass },
@@ -368,10 +366,10 @@ export default function PipelinePage() {
               key={id}
               type="button"
               onClick={() => setPersona(id as typeof persona)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-medium transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
                 persona === id
-                  ? 'bg-gradient-to-r from-[#663af3] to-[#8054ff] text-white shadow-sm font-semibold'
-                  : 'text-[#9593a6] hover:text-white hover:bg-white/5'
+                  ? 'bg-white text-[#17191c] font-semibold shadow-sm'
+                  : 'text-[#979799] hover:text-white'
               }`}
             >
               <Icon size={12} />
@@ -384,13 +382,13 @@ export default function PipelinePage() {
         <div className="flex items-center gap-2 flex-wrap">
           {/* Instant Search */}
           <div className="relative">
-            <Search size={13} className="absolute left-2.5 top-2.5 text-[#9593a6]" />
+            <Search size={13} className="absolute left-3 top-2.5 text-[#777b86]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search companies, domain, owner…"
-              className="pl-8 pr-3 py-1.5 rounded-xl bg-[#12131b] border border-[#2a2833] text-white text-xs placeholder-[#9593a6] focus:outline-none focus:border-[#663af3] w-48 sm:w-56"
+              placeholder="Search companies, domain…"
+              className="pl-8 pr-3 py-1.5 rounded-full bg-[#17191d] border border-white/15 text-white text-xs placeholder-[#777b86] focus:outline-none focus:border-white w-44 sm:w-52"
             />
           </div>
 
@@ -398,7 +396,7 @@ export default function PipelinePage() {
           <select
             value={filterOwner}
             onChange={(e) => setFilterOwner(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl bg-[#12131b] border border-[#2a2833] text-white text-xs focus:outline-none focus:border-[#663af3]"
+            className="px-3 py-1.5 rounded-full bg-[#17191d] border border-white/15 text-white text-xs focus:outline-none focus:border-white"
           >
             <option value="all">All Owners</option>
             <option value="Henry Wilson">Henry Wilson</option>
@@ -413,27 +411,27 @@ export default function PipelinePage() {
           <button
             type="button"
             onClick={() => setOnlyMeetings(!onlyMeetings)}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs transition-all cursor-pointer ${
               onlyMeetings
-                ? 'bg-[#663af3]/20 border-[#663af3] text-[#d4b8e5] font-semibold'
-                : 'bg-[#12131b] border-[#2a2833] text-[#9593a6] hover:text-white'
+                ? 'bg-white text-[#17191c] border-white font-semibold'
+                : 'bg-[#17191d] border-white/15 text-[#979799] hover:text-white'
             }`}
           >
             <Calendar size={12} />
             <span>Meetings</span>
           </button>
 
-          {/* Triple View Mode Switcher: Companies Grid | Kanban Board | Deals List */}
-          <div className="flex items-center p-0.5 rounded-xl bg-[#12131b] border border-[#2a2833]">
+          {/* Triple View Mode Switcher */}
+          <div className="flex items-center p-0.5 rounded-full bg-[#17191d] border border-white/10">
             <button
               type="button"
               onClick={() => setViewMode('companies')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === 'companies'
-                  ? 'bg-gradient-to-r from-[#663af3] to-[#8054ff] text-white shadow-sm'
-                  : 'text-[#9593a6] hover:text-white'
+                  ? 'bg-white text-[#17191c] shadow-sm'
+                  : 'text-[#979799] hover:text-white'
               }`}
-              title="Twenty CRM Companies Grid"
+              title="Companies Grid"
             >
               <Building2 size={13} />
               <span className="hidden sm:inline">Companies</span>
@@ -441,12 +439,12 @@ export default function PipelinePage() {
             <button
               type="button"
               onClick={() => setViewMode('board')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === 'board'
-                  ? 'bg-gradient-to-r from-[#663af3] to-[#8054ff] text-white shadow-sm'
-                  : 'text-[#9593a6] hover:text-white'
+                  ? 'bg-white text-[#17191c] shadow-sm'
+                  : 'text-[#979799] hover:text-white'
               }`}
-              title="Dealflow Stage Kanban Board"
+              title="Kanban Board"
             >
               <Kanban size={13} />
               <span className="hidden sm:inline">Board</span>
@@ -454,12 +452,12 @@ export default function PipelinePage() {
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === 'list'
-                  ? 'bg-gradient-to-r from-[#663af3] to-[#8054ff] text-white shadow-sm'
-                  : 'text-[#9593a6] hover:text-white'
+                  ? 'bg-white text-[#17191c] shadow-sm'
+                  : 'text-[#979799] hover:text-white'
               }`}
-              title="Meya Studio Grouped List"
+              title="Table List"
             >
               <List size={13} />
               <span className="hidden sm:inline">List</span>
@@ -470,7 +468,7 @@ export default function PipelinePage() {
 
       {/* ── Error Banner ── */}
       {error && (
-        <div className="p-3 rounded-xl bg-[#ff7e8d]/10 border border-[#ff7e8d]/30 text-xs text-[#ff7e8d] flex items-center justify-between">
+        <div className="p-3.5 rounded-[18px] bg-white/10 border border-white/20 text-xs text-white font-mono flex items-center justify-between">
           <span>{error}</span>
           <button type="button" onClick={() => setError('')} className="underline">
             Dismiss
@@ -480,9 +478,9 @@ export default function PipelinePage() {
 
       {/* ── Main View (Companies Grid vs. Stage Board vs. Table List) ── */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-24 space-y-3">
-          <Loader2 size={28} className="animate-spin text-[#d4b8e5]" />
-          <span className="text-xs text-[#9593a6]">Loading enterprise CRM workspace…</span>
+        <div className="flex flex-col items-center justify-center py-24 space-y-3 font-mono">
+          <Loader2 size={28} className="animate-spin text-white" />
+          <span className="text-xs text-[#979799]">Loading CRM records…</span>
         </div>
       ) : viewMode === 'companies' ? (
         <TwentyCompaniesTable
@@ -515,7 +513,7 @@ export default function PipelinePage() {
         />
       )}
 
-      {/* ── Company Inspector Drawer (Twenty style) ── */}
+      {/* ── Company Inspector Drawer ── */}
       <CompanyInspectorDrawer
         lead={selectedCompanyForDrawer}
         isOpen={isDrawerOpen}

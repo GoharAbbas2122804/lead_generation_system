@@ -6,6 +6,7 @@ export interface PearlButtonProps extends React.ButtonHTMLAttributes<HTMLButtonE
   label?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   variant?: 'primary' | 'secondary' | 'danger';
+  pill?: boolean;
   icon?: React.ReactNode;
   as?: 'button' | 'span';
 }
@@ -16,21 +17,17 @@ export const PearlButton: React.FC<PearlButtonProps> = ({
   className = '',
   size = 'md',
   variant = 'primary',
+  pill = false,
   icon,
   disabled,
   as = 'button',
   ...props
 }) => {
-  const content = children || label || 'Smoky Button';
-  const buttonClassName = `pearl-button pearl-${size} pearl-${variant} ${className}`;
+  const content = children || label || 'Action';
+  const buttonClassName = `pearl-button pearl-${size} pearl-${variant} ${pill ? 'pearl-pill' : ''} ${className}`;
 
   const innerContent = (
     <>
-      <div className="smoke-layer" aria-hidden="true">
-        <div className="smoke-blob-1" />
-        <div className="smoke-blob-2" />
-        <div className="smoke-blob-3" />
-      </div>
       <div className="glass-shine" aria-hidden="true" />
       <span className="btn-content">
         {icon && <span className="btn-icon">{icon}</span>}
@@ -65,3 +62,4 @@ export const PearlButton: React.FC<PearlButtonProps> = ({
     </button>
   );
 };
+

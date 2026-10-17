@@ -13,8 +13,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Header />
             <main className="page-canvas">
               <div className="page-content">{children}</div>
-              <div data-parallax="-28" aria-hidden="true" className="pointer-events-none absolute -right-24 top-36 h-80 w-80 rounded-full blur-3xl" style={{ background: 'rgba(102,58,243,0.08)' }} />
-              <div data-parallax="22" aria-hidden="true" className="pointer-events-none absolute -left-32 top-[65%] h-72 w-72 rounded-full blur-3xl" style={{ background: 'rgba(182,217,252,0.04)' }} />
             </main>
           </div>
         </div>

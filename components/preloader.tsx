@@ -23,13 +23,13 @@ const DEFAULT_PHASES: ProgressiveFluxPhase[] = [
   { at: 100, label: "welcome to ghost" },
 ];
 
-const FLUX_FROM = "var(--flux-from, #9b87ff)";
-const FLUX_TO = "var(--flux-to, #66e0b1)";
+const FLUX_FROM = "var(--flux-from, #e4f222)";
+const FLUX_TO = "var(--flux-to, #27a644)";
 const FLUX_MID = `color-mix(in oklab, ${FLUX_FROM}, ${FLUX_TO})`;
 
-const DEFAULT_GRADIENT = `linear-gradient(90deg, ${FLUX_FROM} 0%, ${FLUX_MID} 35%, ${FLUX_TO} 55%, ${FLUX_MID} 78%, ${FLUX_FROM} 100%)`;
+const DEFAULT_GRADIENT = `linear-gradient(90deg, ${FLUX_FROM} 0%, ${FLUX_MID} 45%, ${FLUX_TO} 100%)`;
 
-const BAR_SHADOW = `0 0 18px color-mix(in oklab, ${FLUX_FROM} 55%, transparent), 0 0 32px color-mix(in oklab, ${FLUX_TO} 40%, transparent), inset 0 1.5px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 3px rgba(0, 40, 120, 0.25)`;
+const BAR_SHADOW = `0 0 16px rgba(228, 242, 34, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6)`;
 
 const SHEEN_GRADIENT =
   "linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%)";
