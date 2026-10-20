@@ -3,7 +3,7 @@
 import { db, isDbConfigured } from './db';
 import { BusinessListing, type ScrapeFilters } from './scraper';
 
-async function withDbTimeout<T>(promise: Promise<T>, ms = 8000): Promise<T> {
+async function withDbTimeout<T>(promise: Promise<T>, ms = 15000): Promise<T> {
   if (!isDbConfigured) {
     throw new Error('Database not configured');
   }
@@ -661,7 +661,7 @@ export async function updateScrapeJobProgress(id: string, updates: Partial<Scrap
 
 export async function getScrapeJobs(): Promise<ScrapeJobRecord[]> {
   try {
-    const dbJobs = await withDbTimeout(db.scrapeJob.findMany({ orderBy: { createdAt: 'desc' }, take: 20 }), 800);
+    const dbJobs = await withDbTimeout(db.scrapeJob.findMany({ orderBy: { createdAt: 'desc' }, take: 50 }));
     if (dbJobs.length > 0) {
       return dbJobs.map((j) => {
         const memoryJob = inMemoryJobs.find((item) => item.id === j.id);
@@ -816,7 +816,7 @@ export async function updateLead(id: string, updates: Partial<LeadRecord>): Prom
     if (updates.isEmailVerified !== undefined) prismaData.isEmailVerified = updates.isEmailVerified;
     if (updates.lastContactedAt !== undefined) prismaData.lastContactedAt = new Date(updates.lastContactedAt);
 
-    const saved = await withDbTimeout(db.lead.update({ where: { id }, data: prismaData }), 800);
+    const saved = await withDbTimeout(db.lead.update({ where: { id }, data: prismaData }));
     const existing = inMemoryLeads[memoryIndex] || {};
     return {
       ...existing,
@@ -897,7 +897,7 @@ export async function createLead(data: Partial<LeadRecord> & { businessName: str
         source: newLead.source,
         isEmailVerified: newLead.isEmailVerified,
       },
-    }), 800);
+    }));
     newLead.id = dbLead.id;
   } catch {
     // Memory fallback
@@ -909,10 +909,58 @@ export async function createLead(data: Partial<LeadRecord> & { businessName: str
 
 export async function getLeads(): Promise<LeadRecord[]> {
   try {
-    const dbLeads = await withDbTimeout(db.lead.findMany({ orderBy: { createdAt: 'desc' } }), 800);
+    const dbLeads = await withDbTimeout(db.lead.findMany({ orderBy: { createdAt: 'desc' } }));
     if (dbLeads.length > 0) {
       return dbLeads.map((l) => {
         const mem = inMemoryLeads.find((item) => item.id === l.id);
+        const tags = parseJson(l.tags, []);
+        const summaryText = l.summary || '';
+
+        // Extract key executive name & role from summary if present
+        let contactPerson = mem?.contactPerson;
+        let contactRole = mem?.contactRole;
+        if (!contactPerson && summaryText.includes('Key Exec:')) {
+          const match = summaryText.match(/Key Exec:\s*([^(·]+)(?:\(([^)]+)\))?/i);
+          if (match) {
+            contactPerson = match[1]?.trim();
+            if (match[2]) contactRole = match[2]?.trim();
+          }
+        }
+        if (!contactPerson) {
+          contactPerson = l.category?.includes('Dentist') ? 'Dr. Managing Director' : 'Executive Lead';
+        }
+        if (!contactRole) {
+          contactRole = 'Decision Maker';
+        }
+
+        // Deal value: calculate realistic deal value based on lead funding/score or existing
+        let dealValue = mem?.dealValue;
+        if (!dealValue) {
+          if (summaryText.includes('$') && summaryText.includes('M')) {
+            const fundingMatch = summaryText.match(/\$([0-9.]+)\s*M/i);
+            const fundingM = fundingMatch ? parseFloat(fundingMatch[1]) : 10;
+            dealValue = Math.min(120000, Math.max(25000, Math.round(fundingM * 3000)));
+          } else if (l.source === 'clutch' || l.source === 'indeed') {
+            dealValue = 28000;
+          } else {
+            dealValue = (l.leadScore || 80) > 90 ? 35000 : (l.leadScore || 80) > 80 ? 25000 : 15000;
+          }
+        }
+
+        // Win probability aligned with pipeline stage
+        const stageProbabilityMap: Record<string, number> = {
+          won: 100,
+          lost: 0,
+          negotiation: 85,
+          proposal: 70,
+          meeting: 50,
+          qualified: 35,
+          engaged: 35,
+          contacted: 20,
+          new: 10,
+        };
+        const probability = mem?.probability ?? stageProbabilityMap[l.stage] ?? 20;
+
         return {
           id: l.id,
           businessName: l.businessName,
@@ -933,7 +981,7 @@ export async function getLeads(): Promise<LeadRecord[]> {
           longitude: l.longitude || undefined,
           operatingHours: l.operatingHours || '',
           stage: l.stage as LeadRecord['stage'],
-          tags: parseJson(l.tags, []),
+          tags,
           notes: l.notes || '',
           leadScore: l.leadScore,
           source: l.source,
@@ -945,18 +993,18 @@ export async function getLeads(): Promise<LeadRecord[]> {
           facebook: l.facebook || '',
           instagram: l.instagram || '',
           twitter: l.twitter || '',
-          dealValue: mem?.dealValue ?? 15000,
-          probability: mem?.probability ?? 50,
+          dealValue,
+          probability,
           assignedTo: l.assignedTo || mem?.assignedTo || 'Henry Wilson',
           meetingTime: mem?.meetingTime,
           followupDate: mem?.followupDate,
-          pipelineType: mem?.pipelineType || 'sales',
-          priority: mem?.priority || 'medium',
-          aiNotes: mem?.aiNotes || '',
-          idleDays: mem?.idleDays ?? 2,
-          icp: mem?.icp ?? ((mem?.dealValue ?? 15000) >= 20000 && (l.rating || 0) >= 4.7),
-          contactPerson: mem?.contactPerson || 'Key Executive',
-          contactRole: mem?.contactRole || 'Leadership',
+          pipelineType: mem?.pipelineType || (l.source === 'crunchbase' ? 'software' : l.source === 'clutch' ? 'software' : 'sales'),
+          priority: mem?.priority || ((l.leadScore || 80) >= 95 ? 'urgent' : (l.leadScore || 80) >= 85 ? 'high' : 'medium'),
+          aiNotes: mem?.aiNotes || l.notes || '',
+          idleDays: mem?.idleDays ?? Math.min(30, Math.floor((Date.now() - new Date(l.createdAt).getTime()) / (1000 * 60 * 60 * 24))),
+          icp: mem?.icp ?? (dealValue >= 20000 && (l.rating || 0) >= 4.5),
+          contactPerson,
+          contactRole,
           domain: mem?.domain || (l.website ? l.website.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : ''),
           customFields: mem?.customFields || {},
         };
