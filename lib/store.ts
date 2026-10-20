@@ -114,6 +114,63 @@ export interface UserRecord {
   updatedAt: string;
 }
 
+export interface EmailListRecord {
+  id: string;
+  userId?: string;
+  name: string;
+  description?: string;
+  notes?: string;
+  leadIds: string[];
+  leadCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CampaignRecord {
+  id: string;
+  userId?: string;
+  listId?: string;
+  name: string;
+  subject: string;
+  bodyTemplate: string;
+  status: 'draft' | 'running' | 'completed' | 'paused' | 'failed';
+  provider: 'gmail' | 'resend' | 'simulated';
+  senderEmail?: string;
+  totalLeads: number;
+  sentCount: number;
+  failedCount: number;
+  notes?: string;
+  servicePitch?: string;
+  delaySeconds: number;
+  startedAt?: string;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CampaignLogRecord {
+  id: string;
+  campaignId: string;
+  leadId?: string;
+  recipient: string;
+  subject: string;
+  status: 'sent' | 'failed';
+  error?: string;
+  messageId?: string;
+  sentAt: string;
+}
+
+export interface GmailAccountRecord {
+  id: string;
+  userId?: string;
+  email: string;
+  appPassword: string;
+  status: 'connected' | 'error' | 'disconnected';
+  lastError?: string;
+  connectedAt: string;
+  updatedAt: string;
+}
+
 // In-Memory fallback store for instant interactive prototyping
 const inMemoryUsers: UserRecord[] = [
   {
@@ -140,6 +197,76 @@ const inMemoryUsers: UserRecord[] = [
   },
 ];
 const inMemoryJobs: ScrapeJobRecord[] = [];
+const inMemoryEmailLists: EmailListRecord[] = [
+  {
+    id: 'list-manhattan-dental',
+    name: 'Manhattan Dental & Ortho Leaders',
+    description: 'Premier dental clinics in NYC with high review velocity for website & booking upgrades',
+    notes: 'Pitch hook: Mobile loading lag and missing instant calendar booking. Highlight 3-pack map visibility.',
+    leadIds: ['lead-1', 'lead-2', 'lead-3'],
+    leadCount: 3,
+    createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+    updatedAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+  },
+  {
+    id: 'list-brooklyn-cosmetic',
+    name: 'Brooklyn Cosmetic & Aesthetics',
+    description: 'Aesthetic clinics and cosmetic specialists ready for local SEO acceleration',
+    notes: 'Highlight AI reputation funnel and automated Google review capture.',
+    leadIds: ['lead-4', 'lead-5'],
+    leadCount: 2,
+    createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+];
+
+const inMemoryCampaigns: CampaignRecord[] = [
+  {
+    id: 'camp-dental-kickoff',
+    name: 'NYC Dental Mobile Booking Modernization',
+    listId: 'list-manhattan-dental',
+    subject: 'Quick question regarding {{businessName}} booking conversion',
+    bodyTemplate: `Hi {{businessName}} team,\n\nI was looking at dental practices in {{city}} and came across {{businessName}}. Your reviews ({{rating}} stars) are impressive, but I noticed a major conversion leak on mobile:\n\n{{servicePitch}}\n\nWould you be open to a 5-minute walkthrough of how we fixed this for similar practices?\n\nBest regards,\n{{senderName}}\n{{portfolio}}`,
+    status: 'completed',
+    provider: 'gmail',
+    senderEmail: 'gohar.nexus@gmail.com',
+    totalLeads: 3,
+    sentCount: 3,
+    failedCount: 0,
+    notes: 'Targeted owners & clinic managers with custom mobile performance audits.',
+    servicePitch: 'Your current site takes 4.2s to load on mobile and misses direct booking capture.',
+    delaySeconds: 5,
+    startedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    completedAt: new Date(Date.now() - 86400000 * 2 + 15000).toISOString(),
+    createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    updatedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+  },
+];
+
+const inMemoryCampaignLogs: CampaignLogRecord[] = [
+  {
+    id: 'log-1',
+    campaignId: 'camp-dental-kickoff',
+    leadId: 'lead-1',
+    recipient: 'dr.smith@manhattandentalcare.com',
+    subject: 'Quick question regarding Manhattan Dental Care Studio booking conversion',
+    status: 'sent',
+    messageId: 'gmail_sim_001',
+    sentAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+  },
+  {
+    id: 'log-2',
+    campaignId: 'camp-dental-kickoff',
+    leadId: 'lead-2',
+    recipient: 'dr.cohen@empireorthonyc.com',
+    subject: 'Quick question regarding Empire State Orthodontics booking conversion',
+    status: 'sent',
+    messageId: 'gmail_sim_002',
+    sentAt: new Date(Date.now() - 86400000 * 2 + 5000).toISOString(),
+  },
+];
+
+let inMemoryGmailAccount: GmailAccountRecord | null = null;
 const jobControllers = new Map<string, AbortController>();
 
 export function registerJobController(id: string, controller: AbortController) {
@@ -1017,6 +1144,11 @@ export async function getLeads(): Promise<LeadRecord[]> {
   return inMemoryLeads;
 }
 
+export async function getLeadById(id: string): Promise<LeadRecord | null> {
+  const leads = await getLeads();
+  return leads.find((l) => l.id === id) || null;
+}
+
 export async function findMatchingLeads(criteria: {
   dataSource: string;
   businessType: string;
@@ -1332,4 +1464,581 @@ export async function getUsersCount(): Promise<number> {
     }
   }
   return inMemoryUsers.length;
+}
+
+// ─────────────────────────────────────────────────────────────
+// Email Automation Engine: Lists, Campaigns, Logs, Gmail Store
+// ─────────────────────────────────────────────────────────────
+
+export async function getEmailLists(userId?: string): Promise<EmailListRecord[]> {
+  if (isDbConfigured) {
+    try {
+      const dbLists = await withDbTimeout(
+        db.emailList.findMany({
+          where: userId ? { userId } : undefined,
+          include: { leads: true },
+          orderBy: { updatedAt: 'desc' },
+        }),
+        2500
+      );
+      if (dbLists && dbLists.length > 0) {
+        return dbLists.map((item) => ({
+          id: item.id,
+          userId: item.userId || undefined,
+          name: item.name,
+          description: item.description || undefined,
+          notes: item.notes || undefined,
+          leadIds: item.leads.map((l) => l.leadId),
+          leadCount: item.leads.length,
+          createdAt: item.createdAt.toISOString(),
+          updatedAt: item.updatedAt.toISOString(),
+        }));
+      }
+    } catch {
+      // Fallback to memory
+    }
+  }
+  return inMemoryEmailLists;
+}
+
+export async function getEmailListById(id: string): Promise<EmailListRecord | null> {
+  if (isDbConfigured) {
+    try {
+      const dbList = await withDbTimeout(
+        db.emailList.findUnique({
+          where: { id },
+          include: { leads: true },
+        }),
+        2500
+      );
+      if (dbList) {
+        return {
+          id: dbList.id,
+          userId: dbList.userId || undefined,
+          name: dbList.name,
+          description: dbList.description || undefined,
+          notes: dbList.notes || undefined,
+          leadIds: dbList.leads.map((l) => l.leadId),
+          leadCount: dbList.leads.length,
+          createdAt: dbList.createdAt.toISOString(),
+          updatedAt: dbList.updatedAt.toISOString(),
+        };
+      }
+    } catch {
+      // Fallback to memory
+    }
+  }
+  return inMemoryEmailLists.find((list) => list.id === id) || null;
+}
+
+export async function createEmailList(data: {
+  name: string;
+  description?: string;
+  notes?: string;
+  leadIds?: string[];
+  userId?: string;
+}): Promise<EmailListRecord> {
+  const now = new Date().toISOString();
+  const id = `list_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  const leads = data.leadIds || [];
+
+  const newList: EmailListRecord = {
+    id,
+    userId: data.userId,
+    name: data.name,
+    description: data.description || '',
+    notes: data.notes || '',
+    leadIds: leads,
+    leadCount: leads.length,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  inMemoryEmailLists.unshift(newList);
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.emailList.create({
+          data: {
+            id,
+            userId: data.userId,
+            name: data.name,
+            description: data.description,
+            notes: data.notes,
+            leads: {
+              create: leads.map((leadId) => ({
+                leadId,
+              })),
+            },
+          },
+        }),
+        3000
+      );
+    } catch {
+      // Memory store is authoritative
+    }
+  }
+
+  return newList;
+}
+
+export async function updateEmailList(
+  id: string,
+  updates: Partial<EmailListRecord>
+): Promise<EmailListRecord | null> {
+  const index = inMemoryEmailLists.findIndex((l) => l.id === id);
+  if (index !== -1) {
+    inMemoryEmailLists[index] = {
+      ...inMemoryEmailLists[index],
+      ...updates,
+      leadCount: updates.leadIds ? updates.leadIds.length : inMemoryEmailLists[index].leadCount,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.emailList.update({
+          where: { id },
+          data: {
+            name: updates.name,
+            description: updates.description,
+            notes: updates.notes,
+          },
+        }),
+        3000
+      );
+    } catch {
+      // Memory store updated
+    }
+  }
+
+  return inMemoryEmailLists[index] || null;
+}
+
+export async function deleteEmailList(id: string): Promise<boolean> {
+  const initialLength = inMemoryEmailLists.length;
+  const filtered = inMemoryEmailLists.filter((l) => l.id !== id);
+  inMemoryEmailLists.length = 0;
+  inMemoryEmailLists.push(...filtered);
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.emailList.delete({
+          where: { id },
+        }),
+        2500
+      );
+    } catch {
+      // Memory store deleted
+    }
+  }
+
+  return inMemoryEmailLists.length < initialLength;
+}
+
+export async function addLeadsToEmailList(listId: string, leadIds: string[]): Promise<boolean> {
+  const list = inMemoryEmailLists.find((l) => l.id === listId);
+  if (list) {
+    const existing = new Set(list.leadIds);
+    leadIds.forEach((id) => existing.add(id));
+    list.leadIds = Array.from(existing);
+    list.leadCount = list.leadIds.length;
+    list.updatedAt = new Date().toISOString();
+  }
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.emailListLead.createMany({
+          data: leadIds.map((leadId) => ({ listId, leadId })),
+          skipDuplicates: true,
+        }),
+        3000
+      );
+    } catch {
+      // Memory store updated
+    }
+  }
+
+  return true;
+}
+
+export async function removeLeadsFromEmailList(listId: string, leadIds: string[]): Promise<boolean> {
+  const list = inMemoryEmailLists.find((l) => l.id === listId);
+  if (list) {
+    const removeSet = new Set(leadIds);
+    list.leadIds = list.leadIds.filter((id) => !removeSet.has(id));
+    list.leadCount = list.leadIds.length;
+    list.updatedAt = new Date().toISOString();
+  }
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.emailListLead.deleteMany({
+          where: {
+            listId,
+            leadId: { in: leadIds },
+          },
+        }),
+        3000
+      );
+    } catch {
+      // Memory store updated
+    }
+  }
+
+  return true;
+}
+
+export async function getLeadsForEmailList(listId: string): Promise<LeadRecord[]> {
+  const allLeads = await getLeads();
+  const list = await getEmailListById(listId);
+  if (!list) return [];
+  const leadSet = new Set(list.leadIds);
+  return allLeads.filter((lead) => leadSet.has(lead.id));
+}
+
+export async function getCampaigns(userId?: string): Promise<CampaignRecord[]> {
+  if (isDbConfigured) {
+    try {
+      const dbCampaigns = await withDbTimeout(
+        db.campaign.findMany({
+          where: userId ? { userId } : undefined,
+          orderBy: { createdAt: 'desc' },
+        }),
+        2500
+      );
+      if (dbCampaigns && dbCampaigns.length > 0) {
+        return dbCampaigns.map((c) => ({
+          id: c.id,
+          userId: c.userId || undefined,
+          listId: c.listId || undefined,
+          name: c.name,
+          subject: c.subject,
+          bodyTemplate: c.bodyTemplate,
+          status: c.status as CampaignRecord['status'],
+          provider: c.provider as CampaignRecord['provider'],
+          senderEmail: c.senderEmail || undefined,
+          totalLeads: c.totalLeads,
+          sentCount: c.sentCount,
+          failedCount: c.failedCount,
+          notes: c.notes || undefined,
+          servicePitch: c.servicePitch || undefined,
+          delaySeconds: c.delaySeconds,
+          startedAt: c.startedAt?.toISOString(),
+          completedAt: c.completedAt?.toISOString(),
+          createdAt: c.createdAt.toISOString(),
+          updatedAt: c.updatedAt.toISOString(),
+        }));
+      }
+    } catch {
+      // Memory fallback
+    }
+  }
+  return inMemoryCampaigns;
+}
+
+export async function getCampaignById(id: string): Promise<CampaignRecord | null> {
+  if (isDbConfigured) {
+    try {
+      const c = await withDbTimeout(
+        db.campaign.findUnique({
+          where: { id },
+        }),
+        2500
+      );
+      if (c) {
+        return {
+          id: c.id,
+          userId: c.userId || undefined,
+          listId: c.listId || undefined,
+          name: c.name,
+          subject: c.subject,
+          bodyTemplate: c.bodyTemplate,
+          status: c.status as CampaignRecord['status'],
+          provider: c.provider as CampaignRecord['provider'],
+          senderEmail: c.senderEmail || undefined,
+          totalLeads: c.totalLeads,
+          sentCount: c.sentCount,
+          failedCount: c.failedCount,
+          notes: c.notes || undefined,
+          servicePitch: c.servicePitch || undefined,
+          delaySeconds: c.delaySeconds,
+          startedAt: c.startedAt?.toISOString(),
+          completedAt: c.completedAt?.toISOString(),
+          createdAt: c.createdAt.toISOString(),
+          updatedAt: c.updatedAt.toISOString(),
+        };
+      }
+    } catch {
+      // Fallback
+    }
+  }
+  return inMemoryCampaigns.find((c) => c.id === id) || null;
+}
+
+export async function createCampaign(data: Partial<CampaignRecord>): Promise<CampaignRecord> {
+  const now = new Date().toISOString();
+  const id = data.id || `camp_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+
+  const newCampaign: CampaignRecord = {
+    id,
+    userId: data.userId,
+    listId: data.listId,
+    name: data.name || 'Untitled Campaign',
+    subject: data.subject || '',
+    bodyTemplate: data.bodyTemplate || '',
+    status: data.status || 'draft',
+    provider: data.provider || 'gmail',
+    senderEmail: data.senderEmail,
+    totalLeads: data.totalLeads || 0,
+    sentCount: data.sentCount || 0,
+    failedCount: data.failedCount || 0,
+    notes: data.notes,
+    servicePitch: data.servicePitch,
+    delaySeconds: data.delaySeconds ?? 5,
+    startedAt: data.startedAt,
+    completedAt: data.completedAt,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  inMemoryCampaigns.unshift(newCampaign);
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.campaign.create({
+          data: {
+            id,
+            userId: data.userId,
+            listId: data.listId,
+            name: newCampaign.name,
+            subject: newCampaign.subject,
+            bodyTemplate: newCampaign.bodyTemplate,
+            status: newCampaign.status,
+            provider: newCampaign.provider,
+            senderEmail: newCampaign.senderEmail,
+            totalLeads: newCampaign.totalLeads,
+            sentCount: newCampaign.sentCount,
+            failedCount: newCampaign.failedCount,
+            notes: newCampaign.notes,
+            servicePitch: newCampaign.servicePitch,
+            delaySeconds: newCampaign.delaySeconds,
+            startedAt: data.startedAt ? new Date(data.startedAt) : undefined,
+            completedAt: data.completedAt ? new Date(data.completedAt) : undefined,
+          },
+        }),
+        3000
+      );
+    } catch {
+      // Memory store updated
+    }
+  }
+
+  return newCampaign;
+}
+
+export async function updateCampaign(
+  id: string,
+  updates: Partial<CampaignRecord>
+): Promise<CampaignRecord | null> {
+  const index = inMemoryCampaigns.findIndex((c) => c.id === id);
+  if (index !== -1) {
+    inMemoryCampaigns[index] = {
+      ...inMemoryCampaigns[index],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.campaign.update({
+          where: { id },
+          data: {
+            status: updates.status,
+            sentCount: updates.sentCount,
+            failedCount: updates.failedCount,
+            completedAt: updates.completedAt ? new Date(updates.completedAt) : undefined,
+            notes: updates.notes,
+          },
+        }),
+        3000
+      );
+    } catch {
+      // Memory store updated
+    }
+  }
+
+  return inMemoryCampaigns[index] || null;
+}
+
+export async function addCampaignLog(
+  log: Omit<CampaignLogRecord, 'id' | 'sentAt'>
+): Promise<CampaignLogRecord> {
+  const id = `log_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  const now = new Date().toISOString();
+  const newLog: CampaignLogRecord = {
+    id,
+    ...log,
+    sentAt: now,
+  };
+
+  inMemoryCampaignLogs.unshift(newLog);
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.campaignLog.create({
+          data: {
+            id,
+            campaignId: log.campaignId,
+            leadId: log.leadId,
+            recipient: log.recipient,
+            subject: log.subject,
+            status: log.status,
+            error: log.error,
+            messageId: log.messageId,
+          },
+        }),
+        3000
+      );
+    } catch {
+      // Memory store updated
+    }
+  }
+
+  return newLog;
+}
+
+export async function getCampaignLogs(campaignId: string): Promise<CampaignLogRecord[]> {
+  if (isDbConfigured) {
+    try {
+      const dbLogs = await withDbTimeout(
+        db.campaignLog.findMany({
+          where: { campaignId },
+          orderBy: { sentAt: 'desc' },
+        }),
+        2500
+      );
+      if (dbLogs && dbLogs.length > 0) {
+        return dbLogs.map((l) => ({
+          id: l.id,
+          campaignId: l.campaignId,
+          leadId: l.leadId || undefined,
+          recipient: l.recipient,
+          subject: l.subject,
+          status: l.status as 'sent' | 'failed',
+          error: l.error || undefined,
+          messageId: l.messageId || undefined,
+          sentAt: l.sentAt.toISOString(),
+        }));
+      }
+    } catch {
+      // Fallback
+    }
+  }
+  return inMemoryCampaignLogs.filter((l) => l.campaignId === campaignId);
+}
+
+export async function getGmailConnection(userId?: string): Promise<GmailAccountRecord | null> {
+  if (isDbConfigured) {
+    try {
+      const account = await withDbTimeout(
+        db.gmailAccount.findFirst({
+          where: userId ? { userId } : undefined,
+        }),
+        2000
+      );
+      if (account) {
+        return {
+          id: account.id,
+          userId: account.userId || undefined,
+          email: account.email,
+          appPassword: account.appPassword,
+          status: account.status as GmailAccountRecord['status'],
+          lastError: account.lastError || undefined,
+          connectedAt: account.connectedAt.toISOString(),
+          updatedAt: account.updatedAt.toISOString(),
+        };
+      }
+    } catch {
+      // Fallback to memory
+    }
+  }
+  return inMemoryGmailAccount;
+}
+
+export async function saveGmailConnection(data: {
+  email: string;
+  appPassword: string;
+  userId?: string;
+}): Promise<GmailAccountRecord> {
+  const now = new Date().toISOString();
+  const id = `gmail_${Date.now()}`;
+  const account: GmailAccountRecord = {
+    id,
+    userId: data.userId,
+    email: data.email.trim(),
+    appPassword: data.appPassword.trim(),
+    status: 'connected',
+    connectedAt: now,
+    updatedAt: now,
+  };
+
+  inMemoryGmailAccount = account;
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.gmailAccount.upsert({
+          where: { userId: data.userId || 'default_user' },
+          update: {
+            email: data.email.trim(),
+            appPassword: data.appPassword.trim(),
+            status: 'connected',
+            lastError: null,
+          },
+          create: {
+            id,
+            userId: data.userId,
+            email: data.email.trim(),
+            appPassword: data.appPassword.trim(),
+            status: 'connected',
+          },
+        }),
+        3000
+      );
+    } catch {
+      // Memory store updated
+    }
+  }
+
+  return account;
+}
+
+export async function disconnectGmail(userId?: string): Promise<boolean> {
+  inMemoryGmailAccount = null;
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.gmailAccount.deleteMany({
+          where: userId ? { userId } : undefined,
+        }),
+        2500
+      );
+    } catch {
+      // Memory store updated
+    }
+  }
+
+  return true;
 }

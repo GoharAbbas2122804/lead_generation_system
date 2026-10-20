@@ -1,0 +1,201 @@
+// app/api/email-engine/campaigns/send-lead/route.ts — Campaign Lead Dispatcher
+import { NextResponse } from 'next/server';
+import {
+  getLeadById,
+  updateLeadStage,
+  addActivity,
+  addCampaignLog,
+  getCampaignById,
+  updateCampaign,
+  getGmailConnection,
+} from '@/lib/store';
+import { sendGmailMessage } from '@/lib/email/gmail-client';
+import { sendOutreachEmail } from '@/lib/email/resend-client';
+import { getAuthUser } from '@/lib/auth/jwt';
+
+function interpolateTemplate(template: string, vars: Record<string, string>): string {
+  let result = template;
+  for (const [key, val] of Object.entries(vars)) {
+    const regex = new RegExp(`{{\\s*${key}\\s*}}`, 'gi');
+    result = result.replace(regex, val || '');
+  }
+  return result;
+}
+
+export async function POST(req: Request) {
+  try {
+    const user = await getAuthUser(req);
+    const body = await req.json();
+
+    const {
+      campaignId,
+      leadId,
+      subjectTemplate,
+      bodyTemplate,
+      servicePitch = '',
+      provider = 'gmail',
+      senderName = 'Gohar Abbas',
+      portfolioUrl = '',
+      bookingUrl = '',
+    } = body;
+
+    if (!campaignId || !leadId) {
+      return NextResponse.json({ error: 'campaignId and leadId are required.' }, { status: 400 });
+    }
+
+    const lead = await getLeadById(leadId);
+    if (!lead) {
+      return NextResponse.json({ error: 'Target lead not found.' }, { status: 404 });
+    }
+
+    const recipientEmail = lead.email || (lead.emails && lead.emails[0]);
+    if (!recipientEmail) {
+      return NextResponse.json(
+        { error: `Lead "${lead.businessName}" has no valid email address.` },
+        { status: 400 }
+      );
+    }
+
+    // Prepare template interpolation variables
+    const vars: Record<string, string> = {
+      businessName: lead.businessName,
+      company: lead.businessName,
+      contactPerson: lead.contactPerson || lead.businessName,
+      category: lead.category || 'business',
+      city: lead.city || 'your area',
+      state: lead.state || '',
+      phone: lead.phone || '',
+      website: lead.website || '',
+      rating: lead.rating ? String(lead.rating) : '5.0',
+      reviewCount: lead.reviewCount ? String(lead.reviewCount) : '0',
+      servicePitch: servicePitch.trim(),
+      senderName: senderName.trim(),
+      portfolio: portfolioUrl.trim(),
+      bookingLink: bookingUrl.trim(),
+    };
+
+    const finalSubject = interpolateTemplate(subjectTemplate || 'Connecting regarding {{businessName}}', vars);
+    const finalBodyText = interpolateTemplate(bodyTemplate || 'Hi {{businessName}},\n\nReaching out regarding your digital presence.', vars);
+
+    const formattedHtml = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; color: #1f2937; line-height: 1.65; max-width: 600px;">
+        ${finalBodyText
+          .split('\n\n')
+          .map((p) => `<p style="margin: 0 0 16px 0;">${p.replace(/\n/g, '<br/>')}</p>`)
+          .join('')}
+      </div>
+    `;
+
+    let dispatchSuccess = false;
+    let messageId: string | undefined;
+    let dispatchError: string | undefined;
+    let isSimulated = false;
+
+    if (provider === 'gmail') {
+      const gmailAccount = await getGmailConnection(user?.sub);
+      if (!gmailAccount || gmailAccount.status !== 'connected') {
+        return NextResponse.json(
+          { error: 'Gmail account is not connected. Connect Gmail first or switch provider.' },
+          { status: 400 }
+        );
+      }
+
+      const result = await sendGmailMessage(
+        { user: gmailAccount.email, pass: gmailAccount.appPassword },
+        {
+          to: recipientEmail,
+          subject: finalSubject,
+          html: formattedHtml,
+          fromName: senderName,
+        }
+      );
+
+      dispatchSuccess = result.success;
+      messageId = result.messageId;
+      dispatchError = result.error;
+      isSimulated = Boolean(result.isSimulated);
+    } else {
+      // Resend or Simulation fallback
+      const result = await sendOutreachEmail({
+        to: recipientEmail,
+        subject: finalSubject,
+        html: formattedHtml,
+      });
+
+      dispatchSuccess = result.success;
+      messageId = result.messageId;
+      dispatchError = result.error;
+      isSimulated = Boolean(result.isSimulated);
+    }
+
+    // Record Campaign Log
+    await addCampaignLog({
+      campaignId,
+      leadId,
+      recipient: recipientEmail,
+      subject: finalSubject,
+      status: dispatchSuccess ? 'sent' : 'failed',
+      error: dispatchError,
+      messageId,
+    });
+
+    // Update Campaign Stats
+    const campaign = await getCampaignById(campaignId);
+    if (campaign) {
+      const nextSent = dispatchSuccess ? campaign.sentCount + 1 : campaign.sentCount;
+      const nextFailed = dispatchSuccess ? campaign.failedCount : campaign.failedCount + 1;
+      const isDone = nextSent + nextFailed >= campaign.totalLeads;
+
+      await updateCampaign(campaignId, {
+        sentCount: nextSent,
+        failedCount: nextFailed,
+        status: isDone ? 'completed' : 'running',
+        completedAt: isDone ? new Date().toISOString() : undefined,
+      });
+    }
+
+    if (dispatchSuccess) {
+      // Update Lead CRM Stage
+      await updateLeadStage(leadId, 'contacted');
+
+      // Add CRM Activity
+      await addActivity({
+        leadId,
+        type: 'email_sent',
+        description: `Campaign Outreach: "${finalSubject}" via ${provider === 'gmail' ? 'Connected Gmail' : 'Resend'}.`,
+        metadata: {
+          campaignId,
+          messageId,
+          isSimulated,
+          provider,
+        },
+      });
+    }
+
+    if (!dispatchSuccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: dispatchError || 'Failed to dispatch email to lead.',
+          recipient: recipientEmail,
+          leadName: lead.businessName,
+        },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      messageId,
+      isSimulated,
+      recipient: recipientEmail,
+      leadName: lead.businessName,
+      subject: finalSubject,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Lead dispatch execution failed' },
+      { status: 500 }
+    );
+  }
+}

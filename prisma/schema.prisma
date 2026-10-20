@@ -25,6 +25,9 @@ model User {
   sequences   Sequence[]
   activities  Activity[]
   projects    Project[]
+  emailLists  EmailList[]
+  campaigns   Campaign[]
+  gmailAccount GmailAccount?
 }
 
 model ScrapeJob {
@@ -98,6 +101,8 @@ model Lead {
   emailsSent      Email[]
   activities      Activity[]
   projects        Project[]
+  listLeads       EmailListLead[]
+  campaignLogs    CampaignLog[]
 
   @@index([userId, stage])
   @@index([email])
@@ -169,4 +174,89 @@ model Project {
   dueDate    DateTime?
   milestones String?  // JSON array: [{ name, dueDate, status }]
   createdAt  DateTime @default(now())
+}
+
+model EmailList {
+  id          String          @id @default(uuid())
+  userId      String?
+  user        User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  notes       String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  leads       EmailListLead[]
+  campaigns   Campaign[]
+}
+
+model EmailListLead {
+  id          String    @id @default(uuid())
+  listId      String
+  list        EmailList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  leadId      String
+  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  addedAt     DateTime  @default(now())
+
+  @@unique([listId, leadId])
+  @@index([listId])
+  @@index([leadId])
+}
+
+model Campaign {
+  id           String         @id @default(uuid())
+  userId       String?
+  user         User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listId       String?
+  list         EmailList?     @relation(fields: [listId], references: [id], onDelete: SetNull)
+  name         String
+  subject      String
+  bodyTemplate String
+  status       String         @default("draft") // draft, running, completed, paused, failed
+  provider     String         @default("gmail") // gmail, resend, simulated
+  senderEmail  String?
+  totalLeads   Int            @default(0)
+  sentCount    Int            @default(0)
+  failedCount  Int            @default(0)
+  notes        String?
+  servicePitch String?
+  delaySeconds Int            @default(5)
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  logs         CampaignLog[]
+
+  @@index([userId])
+  @@index([listId])
+}
+
+model CampaignLog {
+  id         String    @id @default(uuid())
+  campaignId String
+  campaign   Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId     String?
+  lead       Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  recipient  String
+  subject    String
+  status     String    @default("sent") // sent, failed
+  error      String?
+  messageId  String?
+  sentAt     DateTime  @default(now())
+
+  @@index([campaignId])
+  @@index([leadId])
+}
+
+model GmailAccount {
+  id          String    @id @default(uuid())
+  userId      String?   @unique
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email       String
+  appPassword String
+  status      String    @default("connected") // connected, error, disconnected
+  lastError   String?
+  connectedAt DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
