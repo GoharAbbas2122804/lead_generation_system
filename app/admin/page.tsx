@@ -52,7 +52,7 @@ interface AdminStats {
   totalJobs: number;
   averageLeadScore: number;
   verifiedEmailsCount: number;
-  platformBreakdown: { google_maps: number; yelp: number; other: number };
+  platformBreakdown: Record<string, number>;
   stageBreakdown: Record<string, number>;
   topCategories: { name: string; count: number }[];
   scoreRanges: Record<string, number>;
@@ -72,15 +72,34 @@ interface PlatformUser {
   createdAt: string;
 }
 
+import type { DataSourceType } from '@/lib/scraper/types';
+
 interface BatchTaskItem {
   id: string;
   businessType: string;
   location: string;
-  dataSource: 'google' | 'yelp' | 'all';
+  dataSource: DataSourceType | 'all';
   maxResults: number;
 }
 
-const PIE_COLORS = ['#d4b8e5', '#36a495', '#f5bb65', '#ff7e8d'];
+const PIE_COLORS = [
+  '#d4b8e5', '#36a495', '#f5bb65', '#ff7e8d', '#60a5fa',
+  '#f97316', '#10b981', '#38bdf8', '#a855f7', '#818cf8', '#34d399'
+];
+
+export const ADMIN_SOURCE_CONFIG: Record<DataSourceType | 'all', { label: string; badge: string; color: string }> = {
+  google: { label: 'Google Maps Pro', badge: 'Google Maps', color: 'bg-[#36a495]/15 text-[#36a495] border-[#36a495]/30' },
+  yelp: { label: 'Yelp Directory', badge: 'Yelp', color: 'bg-[#ff7e8d]/15 text-[#ff7e8d] border-[#ff7e8d]/30' },
+  yellowpages: { label: 'YellowPages Commercial', badge: 'YellowPages', color: 'bg-[#f5bb65]/15 text-[#f5bb65] border-[#f5bb65]/30' },
+  clutch: { label: 'Clutch.co Agencies', badge: 'Clutch', color: 'bg-[#60a5fa]/15 text-[#60a5fa] border-[#60a5fa]/30' },
+  g2: { label: 'G2 Software & SaaS', badge: 'G2 SaaS', color: 'bg-[#f97316]/15 text-[#f97316] border-[#f97316]/30' },
+  crunchbase: { label: 'Crunchbase Capital', badge: 'Crunchbase', color: 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/30' },
+  linkedin: { label: 'LinkedIn Executive X-Ray', badge: 'LinkedIn', color: 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/30' },
+  apollo: { label: 'Apollo Verified B2B', badge: 'Apollo', color: 'bg-[#a855f7]/15 text-[#a855f7] border-[#a855f7]/30' },
+  indeed: { label: 'Indeed Hiring Signals', badge: 'Indeed', color: 'bg-[#818cf8]/15 text-[#818cf8] border-[#818cf8]/30' },
+  zillow: { label: 'Zillow Real Estate', badge: 'Zillow', color: 'bg-[#34d399]/15 text-[#34d399] border-[#34d399]/30' },
+  all: { label: 'Dual-Engine (Google + Yelp)', badge: 'Multi-Engine', color: 'bg-[#d4b8e5]/15 text-[#d4b8e5] border-[#d4b8e5]/30' },
+};
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -92,7 +111,7 @@ export default function AdminDashboardPage() {
   const [searchUser, setSearchUser] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState<'all' | 'user' | 'admin'>('all');
 
-  // Batch Scraping Task List State
+  // Batch Scraping Task List State (All 10 Scraper Engines Supported)
   const [tasks, setTasks] = useState<BatchTaskItem[]>([
     {
       id: 'task-1',
@@ -103,23 +122,23 @@ export default function AdminDashboardPage() {
     },
     {
       id: 'task-2',
-      businessType: 'Artisan Coffee Roasters',
-      location: 'Brooklyn, New York',
-      dataSource: 'yelp',
-      maxResults: 12,
+      businessType: 'B2B Software Development Agencies',
+      location: 'Austin, Texas',
+      dataSource: 'clutch',
+      maxResults: 15,
     },
     {
       id: 'task-3',
-      businessType: 'High-End Architectural Firms',
-      location: 'Austin, Texas',
-      dataSource: 'all',
-      maxResults: 15,
+      businessType: 'Chief Technology Officer (CTO)',
+      location: 'San Francisco, CA',
+      dataSource: 'linkedin',
+      maxResults: 12,
     },
   ]);
 
   const [newTaskQuery, setNewTaskQuery] = useState('');
   const [newTaskLocation, setNewTaskLocation] = useState('');
-  const [newTaskSource, setNewTaskSource] = useState<'google' | 'yelp' | 'all'>('google');
+  const [newTaskSource, setNewTaskSource] = useState<DataSourceType | 'all'>('google');
   const [newTaskLimit, setNewTaskLimit] = useState(15);
 
   const [batchRunning, setBatchRunning] = useState(false);
@@ -220,19 +239,19 @@ export default function AdminDashboardPage() {
       setTasks([
         { id: `t_${Date.now()}_1`, businessType: 'Luxury Boutique Hotels', location: 'Manhattan, NY', dataSource: 'google', maxResults: 15 },
         { id: `t_${Date.now()}_2`, businessType: 'Michelin Star Fine Dining', location: 'SoHo, New York', dataSource: 'yelp', maxResults: 12 },
-        { id: `t_${Date.now()}_3`, businessType: 'Private Wealth Management', location: 'Wall Street, NY', dataSource: 'all', maxResults: 15 },
+        { id: `t_${Date.now()}_3`, businessType: 'Luxury Penthouses & Estates', location: 'Manhattan, NY', dataSource: 'zillow', maxResults: 15 },
       ]);
     } else if (presetType === 'texas_b2b') {
       setTasks([
-        { id: `t_${Date.now()}_1`, businessType: 'Solar Energy Contractors', location: 'Austin, TX', dataSource: 'google', maxResults: 15 },
-        { id: `t_${Date.now()}_2`, businessType: 'Commercial HVAC Services', location: 'Dallas, TX', dataSource: 'all', maxResults: 15 },
-        { id: `t_${Date.now()}_3`, businessType: 'Roofing & Construction Companies', location: 'Houston, TX', dataSource: 'google', maxResults: 20 },
+        { id: `t_${Date.now()}_1`, businessType: 'Commercial HVAC Contractors', location: 'Dallas, TX', dataSource: 'yellowpages', maxResults: 15 },
+        { id: `t_${Date.now()}_2`, businessType: 'Custom Software & AI Agencies', location: 'Austin, TX', dataSource: 'clutch', maxResults: 15 },
+        { id: `t_${Date.now()}_3`, businessType: 'Cloud & Cyber Security MSPs', location: 'Houston, TX', dataSource: 'g2', maxResults: 15 },
       ]);
     } else {
       setTasks([
         { id: `t_${Date.now()}_1`, businessType: 'Aesthetic Plastic Surgeons', location: 'Beverly Hills, CA', dataSource: 'google', maxResults: 15 },
-        { id: `t_${Date.now()}_2`, businessType: 'Orthodontic Studios', location: 'San Francisco, CA', dataSource: 'yelp', maxResults: 12 },
-        { id: `t_${Date.now()}_3`, businessType: 'Cryotherapy & Longevity Spas', location: 'San Diego, CA', dataSource: 'all', maxResults: 15 },
+        { id: `t_${Date.now()}_2`, businessType: 'AI HealthTech Startups (Series A)', location: 'San Francisco, CA', dataSource: 'crunchbase', maxResults: 15 },
+        { id: `t_${Date.now()}_3`, businessType: 'VP of Marketing & CRO', location: 'Silicon Valley, CA', dataSource: 'apollo', maxResults: 12 },
       ]);
     }
   };
@@ -304,10 +323,18 @@ export default function AdminDashboardPage() {
   // Chart data formatting
   const platformChartData = stats
     ? [
-        { name: 'Google Maps', value: stats.platformBreakdown.google_maps },
-        { name: 'Yelp Business', value: stats.platformBreakdown.yelp },
-        { name: 'Other Sources', value: stats.platformBreakdown.other },
-      ]
+        { name: 'Google Maps', value: stats.platformBreakdown.google_maps || 0 },
+        { name: 'Yelp', value: stats.platformBreakdown.yelp || 0 },
+        { name: 'YellowPages', value: stats.platformBreakdown.yellowpages || 0 },
+        { name: 'Clutch.co', value: stats.platformBreakdown.clutch || 0 },
+        { name: 'G2', value: stats.platformBreakdown.g2 || 0 },
+        { name: 'Crunchbase', value: stats.platformBreakdown.crunchbase || 0 },
+        { name: 'LinkedIn', value: stats.platformBreakdown.linkedin || 0 },
+        { name: 'Apollo', value: stats.platformBreakdown.apollo || 0 },
+        { name: 'Indeed', value: stats.platformBreakdown.indeed || 0 },
+        { name: 'Zillow', value: stats.platformBreakdown.zillow || 0 },
+        { name: 'Other', value: stats.platformBreakdown.other || 0 },
+      ].filter((item) => item.value > 0)
     : [];
 
   const stageChartData = stats
@@ -576,9 +603,17 @@ export default function AdminDashboardPage() {
                 onChange={(e: any) => setNewTaskSource(e.target.value)}
                 className="w-full px-2.5 py-2 rounded-lg bg-[#0c0d12] border border-[#ffe7ff]/15 text-xs text-[#ffe7ff] focus:outline-none"
               >
-                <option value="google">Google Maps</option>
-                <option value="yelp">Yelp Directory</option>
-                <option value="all">Both (Google + Yelp)</option>
+                <option value="google">1. Google Maps Pro (Local Dominance)</option>
+                <option value="yelp">2. Yelp Directory (Consumer Reviews)</option>
+                <option value="yellowpages">3. YellowPages Commercial (Contractor Trades)</option>
+                <option value="clutch">4. Clutch.co Agencies (B2B Goldmine)</option>
+                <option value="g2">5. G2 Software & SaaS (SaaS Vendors)</option>
+                <option value="crunchbase">6. Crunchbase Capital (Funded Startups)</option>
+                <option value="linkedin">7. LinkedIn Executive X-Ray (Decision Makers)</option>
+                <option value="apollo">8. Apollo Verified B2B (Direct Contacts)</option>
+                <option value="indeed">9. Indeed Hiring Signals (Active Budgets)</option>
+                <option value="zillow">10. Zillow Real Estate (Realtors & Brokers)</option>
+                <option value="all">⚡ Multi-Engine (Google + Yelp)</option>
               </select>
             </div>
 
@@ -645,15 +680,11 @@ export default function AdminDashboardPage() {
 
                   <div className="flex items-center gap-3">
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded font-mono font-semibold uppercase ${
-                        task.dataSource === 'google'
-                          ? 'bg-[#36a495]/15 text-[#36a495] border border-[#36a495]/30'
-                          : task.dataSource === 'yelp'
-                          ? 'bg-[#ff7e8d]/15 text-[#ff7e8d] border border-[#ff7e8d]/30'
-                          : 'bg-[#d4b8e5]/15 text-[#d4b8e5] border border-[#d4b8e5]/30'
+                      className={`text-[10px] px-2 py-0.5 rounded font-mono font-semibold uppercase border ${
+                        (ADMIN_SOURCE_CONFIG[task.dataSource] || ADMIN_SOURCE_CONFIG.all).color
                       }`}
                     >
-                      {task.dataSource}
+                      {(ADMIN_SOURCE_CONFIG[task.dataSource] || ADMIN_SOURCE_CONFIG.all).badge}
                     </span>
 
                     <button

@@ -20,16 +20,32 @@ export async function GET(req: Request) {
       checkBackendHealth(),
     ]);
 
-    // Platform breakdown
+    // Platform breakdown across all 10 sources
     const platformBreakdown: Record<string, number> = {
       google_maps: 0,
       yelp: 0,
+      yellowpages: 0,
+      clutch: 0,
+      g2: 0,
+      crunchbase: 0,
+      linkedin: 0,
+      apollo: 0,
+      indeed: 0,
+      zillow: 0,
       other: 0,
     };
     leads.forEach((l) => {
       const src = (l.source || '').toLowerCase();
       if (src.includes('google')) platformBreakdown.google_maps++;
       else if (src.includes('yelp')) platformBreakdown.yelp++;
+      else if (src.includes('yellow')) platformBreakdown.yellowpages++;
+      else if (src.includes('clutch')) platformBreakdown.clutch++;
+      else if (src.includes('g2')) platformBreakdown.g2++;
+      else if (src.includes('crunchbase')) platformBreakdown.crunchbase++;
+      else if (src.includes('linkedin')) platformBreakdown.linkedin++;
+      else if (src.includes('apollo')) platformBreakdown.apollo++;
+      else if (src.includes('indeed')) platformBreakdown.indeed++;
+      else if (src.includes('zillow')) platformBreakdown.zillow++;
       else platformBreakdown.other++;
     });
 

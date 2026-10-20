@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth/jwt';
 import { createScrapeJob, updateScrapeJobProgress, addScrapedLeads } from '@/lib/store';
 import { executeScrapeWithBackend } from '@/lib/backend-client';
+import type { DataSourceType } from '@/lib/scraper/types';
 
 export interface BatchScrapeTaskInput {
   businessType: string;
   location: string;
-  dataSource?: 'google' | 'yelp' | 'all';
+  dataSource?: DataSourceType | 'all';
   maxResults?: number;
   radius?: string;
   filters?: {
@@ -94,8 +95,10 @@ export async function POST(req: Request) {
           progressMessage: `Obscura headless browser dispatching target [${businessType} in ${location}]...`,
         });
 
-        const sourcesToScrape: ('google' | 'yelp')[] =
-          dataSource === 'all' ? ['google', 'yelp'] : [dataSource === 'yelp' ? 'yelp' : 'google'];
+        const sourcesToScrape: DataSourceType[] =
+          dataSource === 'all'
+            ? ['google', 'yelp']
+            : [dataSource as DataSourceType];
 
         let allTaskLeads: any[] = [];
 
