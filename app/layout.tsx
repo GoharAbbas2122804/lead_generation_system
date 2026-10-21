@@ -5,14 +5,14 @@ import "./globals.css";
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["300", "400", "500", "600", "700", "800"],
   display: "swap",
 });
 
 const newsreader = Newsreader({
   variable: "--font-serif",
   subsets: ["latin"],
-  weight: ["400"],
+  weight: ["400", "500", "600"],
   style: ["normal", "italic"],
   display: "swap",
 });
@@ -20,15 +20,15 @@ const newsreader = Newsreader({
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   subsets: ["latin"],
-  weight: ["400"],
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
 import { Preloader } from "@/components/preloader";
 
 export const metadata: Metadata = {
-  title: "Ghost — Maps to momentum",
-  description: "Turn Google Maps discovery into qualified local-business opportunities.",
+  title: "Ghost — Autonomous B2B Lead Generation, 1M+ Database, Scraper Hub & AI CRM",
+  description: "Extract verified accounts across Google Maps, LinkedIn & Clutch. Query 1M+ B2B leads, automate email sequencing, and close deals in our AI-powered CRM.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
