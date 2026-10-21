@@ -279,7 +279,7 @@ export function Preloader({ children }: { children: React.ReactNode }) {
 
               {/* Small description about the ghost app */}
               <p className="text-xs font-mono text-zinc-500 tracking-wide mt-1 pl-1">
-                Ghost: Turn Google Maps discovery into qualified local-business opportunities.
+                Ghost: Autonomous Lead Scraper, 1M+ Database, Email Automation & AI CRM.
               </p>
             </div>
 
