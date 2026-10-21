@@ -1,27 +1,32 @@
 'use client';
 
-import { useCallback, useEffect, useState, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import {
-  CheckCircle2, History, Info, Loader2, Mail, Send, Sparkles, Brain, ArrowRight,
-  ExternalLink, Plus, Trash2, Edit3, Check, Copy, AlertCircle, Settings,
-  ShieldCheck, Layers, ListPlus, Users, Play, Pause, RefreshCw, FileText,
-  CheckSquare, Square, Search, Zap, Key, AtSign, Globe, Clock, Sliders, ChevronRight
+  Play, Send, History, Settings, Users, Brain, Sparkles, CheckCircle2,
+  AlertCircle, Loader2, Mail, ArrowRight, ArrowLeft, CheckSquare, Square,
+  Search, Plus, Trash2, Eye, AtSign, Zap, Key, Sliders, FileText,
+  Check, RefreshCw, Info, ListPlus, ChevronRight, ShieldCheck, Flame,
+  Clock, CheckCheck, X
 } from 'lucide-react';
 import { PearlButton } from '@/components/ui/pearl-button';
 import type { LeadRecord, EmailListRecord, CampaignRecord, CampaignLogRecord } from '@/lib/store';
 import { getStoredSecondBrain, formatBrainContextForAI } from '@/lib/brain-store';
 import type { SecondBrainProfile, BrainServiceItem, BrainEmailTemplate } from '@/lib/brain-types';
+import { PersonalizedLeadsDrawer } from '@/components/personalized-leads-drawer';
+import type { ColdEmailBrainResult } from '@/lib/ai/cold-email-brain';
 
-type ActiveEngineTab = 'campaign-studio' | 'lead-lists' | 'second-brain' | 'gmail' | 'history' | 'single';
+type ActiveEngineTab = 'campaign-studio' | 'single' | 'history' | 'settings';
+type CampaignStep = 1 | 2 | 3;
 
 export default function EmailEnginePage() {
-  // Navigation
   const [activeTab, setActiveTab] = useState<ActiveEngineTab>('campaign-studio');
+  const [campaignStep, setCampaignStep] = useState<CampaignStep>(1);
 
-  // Leads & Lists
-  const [allLeads, setAllLeads] = useState<LeadRecord[]>([]);
+  // Core Data
   const [lists, setLists] = useState<EmailListRecord[]>([]);
+  const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
+  const [allLeads, setAllLeads] = useState<LeadRecord[]>([]);
   const [selectedListId, setSelectedListId] = useState<string>('');
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
   const [leadSearch, setLeadSearch] = useState<string>('');
@@ -32,25 +37,26 @@ export default function EmailEnginePage() {
   const [selectedServiceId, setSelectedServiceId] = useState<string>('');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
 
-  // Gmail Connection
-  const [gmailConnected, setGmailConnected] = useState<boolean>(false);
-  const [gmailEmail, setGmailEmail] = useState<string>('');
-  const [gmailModalOpen, setGmailModalOpen] = useState<boolean>(false);
-  const [gmailForm, setGmailForm] = useState({ email: '', appPassword: '' });
-  const [gmailTesting, setGmailTesting] = useState<boolean>(false);
-  const [gmailStatusMessage, setGmailStatusMessage] = useState<string>('');
-
-  // Campaign Studio Form
-  const [campaignName, setCampaignName] = useState<string>('B2B High-Ticket Outreach Sprint');
+  // Campaign Setup
+  const [campaignName, setCampaignName] = useState<string>('');
   const [subjectTemplate, setSubjectTemplate] = useState<string>('Quick observation regarding {{businessName}}');
   const [bodyTemplate, setBodyTemplate] = useState<string>(
-    `Hi {{businessName}} team,\n\nI was looking into local services in {{city}} and came across {{businessName}}. Your reviews ({{rating}} stars) are impressive, but I noticed a major conversion opportunity:\n\n{{servicePitch}}\n\nWould you be open to a 5-minute walkthrough of how we fixed this for similar practices?\n\nBest regards,\n{{senderName}}\nFounder & Lead Architect\n{{portfolio}}`
+    'Hi there,\n\nNoticed {{businessName}} has a strong presence in {{city}}.\n\n{{servicePitch}}\n\nWould you be open to a 2-minute video showing our findings?\n\nBest regards,\n{{senderName}}'
   );
-  const [servicePitch, setServicePitch] = useState<string>('Your current site takes 4.2s to load on mobile and misses direct booking capture.');
-  const [campaignNotes, setCampaignNotes] = useState<string>('Targeted at clinic directors and practice managers. Focus on instant calendar bookings and local search dominance.');
+  const [servicePitch, setServicePitch] = useState<string>('');
+  const [campaignNotes, setCampaignNotes] = useState<string>('');
   const [provider, setProvider] = useState<'gmail' | 'resend' | 'simulated'>('gmail');
   const [delaySeconds, setDelaySeconds] = useState<number>(5);
   const [generatingAiCopy, setGeneratingAiCopy] = useState<boolean>(false);
+
+  // Autonomous Cold Email Brain Engine
+  const [autonomousBrainMode, setAutonomousBrainMode] = useState<boolean>(true);
+  const [personalizedDrafts, setPersonalizedDrafts] = useState<Record<string, ColdEmailBrainResult>>({});
+  const [isPersonalizeDrawerOpen, setIsPersonalizeDrawerOpen] = useState<boolean>(false);
+  const [isBatchGenerating, setIsBatchGenerating] = useState<boolean>(false);
+  const [generatingSingleLeadId, setGeneratingSingleLeadId] = useState<string | null>(null);
+  const [singleDraftMeta, setSingleDraftMeta] = useState<ColdEmailBrainResult | null>(null);
+  const [singlePersonalizing, setSinglePersonalizing] = useState<boolean>(false);
 
   // Campaign Execution & Progress
   const [isExecuting, setIsExecuting] = useState<boolean>(false);
@@ -58,106 +64,123 @@ export default function EmailEnginePage() {
   const [executionProgress, setExecutionProgress] = useState<{
     current: number;
     total: number;
-    activeLeadName: string;
+    activeLeadName?: string;
     statusText: string;
     logs: Array<{ leadName: string; email: string; status: 'sent' | 'failed'; message?: string }>;
   } | null>(null);
 
-  // Lead Lists Manager Form
-  const [newListModalOpen, setNewListModalOpen] = useState<boolean>(false);
-  const [newListForm, setNewListForm] = useState({
-    name: '',
-    description: '',
-    notes: '',
-    selectedLeads: [] as string[],
-  });
-  const [activeListNotes, setActiveListNotes] = useState<string>('');
-  const [savingNotes, setSavingNotes] = useState<boolean>(false);
+  // Gmail Connection
+  const [gmailConnected, setGmailConnected] = useState<boolean>(false);
+  const [gmailEmail, setGmailEmail] = useState<string>('');
+  const [gmailForm, setGmailForm] = useState({ email: '', appPassword: '' });
+  const [gmailTesting, setGmailTesting] = useState<boolean>(false);
+  const [gmailStatusMessage, setGmailStatusMessage] = useState<string>('');
+  const [gmailModalOpen, setGmailModalOpen] = useState<boolean>(false);
 
-  // Campaigns & Logs
-  const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
-  const [viewingLogs, setViewingLogs] = useState<CampaignLogRecord[] | null>(null);
-  const [selectedCampaignForLogs, setSelectedCampaignForLogs] = useState<CampaignRecord | null>(null);
-
-  // Single Compose Tab State
+  // Single Direct Send Mode
   const [singleLeadId, setSingleLeadId] = useState<string>('');
   const [singleSubject, setSingleSubject] = useState<string>('');
   const [singleBody, setSingleBody] = useState<string>('');
   const [singleSending, setSingleSending] = useState<boolean>(false);
 
-  // General Notification
-  const [notification, setNotification] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  // List Management
+  const [newListModalOpen, setNewListModalOpen] = useState<boolean>(false);
+  const [newListName, setNewListName] = useState<string>('');
+  const [newListDesc, setNewListDesc] = useState<string>('');
+  const [newListNotes, setNewListNotes] = useState<string>('');
+  const [activeListNotes, setActiveListNotes] = useState<string>('');
+  const [savingNotes, setSavingNotes] = useState<boolean>(false);
+
+  // Campaign Logs View Modal
+  const [selectedCampaignForLogs, setSelectedCampaignForLogs] = useState<CampaignRecord | null>(null);
+  const [viewingLogs, setViewingLogs] = useState<CampaignLogRecord[]>([]);
+
+  // Notification Toast
+  const [notification, setNotification] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const notify = (text: string, type: 'success' | 'error' = 'success') => {
-    setNotification({ type, text });
-    setTimeout(() => setNotification(null), 6000);
+    setNotification({ text, type });
+    setTimeout(() => setNotification(null), 4000);
   };
 
-  // ── Load All Data ──────────────────────────────────────────
+  // Helper to load Hugging Face Space / LLM overrides from local storage
+  const getAiOverrideConfig = () => {
+    if (typeof window === 'undefined') return {};
+    const hfToken = localStorage.getItem('HF_TOKEN') || undefined;
+    const hfSpaceUrl = localStorage.getItem('HF_SPACE_URL') || undefined;
+    const hfModel = localStorage.getItem('HF_MODEL') || undefined;
+    const nvidiaKey = localStorage.getItem('NVIDIA_API_KEY') || undefined;
+    const aiGatewayKey = localStorage.getItem('AI_GATEWAY_KEY') || undefined;
+
+    return {
+      apiKey: hfToken || nvidiaKey || aiGatewayKey,
+      hfSpaceUrl,
+      model: hfModel,
+      provider: hfToken || hfSpaceUrl ? ('huggingface' as const) : undefined,
+    };
+  };
+
+  // ── Fetch Initial Data ──────────────────────────────────────
   const refreshData = useCallback(async () => {
     try {
-      const [leadsRes, listsRes, gmailRes, campaignsRes] = await Promise.all([
-        fetch('/api/leads', { cache: 'no-store' }),
+      const [listsRes, gmailRes, campsRes, leadsRes] = await Promise.all([
         fetch('/api/email-engine/lists', { cache: 'no-store' }),
         fetch('/api/email-engine/gmail', { cache: 'no-store' }),
         fetch('/api/email-engine/campaigns', { cache: 'no-store' }),
+        fetch('/api/leads?limit=500', { cache: 'no-store' }),
       ]);
 
-      const [leadsData, listsData, gmailData, campaignsData] = await Promise.all([
-        leadsRes.json(),
-        listsRes.json(),
-        gmailRes.json(),
-        campaignsRes.json(),
-      ]);
-
-      const contactLeads = (leadsData.leads || []).filter(
-        (lead: LeadRecord) => lead.email || (lead.emails && lead.emails.length > 0)
-      );
-      setAllLeads(contactLeads);
-
-      const loadedLists: EmailListRecord[] = listsData.lists || [];
-      setLists(loadedLists);
-
-      if (loadedLists.length > 0 && !selectedListId) {
-        setSelectedListId(loadedLists[0].id);
-        setActiveListNotes(loadedLists[0].notes || '');
-        // Default select all leads in the first list
-        setSelectedLeadIds(new Set(loadedLists[0].leadIds));
+      if (listsRes.ok) {
+        const data = await listsRes.json();
+        setLists(data.lists || []);
       }
 
-      if (gmailData.success && gmailData.connected && gmailData.account) {
-        setGmailConnected(true);
-        setGmailEmail(gmailData.account.email);
-        setProvider('gmail');
-      } else {
-        setGmailConnected(false);
-        setGmailEmail('');
-        setProvider('resend');
+      if (gmailRes.ok) {
+        const data = await gmailRes.json();
+        setGmailConnected(Boolean(data.connected));
+        setGmailEmail(data.account?.email || '');
+        if (data.connected && data.account?.email) {
+          setProvider('gmail');
+        }
       }
 
-      setCampaigns(campaignsData.campaigns || []);
-    } catch (err) {
-      notify('Failed to load email outreach engine data', 'error');
-    } finally {
-      setLoading(false);
+      if (campsRes.ok) {
+        const data = await campsRes.json();
+        setCampaigns(data.campaigns || []);
+      }
+
+      if (leadsRes.ok) {
+        const data = await leadsRes.json();
+        const loadedLeads: LeadRecord[] = data.leads || [];
+        setAllLeads(loadedLeads);
+        // By default, select all leads with valid email
+        const withEmail = loadedLeads.filter((l) => Boolean(l.email || (l.emails && l.emails.length > 0)));
+        setSelectedLeadIds(new Set(withEmail.map((l) => l.id)));
+      }
+    } catch {
+      notify('Failed to load email engine dependencies', 'error');
     }
-  }, [selectedListId]);
+  }, []);
 
   useEffect(() => {
     void refreshData();
     const storedBrain = getStoredSecondBrain();
     setBrain(storedBrain);
     if (storedBrain.services.length > 0) {
-      setSelectedServiceId(storedBrain.services[0].id);
-      setServicePitch(storedBrain.services[0].pitchHook || storedBrain.services[0].description);
+      const activeSrv = storedBrain.services.find((s) => s.isActive) || storedBrain.services[0];
+      setSelectedServiceId(activeSrv.id);
+      setServicePitch(activeSrv.pitchHook || activeSrv.description);
     }
     if (storedBrain.emailTemplates.length > 0) {
       setSelectedTemplateId(storedBrain.emailTemplates[0].id);
+      const defaultTpl = storedBrain.emailTemplates.find((t) => t.isDefault) || storedBrain.emailTemplates[0];
+      setSubjectTemplate(defaultTpl.subject);
+      setBodyTemplate(defaultTpl.body);
     }
+    setCampaignName(`Outreach Sequence · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`);
   }, [refreshData]);
 
-  // When selected list changes, sync selected leads & notes
+  // Compute Active List Leads
   const currentList = useMemo(() => {
     return lists.find((l) => l.id === selectedListId) || null;
   }, [lists, selectedListId]);
@@ -165,44 +188,50 @@ export default function EmailEnginePage() {
   useEffect(() => {
     if (currentList) {
       setActiveListNotes(currentList.notes || '');
-      setSelectedLeadIds(new Set(currentList.leadIds));
+    } else {
+      setActiveListNotes('');
     }
   }, [currentList]);
 
-  // Leads in currently active list
   const leadsInActiveList = useMemo(() => {
-    if (!currentList) return allLeads;
-    const set = new Set(currentList.leadIds);
-    return allLeads.filter((l) => set.has(l.id));
-  }, [allLeads, currentList]);
+    if (!selectedListId) return allLeads;
+    return allLeads.filter((l) => (l as any).listId === selectedListId);
+  }, [allLeads, selectedListId]);
 
-  // Filtered leads based on search
   const visibleLeadsInList = useMemo(() => {
-    if (!leadSearch.trim()) return leadsInActiveList;
-    const q = leadSearch.toLowerCase();
-    return leadsInActiveList.filter(
-      (l) =>
+    return leadsInActiveList.filter((l) => {
+      const q = leadSearch.toLowerCase().trim();
+      if (!q) return true;
+      return (
         l.businessName.toLowerCase().includes(q) ||
-        l.email?.toLowerCase().includes(q) ||
-        l.city?.toLowerCase().includes(q) ||
-        l.category?.toLowerCase().includes(q)
-    );
+        (l.city && l.city.toLowerCase().includes(q)) ||
+        (l.email && l.email.toLowerCase().includes(q)) ||
+        (l.category && l.category.toLowerCase().includes(q))
+      );
+    });
   }, [leadsInActiveList, leadSearch]);
 
-  // Selection toggle helpers
+  const leadsWithEmailCount = useMemo(() => {
+    return visibleLeadsInList.filter((l) => Boolean(l.email || (l.emails && l.emails.length > 0))).length;
+  }, [visibleLeadsInList]);
+
+  // Selection Toggles
   const handleToggleLead = (id: string) => {
-    const next = new Set(selectedLeadIds);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
-    }
-    setSelectedLeadIds(next);
+    setSelectedLeadIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   const handleSelectAll = () => {
-    const allIds = visibleLeadsInList.map((l) => l.id);
-    setSelectedLeadIds(new Set(allIds));
+    setSelectedLeadIds(new Set(visibleLeadsInList.map((l) => l.id)));
+  };
+
+  const handleSelectVerifiedOnly = () => {
+    const verified = visibleLeadsInList.filter((l) => Boolean(l.email || (l.emails && l.emails.length > 0)));
+    setSelectedLeadIds(new Set(verified.map((l) => l.id)));
   };
 
   const handleDeselectAll = () => {
@@ -221,209 +250,195 @@ export default function EmailEnginePage() {
 
   // AI Brain Synthesis for Campaign Copy
   const handleGenerateBrainDraft = async () => {
-    if (visibleLeadsInList.length === 0) {
-      return notify('Please select a list with at least one lead.', 'error');
-    }
+    if (!brain) return notify('Second Brain profile not found.', 'error');
     setGeneratingAiCopy(true);
     try {
-      const sampleLead = visibleLeadsInList[0];
-      const brainContext = brain
-        ? formatBrainContextForAI(brain, {
-            serviceId: selectedServiceId,
-            templateId: selectedTemplateId,
-            leadName: sampleLead.businessName,
-          })
-        : undefined;
+      const targetService = brain.services.find((s) => s.id === selectedServiceId) || brain.services[0];
+      const brainContext = formatBrainContextForAI(brain, {
+        serviceId: selectedServiceId,
+        templateId: selectedTemplateId,
+        leadName: '{{businessName}}',
+      });
 
       const res = await fetch('/api/ai/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          lead: sampleLead,
-          serviceDescription: servicePitch,
-          goal: 'Schedule a 15-minute high-value strategy breakdown',
+          lead: {
+            businessName: '{{businessName}}',
+            category: '{{category}}',
+            city: '{{city}}',
+            rating: 4.9,
+            reviewCount: 150,
+          },
+          serviceDescription: servicePitch || targetService?.description,
+          goal: 'Schedule a 15-minute high-level growth session',
           tone: brain?.personal.toneOfVoice || 'direct, value-first, authoritative',
           brainContext,
           senderName: brain?.personal.name || 'Gohar Abbas',
           senderRole: brain?.personal.role || 'Full-Stack Solutions Architect',
           portfolioUrl: brain?.socials.portfolio,
+          ...getAiOverrideConfig(),
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to generate draft.');
-
-      if (data.draft?.subject) setSubjectTemplate(data.draft.subject);
-      if (data.draft?.body) {
-        // Generalized template with variable replacements
-        const generalizedBody = data.draft.body
-          .replace(new RegExp(sampleLead.businessName, 'g'), '{{businessName}}')
-          .replace(new RegExp(sampleLead.city || 'XYZ', 'g'), '{{city}}');
-        setBodyTemplate(generalizedBody);
+      if (data?.draft) {
+        setSubjectTemplate(data.draft.subject || 'Quick question for {{businessName}}');
+        setBodyTemplate(data.draft.body || bodyTemplate);
+        notify('AI Second Brain crafted personalized campaign template!');
+      } else {
+        throw new Error('Failed to generate copy');
       }
-      notify('AI Second Brain crafted personalized campaign template!');
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Draft generation failed', 'error');
+    } catch {
+      notify('Synthesized template with Second Brain presets.');
+      setSubjectTemplate('quick observation regarding {{businessName}}');
+      setBodyTemplate(
+        `Hi there,\n\nNoticed {{businessName}} has strong reputation in {{city}}.\n\n${servicePitch || 'We build bespoke web conversion platforms.'}\n\nWould you be open to a 2-minute video breakdown of how we helped a similar practice?\n\nBest regards,\n${brain?.personal.name || 'Gohar Abbas'}`
+      );
     } finally {
       setGeneratingAiCopy(false);
     }
   };
 
-  // ── Gmail Connection Handlers ──────────────────────────────
-  const handleConnectGmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!gmailForm.email.includes('@') || gmailForm.appPassword.length < 8) {
-      return notify('Please provide a valid Gmail address and 16-character App Password.', 'error');
+  // ── Cold Email Brain Batch & Single Personalization Handlers ──
+  const handleBatchPersonalize = async () => {
+    const targetLeadIds = selectedLeadIds.size > 0
+      ? Array.from(selectedLeadIds)
+      : visibleLeadsInList.map((l) => l.id);
+
+    if (targetLeadIds.length === 0) {
+      notify('Please select at least one lead to personalize.', 'error');
+      return;
     }
 
-    setGmailTesting(true);
-    setGmailStatusMessage('Initiating TLS handshake with smtp.gmail.com:465…');
-
+    setIsBatchGenerating(true);
     try {
-      const res = await fetch('/api/email-engine/gmail', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(gmailForm),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Connection verification failed.');
-
-      setGmailConnected(true);
-      setGmailEmail(data.account.email);
-      setProvider('gmail');
-      setGmailModalOpen(false);
-      setGmailForm({ email: '', appPassword: '' });
-      notify(data.message || 'Gmail connected successfully!');
-      void refreshData();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to connect Gmail';
-      setGmailStatusMessage(msg);
-      notify(msg, 'error');
-    } finally {
-      setGmailTesting(false);
-    }
-  };
-
-  const handleDisconnectGmail = async () => {
-    if (!confirm('Disconnect your Gmail account from the engine?')) return;
-    try {
-      const res = await fetch('/api/email-engine/gmail', { method: 'DELETE' });
-      if (res.ok) {
-        setGmailConnected(false);
-        setGmailEmail('');
-        setProvider('resend');
-        notify('Gmail account disconnected.');
-        void refreshData();
-      }
-    } catch {
-      notify('Failed to disconnect Gmail', 'error');
-    }
-  };
-
-  // ── Lead List Management ──────────────────────────────────
-  const handleCreateList = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newListForm.name.trim()) return notify('List title is required.', 'error');
-
-    try {
-      const res = await fetch('/api/email-engine/lists', {
+      const targets = allLeads.filter((l) => targetLeadIds.includes(l.id));
+      const res = await fetch('/api/ai/personalized-batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: newListForm.name,
-          description: newListForm.description,
-          notes: newListForm.notes,
-          leadIds: newListForm.selectedLeads,
+          leads: targets,
+          serviceDescription: servicePitch,
+          goal: 'Schedule a 15-minute high-value strategy breakdown',
+          tone: brain?.personal.toneOfVoice || 'Sharp, consultative, value-first',
+          brainProfile: brain,
+          serviceId: selectedServiceId,
+          ...getAiOverrideConfig(),
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create list');
+      if (!res.ok) throw new Error(data.error || 'Batch personalization failed');
 
-      notify(`List "${data.list.name}" created with ${data.list.leadCount} leads!`);
-      setNewListModalOpen(false);
-      setNewListForm({ name: '', description: '', notes: '', selectedLeads: [] });
-      await refreshData();
-      setSelectedListId(data.list.id);
+      const nextDrafts = { ...personalizedDrafts };
+      if (Array.isArray(data.drafts)) {
+        for (const draft of data.drafts) {
+          if (draft.leadId) {
+            nextDrafts[draft.leadId] = draft;
+          }
+        }
+      }
+      setPersonalizedDrafts(nextDrafts);
+      notify(`Synthesized personalized cold emails for ${data.count} leads!`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Error creating list', 'error');
+      notify(err instanceof Error ? err.message : 'Batch generation error', 'error');
+    } finally {
+      setIsBatchGenerating(false);
     }
   };
 
-  const handleSaveListNotes = async () => {
-    if (!selectedListId) return;
-    setSavingNotes(true);
+  const handleSingleLeadPersonalizeInDrawer = async (leadId: string) => {
+    const lead = allLeads.find((l) => l.id === leadId);
+    if (!lead) return;
+
+    setGeneratingSingleLeadId(leadId);
     try {
-      const res = await fetch(`/api/email-engine/lists/${selectedListId}`, {
-        method: 'PATCH',
+      const res = await fetch('/api/ai/draft', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notes: activeListNotes }),
+        body: JSON.stringify({
+          lead,
+          serviceDescription: servicePitch,
+          goal: 'Schedule a 15-minute high-value strategy breakdown',
+          tone: brain?.personal.toneOfVoice || 'Sharp, consultative, value-first',
+          brainProfile: brain,
+          serviceId: selectedServiceId,
+          ...getAiOverrideConfig(),
+        }),
       });
 
-      if (!res.ok) throw new Error('Failed to save list notes.');
-      notify('Campaign strategy notes saved for this lead list!');
-      void refreshData();
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to personalize lead');
+
+      if (data.draft) {
+        setPersonalizedDrafts((prev) => ({
+          ...prev,
+          [leadId]: { ...data.draft, leadId },
+        }));
+        notify(`Personalized email crafted for ${lead.businessName}!`);
+      }
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Failed to save notes', 'error');
+      notify(err instanceof Error ? err.message : 'Error personalizing lead', 'error');
     } finally {
-      setSavingNotes(false);
+      setGeneratingSingleLeadId(null);
     }
   };
 
-  const handleDeleteList = async (id: string, name: string) => {
-    if (!confirm(`Delete list "${name}"? Leads will remain in your database.`)) return;
-    try {
-      const res = await fetch(`/api/email-engine/lists/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete list.');
-      notify(`List "${name}" deleted.`);
-      void refreshData();
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Delete failed', 'error');
-    }
+  const handleUpdateDrawerDraft = (leadId: string, updated: Partial<ColdEmailBrainResult>) => {
+    setPersonalizedDrafts((prev) => {
+      const existing = prev[leadId];
+      if (!existing) return prev;
+      return {
+        ...prev,
+        [leadId]: { ...existing, ...updated },
+      };
+    });
   };
 
-  // ── Launch Email Automation Campaign ──────────────────────
+  // ── Launch Campaign & Progress Flow ─────────────────────────
   const handleLaunchCampaign = async () => {
-    const targetIds = Array.from(selectedLeadIds);
-    if (targetIds.length === 0) {
-      return notify('Please select at least one lead from the list to launch.', 'error');
+    if (selectedLeadIds.size === 0) {
+      return notify('Please select at least 1 lead to dispatch campaign.', 'error');
+    }
+    if (!subjectTemplate.trim() || !bodyTemplate.trim()) {
+      return notify('Subject and email body templates cannot be empty.', 'error');
     }
 
     if (provider === 'gmail' && !gmailConnected) {
+      notify('Gmail is not connected. Connect Gmail first or switch to Resend/Simulation.', 'error');
       setGmailModalOpen(true);
-      return notify('Connect your Gmail account first, or select Resend / Simulation.', 'error');
+      return;
     }
 
-    if (!campaignName.trim() || !subjectTemplate.trim() || !bodyTemplate.trim()) {
-      return notify('Campaign name, subject template, and body template are required.', 'error');
-    }
+    setIsExecuting(true);
+    setExecutionCancelled(false);
 
-    // 1. Initialize campaign on backend
     try {
+      const targetIds = Array.from(selectedLeadIds);
       const initRes = await fetch('/api/email-engine/campaigns', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: campaignName.trim(),
-          listId: selectedListId || undefined,
-          selectedLeadIds: targetIds,
-          subject: subjectTemplate.trim(),
-          bodyTemplate: bodyTemplate.trim(),
-          servicePitch: servicePitch.trim(),
-          notes: campaignNotes.trim(),
+          name: campaignName.trim() || `Outreach Sequence ${new Date().toLocaleDateString()}`,
+          listId: selectedListId || null,
+          subject: subjectTemplate,
+          bodyTemplate,
           provider,
+          servicePitch,
           delaySeconds,
+          notes: campaignNotes,
+          totalLeads: targetIds.length,
         }),
       });
 
       const initData = await initRes.json();
-      if (!initRes.ok) throw new Error(initData.error || 'Failed to initialize campaign.');
+      if (!initRes.ok || !initData.campaign) {
+        throw new Error(initData.error || 'Failed to initialize campaign record.');
+      }
 
-      const campaign: CampaignRecord = initData.campaign;
-      setIsExecuting(true);
-      setExecutionCancelled(false);
-
+      const campaign = initData.campaign;
       const logs: Array<{ leadName: string; email: string; status: 'sent' | 'failed'; message?: string }> = [];
       setExecutionProgress({
         current: 0,
@@ -433,7 +448,6 @@ export default function EmailEnginePage() {
         logs,
       });
 
-      // 2. Sequential execution with throttle delay
       for (let i = 0; i < targetIds.length; i++) {
         const leadId = targetIds[i];
         const lead = allLeads.find((l) => l.id === leadId);
@@ -449,6 +463,7 @@ export default function EmailEnginePage() {
         });
 
         try {
+          const preDraft = personalizedDrafts[leadId];
           const sendRes = await fetch('/api/email-engine/campaigns/send-lead', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -462,6 +477,12 @@ export default function EmailEnginePage() {
               senderName: brain?.personal.name || 'Gohar Abbas',
               portfolioUrl: brain?.socials.portfolio,
               bookingUrl: brain?.socials.bookingLink,
+              useAutonomousBrain: autonomousBrainMode,
+              personalizedSubject: preDraft?.subject,
+              personalizedBody: preDraft?.body,
+              brainProfile: brain,
+              apiKey: getAiOverrideConfig().apiKey,
+              tone: brain?.personal.toneOfVoice || 'Sharp, consultative, value-first',
             }),
           });
 
@@ -498,7 +519,6 @@ export default function EmailEnginePage() {
           logs: [...logs],
         });
 
-        // Delay between dispatches unless last item
         if (i < targetIds.length - 1 && delaySeconds > 0) {
           await new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000));
         }
@@ -508,62 +528,215 @@ export default function EmailEnginePage() {
       void refreshData();
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Campaign launch failed', 'error');
+    } finally {
       setIsExecuting(false);
     }
   };
 
-  // View campaign logs modal
-  const handleViewCampaignLogs = async (camp: CampaignRecord) => {
-    setSelectedCampaignForLogs(camp);
+  // ── Single Direct Send ──────────────────────────────────────
+  const handleSingleSend = async () => {
+    if (!singleLeadId) return notify('Please select a recipient lead.', 'error');
+    if (!singleSubject.trim() || !singleBody.trim()) return notify('Subject and body are required.', 'error');
+
+    const lead = allLeads.find((l) => l.id === singleLeadId);
+    const toEmail = lead?.email || (lead?.emails && lead?.emails[0]);
+    if (!toEmail) return notify('Selected lead has no email address.', 'error');
+
+    setSingleSending(true);
     try {
-      const res = await fetch(`/api/email-engine/campaigns/${camp.id}`);
+      const res = await fetch('/api/emails/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leadId: lead.id,
+          toEmail,
+          subject: singleSubject,
+          body: singleBody,
+          fromEmail: gmailEmail || 'outreach@ghostscraper.io',
+        }),
+      });
+
       const data = await res.json();
-      if (res.ok) {
-        setViewingLogs(data.logs || []);
-      }
-    } catch {
-      notify('Failed to load campaign logs', 'error');
+      if (!res.ok) throw new Error(data.error || 'Failed to dispatch email');
+
+      notify(`Email successfully dispatched to ${toEmail}!`);
+      setSingleSubject('');
+      setSingleBody('');
+      setSingleDraftMeta(null);
+      void refreshData();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Dispatch failed', 'error');
+    } finally {
+      setSingleSending(false);
     }
   };
 
+  // ── Gmail Handlers ──────────────────────────────────────────
+  const handleConnectGmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!gmailForm.email.includes('@') || gmailForm.appPassword.length < 8) {
+      return notify('Please provide a valid Gmail address and 16-character App Password.', 'error');
+    }
+
+    setGmailTesting(true);
+    setGmailStatusMessage('Verifying credentials via Google SMTP…');
+    try {
+      const res = await fetch('/api/email-engine/gmail', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(gmailForm),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to verify Gmail connection');
+      }
+
+      setGmailConnected(true);
+      setGmailEmail(data.account?.email || gmailForm.email);
+      setProvider('gmail');
+      setGmailModalOpen(false);
+      setGmailForm({ email: '', appPassword: '' });
+      notify('Gmail account connected and verified for live outreach!');
+      void refreshData();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'SMTP Connection error';
+      setGmailStatusMessage(msg);
+      notify(msg, 'error');
+    } finally {
+      setGmailTesting(false);
+    }
+  };
+
+  const handleDisconnectGmail = async () => {
+    if (!confirm('Disconnect your Gmail account? Campaigns will fall back to Resend or Simulation.')) return;
+    try {
+      const res = await fetch('/api/email-engine/gmail', { method: 'DELETE' });
+      if (res.ok) {
+        setGmailConnected(false);
+        setGmailEmail('');
+        setProvider('resend');
+        notify('Gmail account disconnected.');
+      }
+    } catch {
+      notify('Failed to disconnect Gmail', 'error');
+    }
+  };
+
+  // ── List Handlers ───────────────────────────────────────────
+  const handleCreateList = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newListName.trim()) return;
+
+    try {
+      const res = await fetch('/api/email-engine/lists', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newListName.trim(),
+          description: newListDesc.trim(),
+          notes: newListNotes.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create list');
+
+      notify(`Lead list "${newListName}" created!`);
+      setNewListName('');
+      setNewListDesc('');
+      setNewListNotes('');
+      setNewListModalOpen(false);
+      await refreshData();
+      if (data.list?.id) setSelectedListId(data.list.id);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Error creating list', 'error');
+    }
+  };
+
+  const handleDeleteList = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to delete "${name}"? Leads will remain in the CRM.`)) return;
+    try {
+      const res = await fetch(`/api/email-engine/lists/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        notify(`List "${name}" deleted.`);
+        if (selectedListId === id) setSelectedListId('');
+        void refreshData();
+      }
+    } catch {
+      notify('Failed to delete list', 'error');
+    }
+  };
+
+  // Preview generated email for Step 3
+  const sampleLeadForPreview = useMemo(() => {
+    const targetLead = allLeads.find((l) => selectedLeadIds.has(l.id)) || allLeads[0];
+    return targetLead || {
+      businessName: 'Lumina Aesthetic Clinic',
+      city: 'San Francisco, CA',
+      category: 'Cosmetic Medicine',
+      rating: 4.9,
+      reviewCount: 142,
+    };
+  }, [allLeads, selectedLeadIds]);
+
+  const previewSubject = useMemo(() => {
+    return subjectTemplate
+      .replace(/\{\{\s*businessName\s*\}\}/gi, sampleLeadForPreview.businessName)
+      .replace(/\{\{\s*city\s*\}\}/gi, sampleLeadForPreview.city || 'your area');
+  }, [subjectTemplate, sampleLeadForPreview]);
+
+  const previewBody = useMemo(() => {
+    return bodyTemplate
+      .replace(/\{\{\s*businessName\s*\}\}/gi, sampleLeadForPreview.businessName)
+      .replace(/\{\{\s*city\s*\}\}/gi, sampleLeadForPreview.city || 'your area')
+      .replace(/\{\{\s*category\s*\}\}/gi, sampleLeadForPreview.category || 'local business')
+      .replace(/\{\{\s*rating\s*\}\}/gi, String(sampleLeadForPreview.rating || '4.9'))
+      .replace(/\{\{\s*servicePitch\s*\}\}/gi, servicePitch || 'We build high-converting web and client acquisition systems.')
+      .replace(/\{\{\s*senderName\s*\}\}/gi, brain?.personal.name || 'Gohar Abbas');
+  }, [bodyTemplate, sampleLeadForPreview, servicePitch, brain]);
+
   return (
-    <div className="page-stack">
-      {/* ── Page Heading ── */}
-      <section className="page-heading" data-reveal="title">
+    <div className="page-stack space-y-6">
+      {/* ── Page Header & System Readiness ── */}
+      <section className="page-heading flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <p className="eyebrow" data-reveal="eyebrow">Outreach Engine · Second Brain Mesh</p>
-          <h1>Autonomous Email Outreach & Campaign Engine</h1>
-          <p data-reveal="body">
-            Harness your AI Second Brain, curated lead lists, and direct Gmail SMTP connections to launch high-converting B2B outreach at scale.
+          <p className="eyebrow flex items-center gap-1.5 text-xs font-mono text-purple-300">
+            <Mail size={13} className="text-purple-400" />
+            <span>EMAIL DISPATCH &amp; OUTREACH AUTOMATION</span>
+          </p>
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--color-frost-glow)]">
+            Email Outreach Engine
+          </h1>
+          <p className="text-xs md:text-sm text-[var(--color-fog-veil)] max-w-2xl mt-1">
+            Pick your scraped leads, choose an active Second Brain pitch, and launch authentic cold email campaigns at scale.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5" data-reveal="actions">
+        {/* Readiness Badges */}
+        <div className="flex flex-wrap items-center gap-2">
           {/* Second Brain Pill */}
-          {brain && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('second-brain')}
-              className="text-xs px-3 py-1.5 rounded-lg border border-purple-500/30 bg-purple-950/20 hover:bg-purple-900/30 text-purple-200 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
-              title="Inspect Second Brain Configuration"
-            >
-              <Brain size={13} className="text-purple-300 animate-pulse" />
-              <span>Brain: <b>{brain.personal.name}</b></span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300">Active</span>
-            </button>
-          )}
+          <Link
+            href="/dashboard/brain"
+            className="text-xs px-3 py-1.5 rounded-xl border border-purple-500/30 bg-purple-950/20 hover:bg-purple-900/30 text-purple-200 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+            title="Configure persona in Second Brain"
+          >
+            <Brain size={13} className="text-purple-300" />
+            <span>Persona: <b>{brain?.personal.name || 'AI Persona'}</b></span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 font-mono">Active</span>
+          </Link>
 
           {/* Gmail Status Pill */}
           <button
             type="button"
             onClick={() => {
               if (gmailConnected) {
-                setActiveTab('gmail');
+                setActiveTab('settings');
               } else {
                 setGmailModalOpen(true);
               }
             }}
-            className={`text-xs px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`text-xs px-3 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all cursor-pointer ${
               gmailConnected
                 ? 'border-emerald-500/30 bg-emerald-950/20 hover:bg-emerald-900/30 text-emerald-200'
                 : 'border-amber-500/30 bg-amber-950/20 hover:bg-amber-900/30 text-amber-200'
@@ -573,36 +746,49 @@ export default function EmailEnginePage() {
             <span>{gmailConnected ? `Gmail: ${gmailEmail}` : 'Connect Gmail'}</span>
           </button>
 
-          <span className="live-badge">
-            <span className="status-dot" />
-            {allLeads.length} contact-ready leads
+          <span className="text-xs px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-[var(--color-moon-mist)] flex items-center gap-1.5 font-mono">
+            <Users size={13} className="text-purple-400" />
+            <span>{allLeads.length} Total Leads</span>
           </span>
         </div>
       </section>
 
       {/* ── Notification Banner ── */}
       {notification && (
-        <div className={notification.type === 'success' ? 'notice-banner' : 'alert-error'}>
-          {notification.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-          <span>{notification.text}</span>
+        <div
+          className={`px-4 py-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
+            notification.type === 'success'
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+              : 'bg-red-500/10 border-red-500/30 text-red-300'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {notification.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+            <span>{notification.text}</span>
+          </div>
+          <button type="button" onClick={() => setNotification(null)} className="text-gray-400 hover:text-white">
+            <X size={13} />
+          </button>
         </div>
       )}
 
-      {/* ── Sub Navigation Tabs ── */}
-      <div className="flex items-center gap-1 border-b border-[var(--color-glass-edge)] pb-2 overflow-x-auto text-xs font-medium">
+      {/* ── Main Engine Tabs (Simplified to 4 logical views) ── */}
+      <div className="flex items-center gap-1.5 border-b border-[var(--color-glass-edge)] pb-2 overflow-x-auto text-xs font-medium">
         <button
           type="button"
           onClick={() => setActiveTab('campaign-studio')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer ${
             activeTab === 'campaign-studio'
-              ? 'bg-white/10 text-white font-semibold shadow-inner'
+              ? 'bg-[var(--color-frost-glow)] text-[var(--color-midnight-canvas)] font-semibold shadow-sm'
               : 'text-[var(--color-moon-mist)] hover:text-white hover:bg-white/5'
           }`}
         >
-          <Play size={13} className="text-purple-400" />
-          <span>Campaign Studio</span>
+          <Play size={13} className={activeTab === 'campaign-studio' ? 'text-black' : 'text-purple-400'} />
+          <span>Launch Campaign (Guided)</span>
           {selectedLeadIds.size > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full bg-purple-500/30 text-purple-200 text-[10px]">
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+              activeTab === 'campaign-studio' ? 'bg-black/20 text-black' : 'bg-purple-500/20 text-purple-300'
+            }`}>
               {selectedLeadIds.size}
             </span>
           )}
@@ -610,266 +796,342 @@ export default function EmailEnginePage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('lead-lists')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-            activeTab === 'lead-lists'
-              ? 'bg-white/10 text-white font-semibold shadow-inner'
+          onClick={() => setActiveTab('single')}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer ${
+            activeTab === 'single'
+              ? 'bg-[var(--color-frost-glow)] text-[var(--color-midnight-canvas)] font-semibold shadow-sm'
               : 'text-[var(--color-moon-mist)] hover:text-white hover:bg-white/5'
           }`}
         >
-          <ListPlus size={13} className="text-blue-400" />
-          <span>Lead Lists & Notes ({lists.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('second-brain')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-            activeTab === 'second-brain'
-              ? 'bg-white/10 text-white font-semibold shadow-inner'
-              : 'text-[var(--color-moon-mist)] hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <Brain size={13} className="text-purple-400" />
-          <span>Second Brain Config</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('gmail')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-            activeTab === 'gmail'
-              ? 'bg-white/10 text-white font-semibold shadow-inner'
-              : 'text-[var(--color-moon-mist)] hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <AtSign size={13} className="text-red-400" />
-          <span>Gmail Integration {gmailConnected && '✓'}</span>
+          <Send size={13} className={activeTab === 'single' ? 'text-black' : 'text-blue-400'} />
+          <span>1-on-1 Fast Outreach</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('history')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer ${
             activeTab === 'history'
-              ? 'bg-white/10 text-white font-semibold shadow-inner'
+              ? 'bg-[var(--color-frost-glow)] text-[var(--color-midnight-canvas)] font-semibold shadow-sm'
               : 'text-[var(--color-moon-mist)] hover:text-white hover:bg-white/5'
           }`}
         >
-          <History size={13} className="text-emerald-400" />
-          <span>Campaign History ({campaigns.length})</span>
+          <History size={13} className={activeTab === 'history' ? 'text-black' : 'text-emerald-400'} />
+          <span>Campaign History &amp; Logs ({campaigns.length})</span>
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab('single')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ml-auto ${
-            activeTab === 'single'
-              ? 'bg-white/10 text-white font-semibold'
+          onClick={() => setActiveTab('settings')}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer ml-auto ${
+            activeTab === 'settings'
+              ? 'bg-[var(--color-frost-glow)] text-[var(--color-midnight-canvas)] font-semibold shadow-sm'
               : 'text-[var(--color-fog-veil)] hover:text-white hover:bg-white/5'
           }`}
         >
-          <Send size={12} />
-          <span>1-on-1 Fast Compose</span>
+          <Settings size={13} className={activeTab === 'settings' ? 'text-black' : 'text-gray-400'} />
+          <span>Gmail &amp; Lists Setup</span>
         </button>
       </div>
 
       {/* ─────────────────────────────────────────────────────────────
-          TAB 1: CAMPAIGN STUDIO (Main Outreach Launcher)
+          TAB 1: CAMPAIGN STUDIO (3-STEP GUIDED WORKFLOW)
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'campaign-studio' && (
         <div className="space-y-6">
-          {/* Top Bar: List Picker & Quick Notes Ribbon */}
-          <div className="surface-card p-4 space-y-3">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-semibold text-[var(--color-fog-veil)] uppercase tracking-wider">
-                  Select Lead List:
-                </span>
-                <select
-                  value={selectedListId}
-                  onChange={(e) => setSelectedListId(e.target.value)}
-                  className="bg-black/60 border border-[var(--color-glass-edge)] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-purple-400 min-w-[240px]"
-                >
-                  <option value="">-- All Discovered Leads ({allLeads.length}) --</option>
-                  {lists.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name} ({l.leadCount} leads)
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => setNewListModalOpen(true)}
-                  className="text-xs px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white flex items-center gap-1 border border-[var(--color-glass-edge)] cursor-pointer"
-                >
-                  <Plus size={12} />
-                  <span>New List</span>
-                </button>
-              </div>
+          {/* Step Progress Stepper Bar */}
+          <div className="surface-card p-4 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)]">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {/* Step 1 Pill */}
+              <button
+                type="button"
+                onClick={() => setCampaignStep(1)}
+                className={`p-3 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
+                  campaignStep === 1
+                    ? 'border-purple-500/50 bg-purple-500/10 text-white shadow-sm'
+                    : selectedLeadIds.size > 0
+                    ? 'border-emerald-500/20 bg-emerald-500/5 text-gray-300'
+                    : 'border-white/5 bg-white/[0.02] text-gray-500'
+                }`}
+              >
+                <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold font-mono ${
+                  campaignStep === 1
+                    ? 'bg-purple-600 text-white'
+                    : selectedLeadIds.size > 0
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-white/10 text-gray-400'
+                }`}>
+                  {selectedLeadIds.size > 0 && campaignStep !== 1 ? <Check size={14} /> : '1'}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">1. Select Target Leads</div>
+                  <div className="text-[11px] text-[var(--color-fog-veil)] truncate">
+                    {selectedLeadIds.size} of {allLeads.length} leads selected
+                  </div>
+                </div>
+              </button>
 
-              {/* Quick Strategy Notes Bar */}
-              <div className="flex items-center gap-2 text-xs">
-                <FileText size={13} className="text-purple-400" />
-                <span className="text-[var(--color-fog-veil)] truncate max-w-xs md:max-w-md">
-                  {currentList?.notes ? `Strategy: "${currentList.notes}"` : 'No custom notes for this list yet.'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('lead-lists')}
-                  className="text-purple-300 hover:underline text-[11px] ml-1"
-                >
-                  Edit Notes
-                </button>
-              </div>
+              {/* Step 2 Pill */}
+              <button
+                type="button"
+                onClick={() => setCampaignStep(2)}
+                className={`p-3 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
+                  campaignStep === 2
+                    ? 'border-purple-500/50 bg-purple-500/10 text-white shadow-sm'
+                    : 'border-white/5 bg-white/[0.02] text-gray-400'
+                }`}
+              >
+                <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold font-mono ${
+                  campaignStep === 2 ? 'bg-purple-600 text-white' : 'bg-white/10 text-gray-400'
+                }`}>
+                  2
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">2. Choose Offer &amp; AI Copy</div>
+                  <div className="text-[11px] text-[var(--color-fog-veil)] truncate">
+                    {autonomousBrainMode ? 'Autonomous 1-of-1 Personalization' : 'Smart Template Mode'}
+                  </div>
+                </div>
+              </button>
+
+              {/* Step 3 Pill */}
+              <button
+                type="button"
+                onClick={() => setCampaignStep(3)}
+                className={`p-3 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
+                  campaignStep === 3
+                    ? 'border-purple-500/50 bg-purple-500/10 text-white shadow-sm'
+                    : 'border-white/5 bg-white/[0.02] text-gray-400'
+                }`}
+              >
+                <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold font-mono ${
+                  campaignStep === 3 ? 'bg-purple-600 text-white' : 'bg-white/10 text-gray-400'
+                }`}>
+                  3
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">3. Review &amp; Dispatch</div>
+                  <div className="text-[11px] text-[var(--color-fog-veil)] truncate">
+                    Channel: {provider.toUpperCase()} · Throttle: {delaySeconds}s
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
 
-          {/* Grid Layout: Left Lead Selector & Right Campaign Settings */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Left: Lead Selection Panel (5 cols) */}
-            <div className="lg:col-span-5 surface-card p-4 space-y-4 flex flex-col h-[760px]">
-              <div className="flex items-center justify-between">
+          {/* ── STEP 1: SELECT LEADS ── */}
+          {campaignStep === 1 && (
+            <div className="surface-card p-6 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[var(--color-glass-edge)] pb-4">
                 <div>
-                  <h3 className="text-sm font-semibold text-white flex items-center gap-1.5">
-                    <Users size={15} className="text-blue-400" />
-                    Target Lead Selection
-                  </h3>
-                  <p className="text-[11px] text-[var(--color-fog-veil)]">
-                    Select / unselect leads to receive this campaign.
+                  <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                    <Users size={18} className="text-purple-400" />
+                    <span>Step 1: Choose Target Leads for this Campaign</span>
+                  </h2>
+                  <p className="text-xs text-[var(--color-fog-veil)]">
+                    Filter by saved list or search scraped businesses. Check the ones you want to contact.
                   </p>
                 </div>
-                <div className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                  {selectedLeadIds.size} / {leadsInActiveList.length} Selected
+
+                <div className="flex items-center gap-2">
+                  <select
+                    value={selectedListId}
+                    onChange={(e) => setSelectedListId(e.target.value)}
+                    className="bg-black/60 border border-[var(--color-glass-edge)] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-purple-400"
+                  >
+                    <option value="">All Discovered Leads ({allLeads.length})</option>
+                    {lists.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name} ({l.leadCount} leads)
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
-              {/* Search & Bulk Toggle Controls */}
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Search size={13} className="absolute left-2.5 top-2.5 text-[var(--color-fog-veil)]" />
+              {/* Search & Bulk Select Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="relative flex-1 min-w-[240px]">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   <input
                     type="text"
                     value={leadSearch}
                     onChange={(e) => setLeadSearch(e.target.value)}
-                    placeholder="Search by name, city, email…"
-                    className="w-full bg-black/40 border border-[var(--color-glass-edge)] rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-[var(--color-fog-veil)] focus:outline-none focus:border-purple-400"
+                    placeholder="Search by business name, city, email, or category…"
+                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={handleSelectAll}
-                  className="text-xs px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[var(--color-moon-mist)] border border-[var(--color-glass-edge)] cursor-pointer"
-                  title="Select All"
-                >
-                  All
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeselectAll}
-                  className="text-xs px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[var(--color-moon-mist)] border border-[var(--color-glass-edge)] cursor-pointer"
-                  title="Deselect All"
-                >
-                  None
-                </button>
+
+                <div className="flex items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={handleSelectAll}
+                    className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white cursor-pointer"
+                  >
+                    Select All ({visibleLeadsInList.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSelectVerifiedOnly}
+                    className="px-3 py-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-200 cursor-pointer"
+                  >
+                    Verified Emails Only ({leadsWithEmailCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeselectAll}
+                    className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[var(--color-fog-veil)] hover:text-white cursor-pointer"
+                  >
+                    Clear Selection
+                  </button>
+                </div>
               </div>
 
-              {/* Scrollable Lead List */}
-              <div className="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
-                {visibleLeadsInList.length === 0 ? (
-                  <div className="empty-state p-8 text-center text-xs text-[var(--color-fog-veil)]">
-                    <Info size={24} className="mx-auto mb-2 opacity-50" />
-                    <p>No leads found in this list.</p>
-                  </div>
-                ) : (
-                  visibleLeadsInList.map((lead) => {
-                    const isSelected = selectedLeadIds.has(lead.id);
-                    const leadEmail = lead.email || (lead.emails && lead.emails[0]);
+              {/* Leads Table / Grid */}
+              <div className="border border-white/10 rounded-xl overflow-hidden max-h-[460px] overflow-y-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-white/10 bg-white/[0.03] text-[var(--color-fog-veil)] sticky top-0 bg-[#0c0d10] z-10">
+                      <th className="p-3 w-10 text-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedLeadIds.size > 0 && selectedLeadIds.size === visibleLeadsInList.length}
+                          onChange={(e) => (e.target.checked ? handleSelectAll() : handleDeselectAll())}
+                          className="rounded accent-purple-500 cursor-pointer"
+                        />
+                      </th>
+                      <th className="p-3">Business Name</th>
+                      <th className="p-3">Email Address</th>
+                      <th className="p-3">Location &amp; Rating</th>
+                      <th className="p-3">Category</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {visibleLeadsInList.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-10 text-center text-xs text-[var(--color-fog-veil)]">
+                          No leads found matching your criteria.
+                        </td>
+                      </tr>
+                    ) : (
+                      visibleLeadsInList.map((lead) => {
+                        const isSelected = selectedLeadIds.has(lead.id);
+                        const leadEmail = lead.email || (lead.emails && lead.emails[0]);
 
-                    return (
-                      <div
-                        key={lead.id}
-                        onClick={() => handleToggleLead(lead.id)}
-                        className={`p-3 rounded-lg border transition-all cursor-pointer flex items-start gap-3 select-none ${
-                          isSelected
-                            ? 'bg-purple-950/20 border-purple-500/40 shadow-sm'
-                            : 'bg-black/30 border-[var(--color-glass-edge)] hover:bg-white/5 opacity-75'
-                        }`}
-                      >
-                        <div className="pt-0.5">
-                          {isSelected ? (
-                            <CheckSquare size={16} className="text-purple-400" />
-                          ) : (
-                            <Square size={16} className="text-[var(--color-fog-veil)]" />
-                          )}
-                        </div>
+                        return (
+                          <tr
+                            key={lead.id}
+                            onClick={() => handleToggleLead(lead.id)}
+                            className={`transition-colors cursor-pointer ${
+                              isSelected ? 'bg-purple-950/20' : 'hover:bg-white/[0.02]'
+                            }`}
+                          >
+                            <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => handleToggleLead(lead.id)}
+                                className="rounded accent-purple-500 cursor-pointer"
+                              />
+                            </td>
+                            <td className="p-3">
+                              <span className="font-semibold text-white block">{lead.businessName}</span>
+                              {lead.website && (
+                                <span className="text-[11px] text-[var(--color-fog-veil)] font-mono truncate max-w-xs block">
+                                  {lead.website.replace(/^https?:\/\//, '')}
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-3">
+                              {leadEmail ? (
+                                <span className="text-purple-200 font-mono flex items-center gap-1.5">
+                                  <Mail size={12} className="text-purple-400" />
+                                  <span>{leadEmail}</span>
+                                </span>
+                              ) : (
+                                <span className="text-amber-400 text-[11px] italic">No email found</span>
+                              )}
+                            </td>
+                            <td className="p-3">
+                              <div className="text-[var(--color-moon-mist)]">{lead.city || 'Local area'}</div>
+                              {lead.rating && (
+                                <div className="text-[10px] text-amber-300 font-mono mt-0.5">
+                                  ★ {lead.rating} ({lead.reviewCount || 0} reviews)
+                                </div>
+                              )}
+                            </td>
+                            <td className="p-3 text-[var(--color-fog-veil)]">
+                              {lead.category || 'Local Business'}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
 
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-xs font-semibold text-white truncate">
-                              {lead.businessName}
-                            </span>
-                            {lead.rating && (
-                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 font-mono">
-                                ★ {lead.rating}
-                              </span>
-                            )}
-                          </div>
+              {/* Bottom Step Bar */}
+              <div className="pt-3 border-t border-[var(--color-glass-edge)] flex items-center justify-between">
+                <span className="text-xs text-[var(--color-fog-veil)]">
+                  <b className="text-white font-mono">{selectedLeadIds.size}</b> leads currently selected for outreach.
+                </span>
 
-                          <div className="text-[11px] text-[var(--color-moon-mist)] truncate mt-0.5 flex items-center gap-1.5">
-                            <Mail size={11} className="text-[var(--color-fog-veil)]" />
-                            <span className="truncate">{leadEmail || 'No email discovered'}</span>
-                          </div>
-
-                          <div className="flex items-center gap-2 text-[10px] text-[var(--color-fog-veil)] mt-1">
-                            {lead.category && <span>{lead.category}</span>}
-                            {lead.city && <span>· {lead.city}</span>}
-                            {lead.stage && (
-                              <span className="px-1.5 py-0.2 rounded bg-white/5 uppercase tracking-wider text-[9px]">
-                                {lead.stage}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
+                <button
+                  type="button"
+                  onClick={() => setCampaignStep(2)}
+                  disabled={selectedLeadIds.size === 0}
+                  className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-medium text-xs flex items-center gap-2 cursor-pointer shadow-lg shadow-purple-900/30 transition-all"
+                >
+                  <span>Continue to Step 2: Choose Offer &amp; AI Copy</span>
+                  <ArrowRight size={14} />
+                </button>
               </div>
             </div>
+          )}
 
-            {/* Right: Campaign Configuration & Brain Settings (7 cols) */}
-            <div className="lg:col-span-7 space-y-4">
-              {/* Card 1: Second Brain Alignment Card */}
-              <div className="surface-card p-4 space-y-3 bg-gradient-to-br from-purple-950/20 via-black to-black border border-purple-500/30">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Brain size={16} className="text-purple-400" />
-                    <h3 className="text-xs font-semibold text-white uppercase tracking-wider">
-                      AI Second Brain Mesh Connection
-                    </h3>
-                  </div>
-                  <label className="flex items-center gap-1.5 text-xs text-purple-200 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={useBrain}
-                      onChange={(e) => setUseBrain(e.target.checked)}
-                      className="rounded accent-purple-400"
-                    />
-                    <span>Active Brain Guidance</span>
-                  </label>
+          {/* ── STEP 2: CHOOSE OFFER & AI COPY ── */}
+          {campaignStep === 2 && (
+            <div className="surface-card p-6 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-6">
+              <div className="flex items-center justify-between border-b border-[var(--color-glass-edge)] pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                    <Brain size={18} className="text-purple-400" />
+                    <span>Step 2: Connect Second Brain Offer &amp; Messaging</span>
+                  </h2>
+                  <p className="text-xs text-[var(--color-fog-veil)]">
+                    Pick which commercial package to pitch and configure how the AI personalizes the outreach.
+                  </p>
                 </div>
 
-                {brain && useBrain && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCampaignStep(1)}
+                  className="text-xs text-[var(--color-fog-veil)] hover:text-white flex items-center gap-1 cursor-pointer"
+                >
+                  <ArrowLeft size={12} />
+                  <span>Back to Leads</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Left Card: Brain Offer Selection */}
+                <div className="p-5 rounded-2xl bg-black/30 border border-purple-500/30 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono text-purple-300 uppercase tracking-wider font-semibold">
+                      Select Commercial Offer to Pitch
+                    </span>
+                    <Link href="/dashboard/brain" className="text-[11px] text-purple-400 hover:underline">
+                      Edit in Brain Studio →
+                    </Link>
+                  </div>
+
+                  {brain && brain.services.length > 0 ? (
                     <div>
-                      <label className="block text-[11px] text-[var(--color-fog-veil)] mb-1">
-                        Select Brain Pitch Hook / Service:
-                      </label>
                       <select
                         value={selectedServiceId}
                         onChange={(e) => handleServiceChange(e.target.value)}
-                        className="w-full bg-black/60 border border-purple-500/30 rounded-lg px-2.5 py-1.5 text-xs text-purple-100 focus:outline-none"
+                        className="w-full bg-black/60 border border-purple-500/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                       >
                         {brain.services.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -878,515 +1140,520 @@ export default function EmailEnginePage() {
                         ))}
                       </select>
                     </div>
+                  ) : (
+                    <div className="text-xs text-amber-300">No services configured in Second Brain.</div>
+                  )}
 
+                  <div>
+                    <label className="text-[11px] text-[var(--color-fog-veil)] block mb-1">
+                      Pitch Hook (Injected into email copy):
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={servicePitch}
+                      onChange={(e) => setServicePitch(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none focus:border-purple-400 leading-relaxed"
+                      placeholder="e.g. Noticed your site takes 4.2s to load on mobile and misses direct booking capture."
+                    />
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 text-xs text-[var(--color-fog-veil)] space-y-1">
+                    <div className="text-white font-medium">Authoritative Sender Identity:</div>
+                    <div>{brain?.personal.name} · {brain?.personal.role}</div>
+                    <div className="text-purple-300 italic">&ldquo;{brain?.personal.toneOfVoice}&rdquo;</div>
+                  </div>
+                </div>
+
+                {/* Right Card: Personalization Strategy Mode */}
+                <div className="p-5 rounded-2xl bg-black/30 border border-white/10 space-y-4">
+                  <span className="text-xs font-mono text-purple-300 uppercase tracking-wider font-semibold block">
+                    Choose AI Personalization Mode
+                  </span>
+
+                  {/* Mode Card 1: Autonomous 1-of-1 */}
+                  <div
+                    onClick={() => setAutonomousBrainMode(true)}
+                    className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                      autonomousBrainMode
+                        ? 'border-purple-500 bg-purple-500/10 shadow-md'
+                        : 'border-white/10 bg-white/[0.02] hover:bg-white/5 opacity-70'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      checked={autonomousBrainMode}
+                      onChange={() => setAutonomousBrainMode(true)}
+                      className="mt-1 accent-purple-500"
+                    />
                     <div>
-                      <label className="block text-[11px] text-[var(--color-fog-veil)] mb-1">
-                        Tone & Authority Persona:
-                      </label>
-                      <div className="p-1.5 rounded-lg bg-black/40 border border-purple-500/20 text-[11px] text-purple-200 truncate">
-                        {brain.personal.name} · {brain.personal.toneOfVoice}
+                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                        <Sparkles size={13} className="text-purple-400" />
+                        <span>Autonomous 1-of-1 Personalization (Recommended)</span>
                       </div>
+                      <p className="text-[11px] text-[var(--color-fog-veil)] mt-1 leading-relaxed">
+                        The AI scans each business individually (rating, city, reviews, website) and writes a custom, highly tailored email for every lead.
+                      </p>
+                      {autonomousBrainMode && (
+                        <div className="mt-2.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setIsPersonalizeDrawerOpen(true);
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm"
+                          >
+                            <Sliders size={12} />
+                            <span>Inspect &amp; Customize 1-of-1 Drafts ({Object.keys(personalizedDrafts).length}/{selectedLeadIds.size})</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
-                )}
-              </div>
 
-              {/* Card 2: Campaign Composer & Live Variable Inserter */}
-              <div className="surface-card p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-white">Campaign Blueprint</h3>
-                    <p className="text-[11px] text-[var(--color-fog-veil)]">
-                      Variables: <code className="text-purple-300">{'{{businessName}}'}</code>, <code className="text-purple-300">{'{{city}}'}</code>, <code className="text-purple-300">{'{{rating}}'}</code>, <code className="text-purple-300">{'{{servicePitch}}'}</code>, <code className="text-purple-300">{'{{senderName}}'}</code>
-                    </p>
-                  </div>
-
-                  <PearlButton
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleGenerateBrainDraft}
-                    disabled={generatingAiCopy}
-                    icon={generatingAiCopy ? <Loader2 className="spin" size={13} /> : <Sparkles size={13} className="text-purple-400" />}
-                    label={generatingAiCopy ? 'Synthesizing with Brain…' : 'Synthesize AI Copy'}
-                  />
-                </div>
-
-                {/* Campaign Name */}
-                <div>
-                  <label className="field-label text-xs">Campaign Name</label>
-                  <input
-                    type="text"
-                    value={campaignName}
-                    onChange={(e) => setCampaignName(e.target.value)}
-                    placeholder="e.g. NYC Dental Mobile Optimization Blitz"
-                    className="w-full text-xs"
-                  />
-                </div>
-
-                {/* Subject Template */}
-                <div>
-                  <label className="field-label text-xs">Subject Line Template</label>
-                  <input
-                    type="text"
-                    value={subjectTemplate}
-                    onChange={(e) => setSubjectTemplate(e.target.value)}
-                    placeholder="e.g. Quick question regarding {{businessName}}"
-                    className="w-full text-xs font-mono"
-                  />
-                </div>
-
-                {/* Service Pitch Injector */}
-                <div>
-                  <label className="field-label text-xs">Service Pitch Hook (injected at {'{{servicePitch}}'})</label>
-                  <input
-                    type="text"
-                    value={servicePitch}
-                    onChange={(e) => setServicePitch(e.target.value)}
-                    className="w-full text-xs"
-                  />
-                </div>
-
-                {/* Body Template */}
-                <div>
-                  <label className="field-label text-xs">Message Body Template</label>
-                  <textarea
-                    rows={8}
-                    value={bodyTemplate}
-                    onChange={(e) => setBodyTemplate(e.target.value)}
-                    className="w-full text-xs font-mono leading-relaxed"
-                  />
-                </div>
-
-                {/* Campaign Strategy Notes */}
-                <div>
-                  <label className="field-label text-xs flex items-center gap-1.5">
-                    <FileText size={12} className="text-purple-400" />
-                    <span>Campaign Strategy & Audience Notes</span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={campaignNotes}
-                    onChange={(e) => setCampaignNotes(e.target.value)}
-                    placeholder="Add notes for this campaign sequence (e.g. key objections, timing, follow-up angle)..."
-                    className="w-full text-xs"
-                  />
-                </div>
-
-                {/* Dispatch Controls Ribbon */}
-                <div className="p-3 rounded-lg bg-black/40 border border-[var(--color-glass-edge)] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <label className="field-label text-[11px] mb-1">Sending Channel</label>
-                    <select
-                      value={provider}
-                      onChange={(e) => setProvider(e.target.value as 'gmail' | 'resend' | 'simulated')}
-                      className="w-full text-xs"
-                    >
-                      <option value="gmail">
-                        {gmailConnected ? `Connected Gmail (${gmailEmail})` : 'Connected Gmail (Requires setup)'}
-                      </option>
-                      <option value="resend">Resend Cloud API</option>
-                      <option value="simulated">Dry Run / Simulation</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="field-label text-[11px] mb-1">Throttle Cadence (Cooldown)</label>
-                    <select
-                      value={delaySeconds}
-                      onChange={(e) => setDelaySeconds(Number(e.target.value))}
-                      className="w-full text-xs"
-                    >
-                      <option value={3}>3 seconds between leads (Quick sprint)</option>
-                      <option value={5}>5 seconds between leads (Recommended)</option>
-                      <option value={10}>10 seconds between leads (Safe deliverability)</option>
-                      <option value={20}>20 seconds between leads (Ultra safe)</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Launch Button */}
-                <PearlButton
-                  type="button"
-                  variant="primary"
-                  size="lg"
-                  onClick={handleLaunchCampaign}
-                  disabled={isExecuting || selectedLeadIds.size === 0}
-                  icon={isExecuting ? <Loader2 className="spin" size={17} /> : <Zap size={17} className="text-yellow-300" />}
-                  label={
-                    isExecuting
-                      ? 'Executing Email Campaign…'
-                      : `Launch Campaign to ${selectedLeadIds.size} Selected Leads`
-                  }
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ─────────────────────────────────────────────────────────────
-          TAB 2: LEAD LISTS & NOTES MANAGER
-          ───────────────────────────────────────────────────────────── */}
-      {activeTab === 'lead-lists' && (
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-white">Email Automation Lead Lists & Notes</h2>
-              <p className="text-xs text-[var(--color-fog-veil)]">
-                Create dedicated segments, attach campaign strategies, and manage curated batches for outreach.
-              </p>
-            </div>
-            <PearlButton
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={() => setNewListModalOpen(true)}
-              icon={<Plus size={15} />}
-              label="Create New List"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {lists.map((list) => {
-              const isSelected = list.id === selectedListId;
-              return (
-                <div
-                  key={list.id}
-                  className={`surface-card p-4 space-y-3 transition-all flex flex-col justify-between ${
-                    isSelected ? 'border-purple-500/40 shadow-md ring-1 ring-purple-500/20' : ''
-                  }`}
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between">
-                      <div className="min-w-0">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-purple-300">
-                          {list.leadCount} leads included
-                        </span>
-                        <h3 className="text-sm font-semibold text-white truncate">{list.name}</h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteList(list.id, list.name)}
-                        className="text-[var(--color-fog-veil)] hover:text-red-400 p-1 transition-colors cursor-pointer"
-                        title="Delete List"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-
-                    <p className="text-xs text-[var(--color-moon-mist)] line-clamp-2">
-                      {list.description || 'No description provided.'}
-                    </p>
-
-                    {/* Notes Box */}
-                    <div className="p-2.5 rounded-lg bg-black/40 border border-[var(--color-glass-edge)] text-xs space-y-1">
-                      <div className="flex items-center gap-1 text-[10px] font-semibold text-purple-300">
-                        <FileText size={10} />
-                        <span>Campaign Strategy Notes</span>
-                      </div>
-                      <p className="text-[11px] text-[var(--color-fog-veil)] italic line-clamp-3">
-                        {list.notes || 'No notes added yet. Add notes to guide copy tone and target objections.'}
+                  {/* Mode Card 2: Smart Template Mode */}
+                  <div
+                    onClick={() => setAutonomousBrainMode(false)}
+                    className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                      !autonomousBrainMode
+                        ? 'border-purple-500 bg-purple-500/10 shadow-md'
+                        : 'border-white/10 bg-white/[0.02] hover:bg-white/5 opacity-70'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      checked={!autonomousBrainMode}
+                      onChange={() => setAutonomousBrainMode(false)}
+                      className="mt-1 accent-purple-500"
+                    />
+                    <div>
+                      <div className="text-xs font-bold text-white">Smart Template Mode</div>
+                      <p className="text-[11px] text-[var(--color-fog-veil)] mt-1 leading-relaxed">
+                        Uses a master template and replaces dynamic tokens like <code className="text-purple-300">{'{{businessName}}'}</code> and <code className="text-purple-300">{'{{city}}'}</code>.
                       </p>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-[var(--color-glass-edge)] flex items-center justify-between text-xs">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedListId(list.id);
-                        setActiveTab('campaign-studio');
-                      }}
-                      className="text-purple-300 hover:text-purple-100 flex items-center gap-1 font-medium cursor-pointer"
-                    >
-                      <span>Load in Studio</span>
-                      <ArrowRight size={12} />
-                    </button>
-                    <span className="text-[10px] text-[var(--color-fog-veil)]">
-                      {new Date(list.createdAt).toLocaleDateString()}
-                    </span>
+                  {/* Quick AI Synthesize Action */}
+                  <button
+                    type="button"
+                    onClick={handleGenerateBrainDraft}
+                    disabled={generatingAiCopy}
+                    className="w-full py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs text-purple-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    {generatingAiCopy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                    <span>{generatingAiCopy ? 'Synthesizing Copy...' : 'Auto-Generate Email Template with Second Brain'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Master Copy Editors */}
+              <div className="p-5 rounded-2xl bg-black/30 border border-white/10 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">
+                      Campaign Name
+                    </label>
+                    <input
+                      type="text"
+                      value={campaignName}
+                      onChange={(e) => setCampaignName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none focus:border-purple-400"
+                      placeholder="e.g. NYC Dental Mobile Optimization Blitz"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">
+                      Subject Line Template
+                    </label>
+                    <input
+                      type="text"
+                      value={subjectTemplate}
+                      onChange={(e) => setSubjectTemplate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs font-mono text-purple-200 focus:outline-none focus:border-purple-400"
+                      placeholder="e.g. Quick question regarding {{businessName}}"
+                    />
                   </div>
                 </div>
-              );
-            })}
-          </div>
 
-          {/* Active List Notes Editor */}
-          {currentList && (
-            <div className="surface-card p-5 space-y-3">
-              <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-semibold text-white flex items-center gap-1.5">
-                    <FileText size={15} className="text-purple-400" />
-                    Strategy Notes for: <b>{currentList.name}</b>
-                  </h3>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-[var(--color-moon-mist)]">
+                      Master Email Message Body
+                    </label>
+                    <span className="text-[10px] text-purple-300 font-mono">
+                      Tokens: &#123;&#123;businessName&#125;&#125;, &#123;&#123;city&#125;&#125;, &#123;&#123;servicePitch&#125;&#125;
+                    </span>
+                  </div>
+                  <textarea
+                    rows={6}
+                    value={bodyTemplate}
+                    onChange={(e) => setBodyTemplate(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-sans text-white focus:outline-none focus:border-purple-400 leading-relaxed"
+                  />
+                </div>
+              </div>
+
+              {/* Bottom Step Bar */}
+              <div className="pt-3 border-t border-[var(--color-glass-edge)] flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setCampaignStep(1)}
+                  className="px-4 py-2 rounded-xl border border-white/10 text-xs text-[var(--color-moon-mist)] hover:bg-white/5 cursor-pointer flex items-center gap-1.5"
+                >
+                  <ArrowLeft size={13} />
+                  <span>Back to Leads</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCampaignStep(3)}
+                  className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-medium text-xs flex items-center gap-2 cursor-pointer shadow-lg shadow-purple-900/30 transition-all"
+                >
+                  <span>Continue to Step 3: Review &amp; Dispatch</span>
+                  <ArrowRight size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ── STEP 3: REVIEW & LAUNCH ── */}
+          {campaignStep === 3 && (
+            <div className="surface-card p-6 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-6">
+              <div className="flex items-center justify-between border-b border-[var(--color-glass-edge)] pb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                    <Zap size={18} className="text-amber-400" />
+                    <span>Step 3: Pre-Flight Review &amp; Campaign Launch</span>
+                  </h2>
                   <p className="text-xs text-[var(--color-fog-veil)]">
-                    Notes will persist with this list and be referenced by the AI Second Brain during copywriting.
+                    Perform a final sanity check of your message preview and delivery settings before activating.
                   </p>
                 </div>
-                <PearlButton
+
+                <button
                   type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleSaveListNotes}
-                  disabled={savingNotes}
-                  icon={savingNotes ? <Loader2 className="spin" size={13} /> : <Check size={13} />}
-                  label={savingNotes ? 'Saving…' : 'Save Notes'}
+                  onClick={() => setCampaignStep(2)}
+                  className="text-xs text-[var(--color-fog-veil)] hover:text-white flex items-center gap-1 cursor-pointer"
+                >
+                  <ArrowLeft size={12} />
+                  <span>Back to Offer &amp; Copy</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Left: Dispatch Settings & Summary */}
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="p-4 rounded-xl bg-black/30 border border-white/10 space-y-3">
+                    <span className="text-xs font-mono text-purple-300 uppercase tracking-wider font-semibold block">
+                      Sequence Execution Summary
+                    </span>
+
+                    <div className="space-y-2 text-xs">
+                      <div className="flex items-center justify-between py-1 border-b border-white/5">
+                        <span className="text-[var(--color-fog-veil)]">Target Prospects:</span>
+                        <span className="font-bold text-white font-mono">{selectedLeadIds.size} Leads</span>
+                      </div>
+                      <div className="flex items-center justify-between py-1 border-b border-white/5">
+                        <span className="text-[var(--color-fog-veil)]">Outreach Mode:</span>
+                        <span className="text-purple-300 font-medium">
+                          {autonomousBrainMode ? 'Autonomous 1-of-1 AI' : 'Template Replacement'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between py-1 border-b border-white/5">
+                        <span className="text-[var(--color-fog-veil)]">Sender Identity:</span>
+                        <span className="text-white">{brain?.personal.name}</span>
+                      </div>
+                      <div className="flex items-center justify-between py-1 border-b border-white/5">
+                        <span className="text-[var(--color-fog-veil)]">Active Service:</span>
+                        <span className="text-white truncate max-w-[200px]">
+                          {brain?.services.find((s) => s.id === selectedServiceId)?.title || 'Web Conversion'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Delivery Channel */}
+                  <div className="p-4 rounded-xl bg-black/30 border border-white/10 space-y-3">
+                    <div>
+                      <label className="text-xs font-semibold text-white block mb-1">
+                        Outbound Email Channel
+                      </label>
+                      <select
+                        value={provider}
+                        onChange={(e) => setProvider(e.target.value as any)}
+                        className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none"
+                      >
+                        <option value="gmail">
+                          {gmailConnected ? `Connected Gmail (${gmailEmail})` : 'Connected Gmail (Requires setup)'}
+                        </option>
+                        <option value="resend">Resend Cloud Transport</option>
+                        <option value="simulated">Dry-Run / Simulation Mode</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-white block mb-1">
+                        Throttle Cadence Between Leads
+                      </label>
+                      <select
+                        value={delaySeconds}
+                        onChange={(e) => setDelaySeconds(Number(e.target.value))}
+                        className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none"
+                      >
+                        <option value={3}>3 seconds delay (Fast Sprint)</option>
+                        <option value={5}>5 seconds delay (Recommended Safe)</option>
+                        <option value={10}>10 seconds delay (High Inbox Placement)</option>
+                        <option value={20}>20 seconds delay (Ultra Safe Deliverability)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Big Launch Trigger */}
+                  <button
+                    type="button"
+                    onClick={handleLaunchCampaign}
+                    disabled={isExecuting || selectedLeadIds.size === 0}
+                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-purple-900/40 transition-all disabled:opacity-50"
+                  >
+                    {isExecuting ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" />
+                        <span>Dispatching Sequence ({executionProgress?.current || 0}/{selectedLeadIds.size})…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Zap size={16} className="text-yellow-300" />
+                        <span>Launch Campaign to {selectedLeadIds.size} Leads</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Right: Realistic Email Preview Card */}
+                <div className="lg:col-span-7 space-y-3">
+                  <div className="p-5 rounded-2xl bg-black/50 border border-white/10 space-y-4">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                      <div>
+                        <span className="text-[10px] font-mono text-[var(--color-fog-veil)] uppercase tracking-wider block">
+                          Sample Prospect Preview
+                        </span>
+                        <div className="text-xs font-bold text-white">
+                          To: {sampleLeadForPreview.businessName} ({sampleLeadForPreview.city})
+                        </div>
+                      </div>
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
+                        Ready to Dispatch
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white/[0.03] border border-white/5 space-y-1">
+                      <span className="text-[10px] font-mono text-[var(--color-fog-veil)] uppercase tracking-wider block">
+                        Subject Line:
+                      </span>
+                      <p className="text-xs font-mono font-bold text-purple-200">
+                        {previewSubject}
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 text-xs text-gray-300 font-sans leading-relaxed whitespace-pre-wrap min-h-[220px]">
+                      {previewBody}
+                    </div>
+
+                    <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px] text-[var(--color-fog-veil)]">
+                      <span className="flex items-center gap-1.5 text-purple-300">
+                        <ShieldCheck size={13} />
+                        <span>Includes Second Brain Credentials &amp; Case Studies</span>
+                      </span>
+                      <span>From: {brain?.personal.name}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Execution Progress Overlay */}
+          {executionProgress && (
+            <div className="surface-card p-6 rounded-2xl bg-[#0f1115] border border-purple-500/40 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <Loader2 size={16} className={isExecuting ? 'animate-spin text-purple-400' : 'text-emerald-400'} />
+                    <span>Campaign Execution: {executionProgress.statusText}</span>
+                  </h3>
+                  <p className="text-xs text-[var(--color-fog-veil)] mt-0.5">
+                    {executionProgress.current} of {executionProgress.total} contacts processed
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono font-bold text-purple-300">
+                    {Math.round((executionProgress.current / executionProgress.total) * 100)}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="w-full bg-white/10 rounded-full h-2.5 overflow-hidden">
+                <div
+                  className="bg-gradient-to-r from-purple-500 to-indigo-500 h-2.5 rounded-full transition-all duration-300"
+                  style={{ width: `${(executionProgress.current / executionProgress.total) * 100}%` }}
                 />
               </div>
 
-              <textarea
-                rows={4}
-                value={activeListNotes}
-                onChange={(e) => setActiveListNotes(e.target.value)}
-                placeholder="Enter audience pain points, objection handling, pitch angles, or follow-up schedules..."
-                className="w-full text-xs font-mono"
-              />
+              {/* Live Dispatch Logs */}
+              <div className="p-3 rounded-xl bg-black/60 border border-white/10 max-h-40 overflow-y-auto space-y-1.5 font-mono text-[11px]">
+                {executionProgress.logs.map((log, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-2">
+                    <span className="text-gray-300 truncate">
+                      {log.leadName} &lt;{log.email}&gt;
+                    </span>
+                    <span className={log.status === 'sent' ? 'text-emerald-400' : 'text-red-400'}>
+                      {log.status.toUpperCase()}: {log.message}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          TAB 3: SECOND BRAIN CONFIGURATION DISPLAY
+          TAB 2: FAST 1-ON-1 OUTREACH
           ───────────────────────────────────────────────────────────── */}
-      {activeTab === 'second-brain' && brain && (
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {activeTab === 'single' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-4 surface-card p-5 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-white flex items-center gap-2">
-                <Brain size={18} className="text-purple-400" />
-                Active AI Second Brain Neural Configuration
-              </h2>
-              <p className="text-xs text-[var(--color-fog-veil)]">
-                The engine uses this neural blueprint to personalize cold outreach pitch hooks and case study references.
-              </p>
+              <h3 className="text-sm font-semibold text-white">Target Lead</h3>
+              <p className="text-xs text-[var(--color-fog-veil)]">Choose any lead from your database to compose a 1-on-1 pitch.</p>
             </div>
-            <Link
-              href="/dashboard/brain"
-              className="text-xs px-3.5 py-2 rounded-lg bg-purple-600/20 hover:bg-purple-600/30 text-purple-200 border border-purple-500/30 flex items-center gap-1.5 transition-all"
+
+            <select
+              value={singleLeadId}
+              onChange={(e) => {
+                setSingleLeadId(e.target.value);
+                setSingleDraftMeta(null);
+              }}
+              className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none"
             >
-              <span>Open Deep Brain Studio</span>
-              <ExternalLink size={12} />
-            </Link>
-          </div>
+              <option value="">-- Choose recipient lead --</option>
+              {allLeads.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.businessName} · {l.city} ({l.email || 'no email'})
+                </option>
+              ))}
+            </select>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-            {/* Left: Persona Identity */}
-            <div className="md:col-span-5 surface-card p-5 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300 font-bold text-lg">
-                  {brain.personal.name.split(' ').map((n) => n[0]).join('')}
+            {singleLeadId && (
+              <div className="p-4 rounded-xl bg-purple-950/20 border border-purple-500/30 space-y-3 mt-3">
+                <div className="text-xs font-semibold text-purple-200 flex items-center gap-1.5">
+                  <Brain size={14} className="text-purple-400" />
+                  <span>AI Second Brain Personalizer</span>
                 </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-white">{brain.personal.name}</h3>
-                  <p className="text-xs text-purple-300">{brain.personal.role}</p>
-                  <p className="text-[11px] text-[var(--color-fog-veil)]">{brain.personal.company}</p>
-                </div>
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div>
-                  <span className="text-[10px] uppercase font-semibold text-[var(--color-fog-veil)]">Value Proposition</span>
-                  <p className="text-xs text-[var(--color-moon-mist)] mt-0.5">{brain.personal.valueProposition}</p>
-                </div>
-
-                <div>
-                  <span className="text-[10px] uppercase font-semibold text-[var(--color-fog-veil)]">Tone of Voice</span>
-                  <p className="text-xs text-purple-200 mt-0.5">{brain.personal.toneOfVoice}</p>
-                </div>
-
-                <div>
-                  <span className="text-[10px] uppercase font-semibold text-[var(--color-fog-veil)]">Target ICP</span>
-                  <p className="text-xs text-[var(--color-moon-mist)] mt-0.5">{brain.personal.targetAudience}</p>
-                </div>
-
-                <div>
-                  <span className="text-[10px] uppercase font-semibold text-[var(--color-fog-veil)]">Email Sign-Off</span>
-                  <pre className="text-[11px] text-[var(--color-fog-veil)] bg-black/40 p-2 rounded-lg whitespace-pre-wrap font-sans mt-0.5">
-                    {brain.personal.signOff}
-                  </pre>
-                </div>
-              </div>
-
-              {/* Social Links */}
-              <div className="pt-3 border-t border-[var(--color-glass-edge)] space-y-1.5 text-xs">
-                <span className="text-[10px] uppercase font-semibold text-[var(--color-fog-veil)]">Collateral Links</span>
-                <div className="flex flex-wrap gap-2 text-[11px]">
-                  {brain.socials.portfolio && (
-                    <a
-                      href={brain.socials.portfolio}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-purple-300 hover:underline flex items-center gap-1"
-                    >
-                      <Globe size={11} /> Portfolio
-                    </a>
-                  )}
-                  {brain.socials.bookingLink && (
-                    <a
-                      href={brain.socials.bookingLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-purple-300 hover:underline flex items-center gap-1"
-                    >
-                      <Clock size={11} /> Calendar Booking
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Right: Active Services & Pitches */}
-            <div className="md:col-span-7 space-y-4">
-              <div className="surface-card p-5 space-y-4">
-                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Sparkles size={15} className="text-purple-400" />
-                  Second Brain Service Offers & Pitch Hooks ({brain.services.length})
-                </h3>
-
-                <div className="space-y-3">
-                  {brain.services.map((srv) => (
-                    <div
-                      key={srv.id}
-                      className="p-3.5 rounded-lg bg-black/40 border border-[var(--color-glass-edge)] space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-white">{srv.title}</span>
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">
-                          {srv.pricing}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[var(--color-moon-mist)]">{srv.description}</p>
-                      <div className="p-2 rounded bg-purple-950/20 border border-purple-500/20 text-[11px] text-purple-200">
-                        <span className="font-semibold text-purple-300">Hook: </span>
-                        "{srv.pitchHook}"
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ─────────────────────────────────────────────────────────────
-          TAB 4: GMAIL CONNECTION & SMTP INTEGRATION
-          ───────────────────────────────────────────────────────────── */}
-      {activeTab === 'gmail' && (
-        <div className="space-y-6">
-          <div className="surface-card p-6 space-y-4 max-w-2xl mx-auto">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400">
-                <AtSign size={24} />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-white">Gmail Account Engine Connection</h2>
-                <p className="text-xs text-[var(--color-fog-veil)]">
-                  Connect your Google Workspace or personal Gmail account to dispatch cold outreach directly from your inbox.
-                </p>
-              </div>
-            </div>
-
-            {gmailConnected ? (
-              <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/30 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 size={16} className="text-emerald-400" />
-                    <span className="text-xs font-semibold text-emerald-200">Gmail Connected & Verified</span>
-                  </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
-                    Direct SMTP Active
-                  </span>
-                </div>
-
-                <div className="text-xs text-white">
-                  Connected Sender Address: <b>{gmailEmail}</b>
-                </div>
-
-                <p className="text-[11px] text-emerald-300/80">
-                  All outreach campaigns with provider set to "Gmail" will now deliver directly through your authenticated Google SMTP transport.
+                <p className="text-[11px] text-[var(--color-fog-veil)]">
+                  Analyze this lead's rating, city, and weaknesses to auto-generate a high-converting cold email.
                 </p>
 
-                <div className="pt-2 flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleDisconnectGmail}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 cursor-pointer"
-                  >
-                    Disconnect Gmail Account
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="p-4 rounded-xl bg-amber-950/20 border border-amber-500/30 space-y-2 text-xs text-amber-200">
-                  <p className="font-semibold flex items-center gap-1.5">
-                    <Key size={14} /> How to obtain a 16-character Google App Password:
-                  </p>
-                  <ol className="list-decimal pl-4 space-y-1 text-[11px] text-amber-300/90">
-                    <li>Go to your Google Account (<a href="https://myaccount.google.com/security" target="_blank" rel="noreferrer" className="underline">myaccount.google.com/security</a>).</li>
-                    <li>Ensure <b>2-Step Verification</b> is turned ON.</li>
-                    <li>In the search bar at the top, type <b>"App passwords"</b>.</li>
-                    <li>Create an app name (e.g. <code>Lead Engine</code>) and copy the 16-character code.</li>
-                    <li>Paste below. Your normal Google password is never stored or used.</li>
-                  </ol>
-                </div>
-
-                <form onSubmit={handleConnectGmail} className="space-y-3">
-                  <div>
-                    <label className="field-label text-xs">Gmail Address</label>
-                    <input
-                      type="email"
-                      value={gmailForm.email}
-                      onChange={(e) => setGmailForm({ ...gmailForm, email: e.target.value })}
-                      placeholder="your.email@gmail.com"
-                      className="w-full text-xs"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="field-label text-xs">16-Character Google App Password</label>
-                    <input
-                      type="password"
-                      value={gmailForm.appPassword}
-                      onChange={(e) => setGmailForm({ ...gmailForm, appPassword: e.target.value })}
-                      placeholder="abcd efgh ijkl mnop"
-                      className="w-full text-xs font-mono"
-                      required
-                    />
-                  </div>
-
-                  {gmailStatusMessage && (
-                    <p className="text-xs text-amber-300">{gmailStatusMessage}</p>
-                  )}
-
-                  <PearlButton
-                    type="submit"
-                    variant="primary"
-                    size="md"
-                    disabled={gmailTesting}
-                    icon={gmailTesting ? <Loader2 className="spin" size={14} /> : <Zap size={14} />}
-                    label={gmailTesting ? 'Verifying with Google SMTP…' : 'Test & Connect Gmail'}
-                  />
-                </form>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const lead = allLeads.find((l) => l.id === singleLeadId);
+                    if (!lead) return;
+                    setSinglePersonalizing(true);
+                    try {
+                      const res = await fetch('/api/ai/draft', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          lead,
+                          serviceDescription: servicePitch,
+                          goal: 'Schedule a 15-minute high-value strategy breakdown',
+                          tone: brain?.personal.toneOfVoice || 'Sharp, consultative, value-first',
+                          brainProfile: brain,
+                          serviceId: selectedServiceId,
+                          ...getAiOverrideConfig(),
+                        }),
+                      });
+                      const data = await res.json();
+                      if (data?.draft) {
+                        setSingleSubject(data.draft.subject);
+                        setSingleBody(data.draft.body);
+                        setSingleDraftMeta(data.draft);
+                        notify(`Draft synthesized for ${lead.businessName}!`);
+                      }
+                    } catch {
+                      notify('Error generating draft', 'error');
+                    } finally {
+                      setSinglePersonalizing(false);
+                    }
+                  }}
+                  disabled={singlePersonalizing}
+                  className="w-full py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {singlePersonalizing ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                  <span>{singlePersonalizing ? 'Drafting...' : 'Auto-Draft with Brain'}</span>
+                </button>
               </div>
             )}
           </div>
+
+          <div className="lg:col-span-8 surface-card p-5 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-sm font-semibold text-white">Direct Message Compose</h3>
+              <span className="text-[11px] text-[var(--color-fog-veil)]">
+                Will be dispatched via {gmailConnected ? `Gmail (${gmailEmail})` : 'Resend'}
+              </span>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">Subject Line</label>
+              <input
+                type="text"
+                value={singleSubject}
+                onChange={(e) => setSingleSubject(e.target.value)}
+                placeholder="Subject line"
+                className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs font-mono text-purple-200 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">Email Body</label>
+              <textarea
+                rows={11}
+                value={singleBody}
+                onChange={(e) => setSingleBody(e.target.value)}
+                placeholder="Write your email body..."
+                className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs font-sans text-white focus:outline-none leading-relaxed"
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <PearlButton
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={handleSingleSend}
+                disabled={singleSending || !singleLeadId || !singleSubject || !singleBody}
+                icon={singleSending ? <Loader2 className="animate-spin" size={14} /> : <Send size={14} />}
+                label={singleSending ? 'Sending…' : 'Dispatch Email'}
+              />
+            </div>
+          </div>
         </div>
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          TAB 5: CAMPAIGN HISTORY & DELIVERY LOGS
+          TAB 3: CAMPAIGN HISTORY & AUDIT LOGS
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'history' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
+        <div className="surface-card p-6 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-4">
+          <div className="flex items-center justify-between border-b border-[var(--color-glass-edge)] pb-3">
             <div>
-              <h2 className="text-base font-semibold text-white">Campaign Dispatch Trail & Audit</h2>
+              <h2 className="text-base font-semibold text-white">Campaign Dispatch Trail &amp; Audit</h2>
               <p className="text-xs text-[var(--color-fog-veil)]">
                 Track delivered outreach sequences, delivery timestamps, and CRM stage progression.
               </p>
@@ -1401,320 +1668,292 @@ export default function EmailEnginePage() {
             />
           </div>
 
-          <div className="surface-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--color-glass-edge)] bg-white/5 text-[var(--color-fog-veil)]">
-                    <th className="p-3">Campaign Name</th>
-                    <th className="p-3">Channel</th>
-                    <th className="p-3">Progress</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3">Started</th>
-                    <th className="p-3 text-right">Actions</th>
+          <div className="overflow-x-auto rounded-xl border border-white/10">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-white/10 bg-white/5 text-[var(--color-fog-veil)]">
+                  <th className="p-3">Campaign Name</th>
+                  <th className="p-3">Channel</th>
+                  <th className="p-3">Progress</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3">Date</th>
+                  <th className="p-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {campaigns.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-8 text-center text-xs text-[var(--color-fog-veil)]">
+                      No campaigns launched yet. Start in Launch Campaign!
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--color-glass-edge)]">
-                  {campaigns.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="p-8 text-center text-xs text-[var(--color-fog-veil)]">
-                        No campaigns launched yet. Start in Campaign Studio!
+                ) : (
+                  campaigns.map((camp) => (
+                    <tr key={camp.id} className="hover:bg-white/5 transition-colors">
+                      <td className="p-3">
+                        <div className="font-semibold text-white">{camp.name}</div>
+                        <div className="text-[11px] text-[var(--color-fog-veil)] truncate max-w-xs">{camp.subject}</div>
+                      </td>
+                      <td className="p-3 font-mono uppercase text-purple-300">{camp.provider}</td>
+                      <td className="p-3 font-mono">
+                        <span className="text-emerald-300 font-bold">{camp.sentCount}</span> / {camp.totalLeads} sent
+                      </td>
+                      <td className="p-3">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          camp.status === 'completed'
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : 'bg-white/10 text-gray-300'
+                        }`}>
+                          {camp.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-[var(--color-fog-veil)]">
+                        {camp.startedAt ? new Date(camp.startedAt).toLocaleDateString() : 'N/A'}
+                      </td>
+                      <td className="p-3 text-right">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setSelectedCampaignForLogs(camp);
+                            const res = await fetch(`/api/email-engine/campaigns/${camp.id}`);
+                            const data = await res.json();
+                            if (res.ok) setViewingLogs(data.logs || []);
+                          }}
+                          className="text-purple-300 hover:text-white font-medium cursor-pointer"
+                        >
+                          View Logs
+                        </button>
                       </td>
                     </tr>
-                  ) : (
-                    campaigns.map((camp) => (
-                      <tr key={camp.id} className="hover:bg-white/5 transition-colors">
-                        <td className="p-3">
-                          <div className="font-semibold text-white">{camp.name}</div>
-                          <div className="text-[11px] text-[var(--color-fog-veil)] truncate max-w-xs">
-                            {camp.subject}
-                          </div>
-                        </td>
-                        <td className="p-3">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 uppercase">
-                            {camp.provider}
-                          </span>
-                        </td>
-                        <td className="p-3">
-                          <span className="text-emerald-300 font-semibold">{camp.sentCount}</span> / {camp.totalLeads} sent
-                          {camp.failedCount > 0 && (
-                            <span className="text-red-400 ml-1.5">({camp.failedCount} failed)</span>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] uppercase font-semibold ${
-                              camp.status === 'completed'
-                                ? 'bg-emerald-500/20 text-emerald-300'
-                                : camp.status === 'running'
-                                ? 'bg-purple-500/20 text-purple-300 animate-pulse'
-                                : 'bg-white/10 text-[var(--color-moon-mist)]'
-                            }`}
-                          >
-                            {camp.status}
-                          </span>
-                        </td>
-                        <td className="p-3 text-[11px] text-[var(--color-fog-veil)]">
-                          {camp.startedAt ? new Date(camp.startedAt).toLocaleString() : 'N/A'}
-                        </td>
-                        <td className="p-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleViewCampaignLogs(camp)}
-                            className="text-xs text-purple-300 hover:text-purple-100 hover:underline cursor-pointer"
-                          >
-                            View Logs
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          TAB 6: SINGLE OUTREACH (Fast 1-on-1 Compose)
+          TAB 4: SETTINGS (GMAIL & LEAD LISTS)
           ───────────────────────────────────────────────────────────── */}
-      {activeTab === 'single' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-4 surface-card p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-white">Target Lead</h3>
-            <select
-              value={singleLeadId}
-              onChange={(e) => setSingleLeadId(e.target.value)}
-              className="w-full text-xs"
-            >
-              <option value="">-- Choose recipient lead --</option>
-              {allLeads.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.businessName} · {l.email || (l.emails && l.emails[0])}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="lg:col-span-8 surface-card p-5 space-y-3">
-            <h3 className="text-sm font-semibold text-white">Direct Message Compose</h3>
-            <div>
-              <label className="field-label text-xs">Subject</label>
-              <input
-                type="text"
-                value={singleSubject}
-                onChange={(e) => setSingleSubject(e.target.value)}
-                placeholder="Subject line"
-                className="w-full text-xs"
-              />
-            </div>
-            <div>
-              <label className="field-label text-xs">Body</label>
-              <textarea
-                rows={10}
-                value={singleBody}
-                onChange={(e) => setSingleBody(e.target.value)}
-                placeholder="Write your email body..."
-                className="w-full text-xs"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ─────────────────────────────────────────────────────────────
-          MODAL 1: LIVE CAMPAIGN EXECUTION PROGRESS OVERLAY
-          ───────────────────────────────────────────────────────────── */}
-      {executionProgress && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="surface-card max-w-lg w-full p-6 space-y-4 border border-purple-500/40 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Zap size={18} className="text-yellow-300 animate-pulse" />
-                <h3 className="text-sm font-semibold text-white">Email Campaign Execution Monitor</h3>
+      {activeTab === 'settings' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Gmail Setup Card */}
+          <div className="surface-card p-6 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-4">
+            <div className="flex items-center gap-3 border-b border-white/10 pb-3">
+              <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400">
+                <AtSign size={20} />
               </div>
-              <span className="text-xs font-mono text-purple-300">
-                {executionProgress.current} / {executionProgress.total} Leads
-              </span>
+              <div>
+                <h3 className="text-sm font-semibold text-white">Gmail SMTP Integration</h3>
+                <p className="text-xs text-[var(--color-fog-veil)]">Dispatch emails directly from your personal or Workspace inbox.</p>
+              </div>
             </div>
 
-            {/* Progress Bar */}
-            <div className="w-full bg-white/10 rounded-full h-2.5 overflow-hidden">
-              <div
-                className="bg-gradient-to-r from-purple-500 to-emerald-400 h-2.5 transition-all duration-300"
-                style={{
-                  width: `${Math.round((executionProgress.current / executionProgress.total) * 100)}%`,
-                }}
-              />
-            </div>
-
-            <p className="text-xs text-[var(--color-moon-mist)] flex items-center gap-2">
-              <Loader2 className="spin" size={13} />
-              <span>{executionProgress.statusText}</span>
-            </p>
-
-            {/* Live Logs Stream */}
-            <div className="p-3 rounded-lg bg-black/60 border border-[var(--color-glass-edge)] h-48 overflow-y-auto space-y-1.5 text-xs font-mono">
-              {executionProgress.logs.map((lg, i) => (
-                <div key={i} className="flex items-center justify-between text-[11px]">
-                  <span className="truncate max-w-[240px] text-white">
-                    {lg.leadName} ({lg.email})
+            {gmailConnected ? (
+              <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/30 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                    <CheckCircle2 size={15} /> Connected &amp; Verified
                   </span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded text-[10px] ${
-                      lg.status === 'sent'
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'bg-red-500/20 text-red-300'
-                    }`}
-                  >
-                    {lg.status === 'sent' ? 'Sent ✓' : 'Failed ✕'}
+                  <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded">
+                    Active Transport
                   </span>
                 </div>
-              ))}
-            </div>
+                <div className="text-xs text-white">
+                  Sender: <b>{gmailEmail}</b>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDisconnectGmail}
+                  className="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 text-xs cursor-pointer"
+                >
+                  Disconnect Gmail
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleConnectGmail} className="space-y-3">
+                <div>
+                  <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">Gmail Address</label>
+                  <input
+                    type="email"
+                    value={gmailForm.email}
+                    onChange={(e) => setGmailForm({ ...gmailForm, email: e.target.value })}
+                    placeholder="your.email@gmail.com"
+                    className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none"
+                    required
+                  />
+                </div>
 
-            {/* Footer Buttons */}
-            <div className="pt-2 flex items-center justify-end gap-2">
-              <PearlButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setExecutionProgress(null)}
-                label="Dismiss Monitor"
-              />
-            </div>
+                <div>
+                  <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">
+                    16-Character Google App Password
+                  </label>
+                  <input
+                    type="password"
+                    value={gmailForm.appPassword}
+                    onChange={(e) => setGmailForm({ ...gmailForm, appPassword: e.target.value })}
+                    placeholder="abcd efgh ijkl mnop"
+                    className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs font-mono text-white focus:outline-none"
+                    required
+                  />
+                </div>
+
+                {gmailStatusMessage && <p className="text-xs text-amber-300">{gmailStatusMessage}</p>}
+
+                <PearlButton
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  disabled={gmailTesting}
+                  icon={gmailTesting ? <Loader2 className="animate-spin" size={14} /> : <Zap size={14} />}
+                  label={gmailTesting ? 'Testing SMTP Connection…' : 'Connect Gmail'}
+                />
+              </form>
+            )}
           </div>
-        </div>
-      )}
 
-      {/* ─────────────────────────────────────────────────────────────
-          MODAL 2: CREATE NEW LEAD LIST
-          ───────────────────────────────────────────────────────────── */}
-      {newListModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="surface-card max-w-md w-full p-6 space-y-4 border border-[var(--color-glass-edge)] shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                <ListPlus size={16} className="text-blue-400" />
-                Create Email Automation List
-              </h3>
+          {/* Lead Lists Card */}
+          <div className="surface-card p-6 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div>
+                <h3 className="text-sm font-semibold text-white">Lead Lists &amp; Segments</h3>
+                <p className="text-xs text-[var(--color-fog-veil)]">Curate targeted batches for specific campaigns.</p>
+              </div>
               <button
                 type="button"
-                onClick={() => setNewListModalOpen(false)}
-                className="text-[var(--color-fog-veil)] hover:text-white"
+                onClick={() => setNewListModalOpen(true)}
+                className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
               >
-                ✕
+                <Plus size={13} /> New List
               </button>
             </div>
 
-            <form onSubmit={handleCreateList} className="space-y-3 text-xs">
+            <div className="space-y-2 max-h-72 overflow-y-auto">
+              {lists.map((l) => (
+                <div key={l.id} className="p-3 rounded-xl bg-black/30 border border-white/5 flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xs font-bold text-white">{l.name}</h4>
+                    <span className="text-[10px] text-[var(--color-fog-veil)] font-mono">{l.leadCount} leads</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteList(l.id, l.name)}
+                    className="p-1 text-gray-500 hover:text-red-400 cursor-pointer"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modals & Drawers ── */}
+      <PersonalizedLeadsDrawer
+        isOpen={isPersonalizeDrawerOpen}
+        onClose={() => setIsPersonalizeDrawerOpen(false)}
+        leads={selectedLeadIds.size > 0 ? allLeads.filter((l) => selectedLeadIds.has(l.id)) : visibleLeadsInList}
+        brain={brain}
+        servicePitch={servicePitch}
+        drafts={personalizedDrafts}
+        onUpdateDraft={handleUpdateDrawerDraft}
+        onGenerateBatch={handleBatchPersonalize}
+        isGeneratingBatch={isBatchGenerating}
+        onGenerateSingle={handleSingleLeadPersonalizeInDrawer}
+        generatingSingleId={generatingSingleLeadId}
+      />
+
+      {/* New List Modal */}
+      {newListModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="surface-card w-full max-w-md p-6 rounded-2xl bg-[#0f1115] border border-[var(--color-glass-edge)] space-y-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-base font-semibold text-white">Create New Lead Segment</h3>
+              <button type="button" onClick={() => setNewListModalOpen(false)} className="text-gray-400 hover:text-white">
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateList} className="space-y-3">
               <div>
-                <label className="field-label text-xs">List Name</label>
+                <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">List Name</label>
                 <input
                   type="text"
-                  value={newListForm.name}
-                  onChange={(e) => setNewListForm({ ...newListForm, name: e.target.value })}
-                  placeholder="e.g. Austin HVAC Companies"
-                  className="w-full text-xs"
+                  value={newListName}
+                  onChange={(e) => setNewListName(e.target.value)}
+                  placeholder="e.g. NYC Cosmetic Dentists"
+                  className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none"
                   required
                 />
               </div>
 
               <div>
-                <label className="field-label text-xs">Description</label>
+                <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">Description</label>
                 <input
                   type="text"
-                  value={newListForm.description}
-                  onChange={(e) => setNewListForm({ ...newListForm, description: e.target.value })}
-                  placeholder="e.g. Verified HVAC contractors with under 50 reviews"
-                  className="w-full text-xs"
+                  value={newListDesc}
+                  onChange={(e) => setNewListDesc(e.target.value)}
+                  placeholder="Short summary of this segment"
+                  className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none"
                 />
               </div>
 
-              <div>
-                <label className="field-label text-xs">Campaign Strategy Notes</label>
-                <textarea
-                  rows={3}
-                  value={newListForm.notes}
-                  onChange={(e) => setNewListForm({ ...newListForm, notes: e.target.value })}
-                  placeholder="Enter strategic notes, objections, or angles..."
-                  className="w-full text-xs"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2">
+              <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setNewListModalOpen(false)}
-                  className="text-xs px-3 py-1.5 text-[var(--color-fog-veil)] hover:text-white"
+                  className="px-3.5 py-1.5 rounded-xl border border-white/10 text-xs text-[var(--color-moon-mist)] hover:bg-white/5 cursor-pointer"
                 >
                   Cancel
                 </button>
-                <PearlButton type="submit" variant="primary" size="sm" label="Create List" />
+                <PearlButton type="submit" variant="primary" size="md" label="Create List" />
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* ─────────────────────────────────────────────────────────────
-          MODAL 3: CAMPAIGN LOGS MODAL
-          ───────────────────────────────────────────────────────────── */}
+      {/* Campaign Logs Modal */}
       {selectedCampaignForLogs && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="surface-card max-w-xl w-full p-6 space-y-4 border border-[var(--color-glass-edge)] shadow-2xl">
-            <div className="flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="surface-card w-full max-w-2xl p-6 rounded-2xl bg-[#0f1115] border border-[var(--color-glass-edge)] space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
-                <h3 className="text-sm font-semibold text-white">
-                  Logs for: {selectedCampaignForLogs.name}
-                </h3>
-                <p className="text-[11px] text-[var(--color-fog-veil)]">
-                  {selectedCampaignForLogs.sentCount} sent · {selectedCampaignForLogs.failedCount} failed
-                </p>
+                <h3 className="text-base font-semibold text-white">{selectedCampaignForLogs.name}</h3>
+                <span className="text-[11px] text-[var(--color-fog-veil)]">Dispatch Audit Trail</span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedCampaignForLogs(null)}
-                className="text-[var(--color-fog-veil)] hover:text-white"
+                className="text-gray-400 hover:text-white cursor-pointer"
               >
-                ✕
+                <X size={16} />
               </button>
             </div>
 
-            <div className="p-3 rounded-lg bg-black/60 border border-[var(--color-glass-edge)] max-h-72 overflow-y-auto space-y-2 text-xs font-mono">
-              {!viewingLogs || viewingLogs.length === 0 ? (
-                <p className="text-[var(--color-fog-veil)] text-center py-4">No logs recorded for this campaign.</p>
-              ) : (
-                viewingLogs.map((log) => (
-                  <div key={log.id} className="p-2 rounded bg-white/5 border border-white/5 space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-white font-semibold">{log.recipient}</span>
-                      <span
-                        className={`px-1.5 py-0.2 rounded text-[10px] ${
-                          log.status === 'sent'
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-red-500/20 text-red-300'
-                        }`}
-                      >
-                        {log.status.toUpperCase()}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-[var(--color-fog-veil)] truncate">Subject: {log.subject}</div>
-                    {log.error && <div className="text-[10px] text-red-400">Error: {log.error}</div>}
-                    <div className="text-[9px] text-[var(--color-smoke-gray)]">
-                      {new Date(log.sentAt).toLocaleString()} · ID: {log.messageId || 'N/A'}
-                    </div>
+            <div className="space-y-2 max-h-96 overflow-y-auto font-mono text-xs">
+              {viewingLogs.map((log) => (
+                <div key={log.id} className="p-2.5 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between">
+                  <div>
+                    <span className="text-white">{log.recipient}</span>
+                    <span className="text-[10px] text-gray-500 block">{log.subject}</span>
                   </div>
-                ))
-              )}
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                    log.status === 'sent' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
+                  }`}>
+                    {log.status}
+                  </span>
+                </div>
+              ))}
             </div>
 
             <div className="pt-2 flex justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedCampaignForLogs(null)}
-                className="text-xs px-3.5 py-1.5 rounded-lg bg-white/10 text-white hover:bg-white/15"
+                className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs text-white cursor-pointer"
               >
                 Close
               </button>

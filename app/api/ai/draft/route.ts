@@ -1,5 +1,6 @@
+// app/api/ai/draft/route.ts — Cold Email Brain Draft Generator
 import { NextResponse } from 'next/server';
-import { generateColdEmailWithNVIDIA } from '@/lib/ai/nvidia-nim';
+import { generatePersonalizedColdEmail } from '@/lib/ai/cold-email-brain';
 
 export async function POST(req: Request) {
   try {
@@ -10,33 +11,38 @@ export async function POST(req: Request) {
       goal,
       tone,
       apiKey,
-      brainContext,
-      senderName,
-      senderRole,
-      portfolioUrl,
+      provider,
+      hfSpaceUrl,
+      model,
+      brainProfile,
+      serviceId,
+      wordCountLimit,
     } = body;
 
     if (!lead || !lead.businessName) {
-      return NextResponse.json({ error: 'Lead details are required for AI draft generation.' }, { status: 400 });
+      return NextResponse.json({ error: 'Lead details (businessName) are required for AI draft generation.' }, { status: 400 });
     }
 
-    const draft = await generateColdEmailWithNVIDIA(
+    const draft = await generatePersonalizedColdEmail(
+      lead,
       {
-        ...lead,
-        serviceDescription,
+        apiKey,
+        provider,
+        hfSpaceUrl,
+        model,
+        brainProfile,
+        serviceId,
+        customServicePitch: serviceDescription,
         goal,
         tone,
-        brainContext,
-        senderName,
-        senderRole,
-        portfolioUrl,
-      },
-      apiKey
+        wordCountLimit,
+      }
     );
 
     return NextResponse.json({ success: true, draft });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to generate AI cold email draft.';
+    console.error('Error in /api/ai/draft:', error);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -88,6 +88,13 @@ export async function PATCH(req: Request) {
 
     const updates: Record<string, unknown> = {};
 
+    if (body.summary !== undefined && typeof body.summary === 'string') {
+      updates.summary = body.summary;
+    }
+    if (body.offeredServices !== undefined && Array.isArray(body.offeredServices)) {
+      updates.offeredServices = body.offeredServices;
+    }
+
     if (body.stage && typeof body.stage === 'string') {
       if (!VALID_STAGES.has(body.stage)) return NextResponse.json({ error: 'Invalid pipeline stage.' }, { status: 400 });
       updates.stage = body.stage;

@@ -78,6 +78,15 @@ export interface LeadRecord {
   contactRole?: string;
   domain?: string;
   customFields?: Record<string, string | number | boolean>;
+  offeredServices?: Array<{
+    serviceName: string;
+    category: string;
+    fitScore: number;
+    whyNeeded: string;
+    pitchHook: string;
+    estimatedValue: string;
+    deliverables?: string[];
+  }>;
 }
 
 export interface ActivityRecord {
@@ -935,6 +944,7 @@ export async function updateLead(id: string, updates: Partial<LeadRecord>): Prom
 
   try {
     const prismaData: Record<string, unknown> = {};
+    if (updates.summary !== undefined) prismaData.summary = updates.summary;
     if (updates.stage !== undefined) prismaData.stage = updates.stage;
     if (updates.notes !== undefined) prismaData.notes = updates.notes;
     if (updates.assignedTo !== undefined) prismaData.assignedTo = updates.assignedTo;
@@ -1134,6 +1144,7 @@ export async function getLeads(): Promise<LeadRecord[]> {
           contactRole,
           domain: mem?.domain || (l.website ? l.website.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : ''),
           customFields: mem?.customFields || {},
+          offeredServices: mem?.offeredServices,
         };
       });
     }

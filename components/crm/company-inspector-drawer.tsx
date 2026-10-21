@@ -6,6 +6,7 @@ import {
   Clock, Edit3
 } from 'lucide-react';
 import type { LeadRecord } from '@/lib/store';
+import { AIGatewayCard } from '@/components/ai-gateway-card';
 
 interface CompanyInspectorDrawerProps {
   lead: LeadRecord | null;
@@ -117,6 +118,9 @@ export function CompanyInspectorDrawer({
                 : `Secondary fit: Outside core ICP revenue threshold. AI suggests qualifying technical requirements before committing dedicated sprint time.`}
             </p>
           </div>
+
+          {/* AI Gateway Profile & Services Intelligence */}
+          <AIGatewayCard lead={lead} compact />
 
           {/* Contact & Company Details */}
           <div className="space-y-2.5">

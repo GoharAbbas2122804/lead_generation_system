@@ -18,8 +18,11 @@ import {
   Briefcase,
   Phone,
   Tag,
+  Sparkles,
 } from 'lucide-react';
 import { ExportLeadsDialog } from '@/components/export-leads-dialog';
+import { AIGatewayCard } from '@/components/ai-gateway-card';
+import { BatchAiProfilerDialog } from '@/components/batch-ai-profiler-dialog';
 import { PearlButton } from '@/components/ui/pearl-button';
 import type { LeadRecord } from '@/lib/store';
 
@@ -71,6 +74,7 @@ export default function LeadsDatabasePage() {
   const [modalNotes, setModalNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [batchProfilerOpen, setBatchProfilerOpen] = useState(false);
 
   const fetchLeads = useCallback(async () => {
     setLoading(true);
@@ -189,13 +193,43 @@ export default function LeadsDatabasePage() {
 
   return (
     <div className="page-stack">
+      <BatchAiProfilerDialog
+        leads={leads}
+        isOpen={batchProfilerOpen}
+        onClose={() => setBatchProfilerOpen(false)}
+        onComplete={() => void fetchLeads()}
+      />
       <section className="page-heading" data-reveal="title">
         <div>
           <p className="eyebrow">Prospecting / Multi-Source Table</p>
           <h1>Leads Database</h1>
           <p>Every lead across Maps, Clutch, G2, Crunchbase, LinkedIn, Apollo, Indeed, and Zillow.</p>
         </div>
-        <ExportLeadsDialog leads={leads} scopeLabel={hasFilters ? 'Filtered leads' : 'All leads'} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={() => setBatchProfilerOpen(true)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '12px',
+              fontWeight: 600,
+              padding: '8px 14px',
+              borderRadius: '999px',
+              border: '1px solid rgba(155, 135, 255, 0.35)',
+              background: 'rgba(155, 135, 255, 0.12)',
+              color: '#d8b4fe',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+            }}
+            title="Profile leads, match services, and generate short intros with AI Gateway"
+          >
+            <Sparkles size={14} />
+            <span>AI Gateway Profiler</span>
+          </button>
+          <ExportLeadsDialog leads={leads} scopeLabel={hasFilters ? 'Filtered leads' : 'All leads'} />
+        </div>
       </section>
 
       <section className="metric-strip" data-stagger>
@@ -379,6 +413,23 @@ export default function LeadsDatabasePage() {
                         <div className="business-avatar">{lead.businessName.slice(0, 1).toUpperCase()}</div>
                         <div>
                           <strong>{lead.businessName}</strong>
+                          {lead.summary && (
+                            <p
+                              style={{
+                                fontSize: '11px',
+                                color: '#94a3b8',
+                                margin: '2px 0 3px',
+                                maxWidth: '300px',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                fontStyle: 'italic',
+                              }}
+                              title={lead.summary}
+                            >
+                              &ldquo;{lead.summary}&rdquo;
+                            </p>
+                          )}
                           <span>
                             {lead.category || 'Lead record'} · <Star size={11} fill="currentColor" />{' '}
                             {lead.rating || 0} ({lead.reviewCount || 0})
@@ -437,7 +488,19 @@ export default function LeadsDatabasePage() {
             if (event.target === event.currentTarget) setActiveLead(null);
           }}
         >
-          <section className="lead-modal" role="dialog" aria-modal="true" aria-labelledby="lead-modal-title">
+          <section
+            className="lead-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lead-modal-title"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              maxHeight: 'min(90vh, 850px)',
+              height: 'auto',
+              overflow: 'hidden',
+            }}
+          >
             <header className="lead-modal-header">
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
@@ -459,27 +522,24 @@ export default function LeadsDatabasePage() {
               </button>
             </header>
 
-            <div className="lead-modal-body">
-              {/* Executive Summary */}
-              {activeLead.summary && (
-                <div
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    borderRadius: '8px',
-                    padding: '12px 14px',
-                    marginBottom: '16px',
-                    fontSize: '13px',
-                    color: '#cdd5e0',
-                    lineHeight: '1.5',
+            <div
+              className="lead-modal-body"
+              style={{
+                flex: '1 1 auto',
+                minHeight: 0,
+                overflowY: 'auto',
+              }}
+            >
+              {/* AI Gateway Intelligence & Offered Services */}
+              <div style={{ marginBottom: '18px' }}>
+                <AIGatewayCard
+                  lead={activeLead}
+                  onUpdateLead={(updated) => {
+                    setActiveLead(updated);
+                    setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
                   }}
-                >
-                  <strong style={{ color: '#fff', display: 'block', marginBottom: '3px' }}>
-                    Intelligence Summary
-                  </strong>
-                  {activeLead.summary}
-                </div>
-              )}
+                />
+              </div>
 
               <div className="profile-signal">
                 <div>

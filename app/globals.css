@@ -854,7 +854,9 @@ tbody tr:hover { background: rgba(102, 58, 243, 0.05); }
 
 .lead-modal, .export-modal {
   width: min(100%, 900px);
-  max-height: min(90vh, 820px);
+  max-height: min(90vh, 850px);
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--color-glass-edge);
   border-radius: var(--radius-modals);
@@ -863,6 +865,7 @@ tbody tr:hover { background: rgba(102, 58, 243, 0.05); }
 }
 
 .lead-modal-header, .export-modal-header {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -881,7 +884,10 @@ tbody tr:hover { background: rgba(102, 58, 243, 0.05); }
 }
 .lead-modal-header p, .export-modal-header p { margin: 7px 0 0; color: var(--color-fog-veil); font-size: 12px; }
 
-.lead-modal-body { padding: 22px; overflow-y: auto; }
+.lead-modal-body { padding: 22px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(155, 135, 255, 0.4) rgba(255, 255, 255, 0.03); }
+.lead-modal-body::-webkit-scrollbar { width: 6px; }
+.lead-modal-body::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); }
+.lead-modal-body::-webkit-scrollbar-thumb { background: rgba(155, 135, 255, 0.35); border-radius: 999px; }
 
 .profile-signal { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .profile-signal > div {
@@ -910,6 +916,7 @@ tbody tr:hover { background: rgba(102, 58, 243, 0.05); }
 .profile-section textarea:focus { border-color: rgba(102, 58, 243, 0.4); box-shadow: 0 0 0 3px rgba(102, 58, 243, 0.08); }
 
 .lead-modal-footer, .export-modal-footer {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;

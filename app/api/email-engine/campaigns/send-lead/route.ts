@@ -12,6 +12,7 @@ import {
 import { sendGmailMessage } from '@/lib/email/gmail-client';
 import { sendOutreachEmail } from '@/lib/email/resend-client';
 import { getAuthUser } from '@/lib/auth/jwt';
+import { generatePersonalizedColdEmail } from '@/lib/ai/cold-email-brain';
 
 function interpolateTemplate(template: string, vars: Record<string, string>): string {
   let result = template;
@@ -37,6 +38,13 @@ export async function POST(req: Request) {
       senderName = 'Gohar Abbas',
       portfolioUrl = '',
       bookingUrl = '',
+      useAutonomousBrain = false,
+      personalizedSubject,
+      personalizedBody,
+      brainProfile,
+      apiKey,
+      goal,
+      tone,
     } = body;
 
     if (!campaignId || !leadId) {
@@ -56,26 +64,66 @@ export async function POST(req: Request) {
       );
     }
 
-    // Prepare template interpolation variables
-    const vars: Record<string, string> = {
-      businessName: lead.businessName,
-      company: lead.businessName,
-      contactPerson: lead.contactPerson || lead.businessName,
-      category: lead.category || 'business',
-      city: lead.city || 'your area',
-      state: lead.state || '',
-      phone: lead.phone || '',
-      website: lead.website || '',
-      rating: lead.rating ? String(lead.rating) : '5.0',
-      reviewCount: lead.reviewCount ? String(lead.reviewCount) : '0',
-      servicePitch: servicePitch.trim(),
-      senderName: senderName.trim(),
-      portfolio: portfolioUrl.trim(),
-      bookingLink: bookingUrl.trim(),
-    };
+    let finalSubject = '';
+    let finalBodyText = '';
 
-    const finalSubject = interpolateTemplate(subjectTemplate || 'Connecting regarding {{businessName}}', vars);
-    const finalBodyText = interpolateTemplate(bodyTemplate || 'Hi {{businessName}},\n\nReaching out regarding your digital presence.', vars);
+    // If pre-personalized subject & body are passed from review drawer
+    if (personalizedSubject && personalizedBody) {
+      finalSubject = personalizedSubject;
+      finalBodyText = personalizedBody;
+    } else if (useAutonomousBrain) {
+      // Generate dynamically with Cold Email Brain for this specific lead
+      const aiDraft = await generatePersonalizedColdEmail(
+        {
+          id: lead.id,
+          businessName: lead.businessName,
+          category: lead.category,
+          city: lead.city,
+          state: lead.state,
+          country: lead.country,
+          address: lead.address,
+          website: lead.website,
+          phone: lead.phone,
+          email: recipientEmail,
+          rating: lead.rating,
+          reviewCount: lead.reviewCount,
+          contactPerson: lead.contactPerson,
+          notes: lead.notes,
+          summary: lead.summary,
+          source: lead.source,
+        },
+        {
+          brainProfile,
+          customServicePitch: servicePitch,
+          goal: goal || 'Schedule a 15-minute high-value strategy breakdown',
+          tone: tone || brainProfile?.personal.toneOfVoice || 'Sharp, consultative, value-first',
+          apiKey,
+        }
+      );
+      finalSubject = aiDraft.subject;
+      finalBodyText = aiDraft.body;
+    } else {
+      // Standard template interpolation fallback
+      const vars: Record<string, string> = {
+        businessName: lead.businessName,
+        company: lead.businessName,
+        contactPerson: lead.contactPerson || lead.businessName,
+        category: lead.category || 'business',
+        city: lead.city || 'your area',
+        state: lead.state || '',
+        phone: lead.phone || '',
+        website: lead.website || '',
+        rating: lead.rating ? String(lead.rating) : '5.0',
+        reviewCount: lead.reviewCount ? String(lead.reviewCount) : '0',
+        servicePitch: servicePitch.trim(),
+        senderName: senderName.trim(),
+        portfolio: portfolioUrl.trim(),
+        bookingLink: bookingUrl.trim(),
+      };
+
+      finalSubject = interpolateTemplate(subjectTemplate || 'Connecting regarding {{businessName}}', vars);
+      finalBodyText = interpolateTemplate(bodyTemplate || 'Hi {{businessName}},\n\nReaching out regarding your digital presence.', vars);
+    }
 
     const formattedHtml = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; color: #1f2937; line-height: 1.65; max-width: 600px;">
