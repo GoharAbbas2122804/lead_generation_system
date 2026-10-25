@@ -31,10 +31,17 @@ export function MotionShell({ children }: { children: React.ReactNode }) {
   useGSAP(() => {
     if (reducedMotion()) return;
     const timeline = gsap.timeline({ defaults: { ease: 'power3.out' } });
-    timeline.from('[data-reveal="eyebrow"]', { y: 10, opacity: 0, duration: 0.4 })
-      .from('[data-reveal="title"]', { y: 20, opacity: 0, duration: 0.55 }, '-=0.22')
-      .from('[data-reveal="body"]', { y: 12, opacity: 0, duration: 0.4 }, '-=0.25')
-      .from('[data-reveal="actions"]', { y: 10, opacity: 0, duration: 0.35 }, '-=0.22');
+    const eyebrow = root.current?.querySelectorAll('[data-reveal="eyebrow"]');
+    if (eyebrow && eyebrow.length > 0) timeline.from(eyebrow, { y: 10, opacity: 0, duration: 0.4 });
+
+    const title = root.current?.querySelectorAll('[data-reveal="title"]');
+    if (title && title.length > 0) timeline.from(title, { y: 20, opacity: 0, duration: 0.55 }, eyebrow && eyebrow.length > 0 ? '-=0.22' : '+=0');
+
+    const body = root.current?.querySelectorAll('[data-reveal="body"]');
+    if (body && body.length > 0) timeline.from(body, { y: 12, opacity: 0, duration: 0.4 }, (eyebrow?.length || title?.length) ? '-=0.25' : '+=0');
+
+    const actions = root.current?.querySelectorAll('[data-reveal="actions"]');
+    if (actions && actions.length > 0) timeline.from(actions, { y: 10, opacity: 0, duration: 0.35 }, (eyebrow?.length || title?.length || body?.length) ? '-=0.22' : '+=0');
 
     gsap.utils.toArray<HTMLElement>('[data-stagger]').forEach((group) => {
       gsap.from(group.children, { y: 16, opacity: 0, duration: 0.45, stagger: 0.055, delay: 0.1, ease: 'power3.out', scrollTrigger: { trigger: group, start: 'top 88%', once: true } });
