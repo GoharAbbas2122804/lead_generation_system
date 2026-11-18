@@ -20,6 +20,7 @@ import {
   saveStoredSecondBrain,
   calculateBrainReadiness,
   formatBrainContextForAI,
+  syncSecondBrainWithCloud,
 } from '@/lib/brain-store';
 import type {
   SecondBrainProfile,
@@ -91,6 +92,17 @@ export default function SecondBrainPage() {
     if (loaded.emailTemplates.length > 0) {
       setSimTemplateId(loaded.emailTemplates[0].id);
     }
+
+    // Seamless sync from persistent PostgreSQL database
+    syncSecondBrainWithCloud().then((cloudBrain) => {
+      setBrain(cloudBrain);
+      if (cloudBrain.services.length > 0) {
+        setSimServiceId((prev) => prev || cloudBrain.services[0].id);
+      }
+      if (cloudBrain.emailTemplates.length > 0) {
+        setSimTemplateId((prev) => prev || cloudBrain.emailTemplates[0].id);
+      }
+    });
   }, []);
 
   const readiness = useMemo(() => calculateBrainReadiness(brain), [brain]);

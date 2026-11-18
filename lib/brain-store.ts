@@ -258,7 +258,7 @@ export function getStoredSecondBrain(): SecondBrainProfile {
 }
 
 /**
- * Persist updated Second Brain profile to localStorage
+ * Persist updated Second Brain profile to localStorage and sync with PostgreSQL database
  */
 export function saveStoredSecondBrain(data: SecondBrainProfile): void {
   if (typeof window === 'undefined') return;
@@ -268,9 +268,50 @@ export function saveStoredSecondBrain(data: SecondBrainProfile): void {
       updatedAt: new Date().toISOString(),
     };
     localStorage.setItem(BRAIN_STORAGE_KEY, JSON.stringify(updated));
+
+    // Non-blocking background sync to PostgreSQL API
+    fetch('/api/brain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated),
+    }).catch((err) => {
+      console.warn('Background sync of Second Brain to DB failed (offline cache active):', err);
+    });
   } catch (error) {
     console.error('Failed to save Second Brain profile:', error);
   }
+}
+
+/**
+ * Async fetch of Second Brain from PostgreSQL with localStorage fallback
+ */
+export async function syncSecondBrainWithCloud(): Promise<SecondBrainProfile> {
+  const local = getStoredSecondBrain();
+  if (typeof window === 'undefined') return local;
+
+  try {
+    const res = await fetch('/api/brain', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.brain) {
+        const merged: SecondBrainProfile = {
+          ...DEFAULT_SECOND_BRAIN,
+          ...local,
+          ...data.brain,
+          personal: { ...DEFAULT_SECOND_BRAIN.personal, ...local.personal, ...(data.brain.personal || {}) },
+          socials: { ...DEFAULT_SECOND_BRAIN.socials, ...local.socials, ...(data.brain.socials || {}) },
+          services: data.brain.services?.length ? data.brain.services : local.services,
+          resume: { ...DEFAULT_SECOND_BRAIN.resume, ...local.resume, ...(data.brain.resume || {}) },
+        };
+        localStorage.setItem(BRAIN_STORAGE_KEY, JSON.stringify(merged));
+        return merged;
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to sync Second Brain from cloud, using local cache:', err);
+  }
+
+  return local;
 }
 
 /**

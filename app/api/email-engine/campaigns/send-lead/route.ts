@@ -8,11 +8,14 @@ import {
   getCampaignById,
   updateCampaign,
   getGmailConnection,
+  getInboxAccounts,
+  updateInboxAccount,
 } from '@/lib/store';
-import { sendGmailMessage } from '@/lib/email/gmail-client';
+import { sendGmailMessage, sendEmailViaInbox } from '@/lib/email/gmail-client';
 import { sendOutreachEmail } from '@/lib/email/resend-client';
 import { getAuthUser } from '@/lib/auth/jwt';
 import { generatePersonalizedColdEmail } from '@/lib/ai/cold-email-brain';
+import { parseSpintax } from '@/lib/email/spintax';
 
 function interpolateTemplate(template: string, vars: Record<string, string>): string {
   let result = template;
@@ -125,6 +128,10 @@ export async function POST(req: Request) {
       finalBodyText = interpolateTemplate(bodyTemplate || 'Hi {{businessName}},\n\nReaching out regarding your digital presence.', vars);
     }
 
+    // Apply recursive nested Spintax parsing to generate unique copy per recipient
+    finalSubject = parseSpintax(finalSubject);
+    finalBodyText = parseSpintax(finalBodyText);
+
     const formattedHtml = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; color: #1f2937; line-height: 1.65; max-width: 600px;">
         ${finalBodyText
@@ -138,30 +145,77 @@ export async function POST(req: Request) {
     let messageId: string | undefined;
     let dispatchError: string | undefined;
     let isSimulated = false;
+    let senderUsed = senderName;
 
-    if (provider === 'gmail') {
-      const gmailAccount = await getGmailConnection(user?.sub);
-      if (!gmailAccount || gmailAccount.status !== 'connected') {
-        return NextResponse.json(
-          { error: 'Gmail account is not connected. Connect Gmail first or switch provider.' },
-          { status: 400 }
-        );
-      }
-
-      const result = await sendGmailMessage(
-        { user: gmailAccount.email, pass: gmailAccount.appPassword },
-        {
-          to: recipientEmail,
-          subject: finalSubject,
-          html: formattedHtml,
-          fromName: senderName,
-        }
+    if (provider === 'gmail' || provider === 'inbox_pool') {
+      // 1. Check Multi-Inbox Pool first for an active account under daily quota
+      const userId = user?.sub || 'default_user';
+      const pooledInboxes = await getInboxAccounts(userId);
+      const eligibleInboxes = pooledInboxes.filter(
+        (inbox) => inbox.status === 'connected' && inbox.sentToday < inbox.dailyQuota
       );
 
-      dispatchSuccess = result.success;
-      messageId = result.messageId;
-      dispatchError = result.error;
-      isSimulated = Boolean(result.isSimulated);
+      // Sort by least recently sent to balance rotation
+      eligibleInboxes.sort((a, b) => {
+        const timeA = a.lastSentAt ? new Date(a.lastSentAt).getTime() : 0;
+        const timeB = b.lastSentAt ? new Date(b.lastSentAt).getTime() : 0;
+        return timeA - timeB;
+      });
+
+      const selectedInbox = eligibleInboxes[0];
+
+      if (selectedInbox) {
+        senderUsed = selectedInbox.displayName || selectedInbox.email;
+        const result = await sendEmailViaInbox(
+          {
+            ...selectedInbox,
+            appPassword: selectedInbox.appPassword || '',
+          },
+          {
+            to: recipientEmail,
+            subject: finalSubject,
+            html: formattedHtml,
+            fromName: senderUsed,
+          }
+        );
+
+        dispatchSuccess = result.success;
+        messageId = result.messageId;
+        dispatchError = result.error;
+        isSimulated = Boolean(result.isSimulated);
+
+        if (dispatchSuccess) {
+          // Increment quota and timestamp
+          await updateInboxAccount(selectedInbox.id, {
+            sentToday: selectedInbox.sentToday + 1,
+            lastSentAt: new Date().toISOString(),
+          });
+        }
+      } else {
+        // Fallback to legacy single Gmail account if pool is empty
+        const gmailAccount = await getGmailConnection(user?.sub || userId);
+        if (!gmailAccount || gmailAccount.status !== 'connected') {
+          return NextResponse.json(
+            { error: 'No active inboxes available in pool or connected. Please connect an inbox in settings.' },
+            { status: 400 }
+          );
+        }
+
+        const result = await sendGmailMessage(
+          { user: gmailAccount.email, pass: gmailAccount.appPassword },
+          {
+            to: recipientEmail,
+            subject: finalSubject,
+            html: formattedHtml,
+            fromName: senderName,
+          }
+        );
+
+        dispatchSuccess = result.success;
+        messageId = result.messageId;
+        dispatchError = result.error;
+        isSimulated = Boolean(result.isSimulated);
+      }
     } else {
       // Resend or Simulation fallback
       const result = await sendOutreachEmail({

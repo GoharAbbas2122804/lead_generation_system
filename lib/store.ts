@@ -2053,3 +2053,325 @@ export async function disconnectGmail(userId?: string): Promise<boolean> {
 
   return true;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 10. MULTI-INBOX ACCOUNT POOLING
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface InboxAccountRecord {
+  id: string;
+  userId?: string;
+  email: string;
+  provider: string;
+  smtpHost?: string | null;
+  smtpPort?: number | null;
+  smtpSecure?: boolean;
+  appPassword?: string;
+  displayName?: string | null;
+  dailyQuota: number;
+  sentToday: number;
+  status: 'connected' | 'error' | 'paused';
+  lastError?: string | null;
+  lastSentAt?: string | null;
+  connectedAt: string;
+  updatedAt: string;
+}
+
+let inMemoryInboxAccounts: InboxAccountRecord[] = [];
+
+export async function getInboxAccounts(userId?: string): Promise<InboxAccountRecord[]> {
+  if (isDbConfigured) {
+    try {
+      const records = await withDbTimeout(
+        db.inboxAccount.findMany({
+          where: userId ? { userId } : undefined,
+          orderBy: { connectedAt: 'desc' },
+        }),
+        3000
+      );
+
+      return records.map((acc: any) => ({
+        id: acc.id,
+        userId: acc.userId,
+        email: acc.email,
+        provider: acc.provider,
+        smtpHost: acc.smtpHost,
+        smtpPort: acc.smtpPort,
+        smtpSecure: acc.smtpSecure,
+        appPassword: acc.appPassword,
+        displayName: acc.displayName,
+        dailyQuota: acc.dailyQuota,
+        sentToday: acc.sentToday,
+        status: acc.status as 'connected' | 'error' | 'paused',
+        lastError: acc.lastError,
+        lastSentAt: acc.lastSentAt ? acc.lastSentAt.toISOString() : null,
+        connectedAt: acc.connectedAt.toISOString(),
+        updatedAt: acc.updatedAt.toISOString(),
+      }));
+    } catch {
+      // Fallback to memory
+    }
+  }
+
+  // If in-memory is empty and we have a legacy connected Gmail account, seed it into the pool
+  if (inMemoryInboxAccounts.length === 0 && inMemoryGmailAccount) {
+    inMemoryInboxAccounts.push({
+      id: `inbox_${inMemoryGmailAccount.id}`,
+      userId: inMemoryGmailAccount.userId,
+      email: inMemoryGmailAccount.email,
+      provider: 'gmail',
+      appPassword: inMemoryGmailAccount.appPassword,
+      displayName: inMemoryGmailAccount.email.split('@')[0],
+      dailyQuota: 30,
+      sentToday: 0,
+      status: 'connected',
+      connectedAt: inMemoryGmailAccount.connectedAt,
+      updatedAt: inMemoryGmailAccount.updatedAt,
+    });
+  }
+
+  return inMemoryInboxAccounts.filter((acc) => !userId || acc.userId === userId);
+}
+
+export async function createInboxAccount(data: {
+  userId?: string;
+  email: string;
+  provider?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpSecure?: boolean;
+  appPassword: string;
+  displayName?: string;
+  dailyQuota?: number;
+}): Promise<InboxAccountRecord> {
+  const now = new Date().toISOString();
+  const id = `inbox_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const cleanEmail = data.email.trim().toLowerCase();
+
+  const record: InboxAccountRecord = {
+    id,
+    userId: data.userId || 'default_user',
+    email: cleanEmail,
+    provider: data.provider || 'gmail',
+    smtpHost: data.smtpHost || null,
+    smtpPort: data.smtpPort || null,
+    smtpSecure: data.smtpSecure ?? true,
+    appPassword: data.appPassword.trim(),
+    displayName: data.displayName?.trim() || cleanEmail.split('@')[0],
+    dailyQuota: data.dailyQuota || 30,
+    sentToday: 0,
+    status: 'connected',
+    connectedAt: now,
+    updatedAt: now,
+  };
+
+  // Upsert in memory
+  const existingIdx = inMemoryInboxAccounts.findIndex(
+    (a) => a.email.toLowerCase() === cleanEmail && (!data.userId || a.userId === data.userId)
+  );
+  if (existingIdx >= 0) {
+    inMemoryInboxAccounts[existingIdx] = record;
+  } else {
+    inMemoryInboxAccounts.unshift(record);
+  }
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.inboxAccount.upsert({
+          where: {
+            userId_email: {
+              userId: data.userId || 'default_user',
+              email: cleanEmail,
+            },
+          },
+          update: {
+            provider: record.provider,
+            smtpHost: record.smtpHost,
+            smtpPort: record.smtpPort,
+            smtpSecure: record.smtpSecure,
+            appPassword: record.appPassword || '',
+            displayName: record.displayName,
+            dailyQuota: record.dailyQuota,
+            status: 'connected',
+            lastError: null,
+          },
+          create: {
+            id,
+            userId: data.userId || 'default_user',
+            email: cleanEmail,
+            provider: record.provider,
+            smtpHost: record.smtpHost,
+            smtpPort: record.smtpPort,
+            smtpSecure: record.smtpSecure,
+            appPassword: record.appPassword || '',
+            displayName: record.displayName,
+            dailyQuota: record.dailyQuota,
+            sentToday: 0,
+            status: 'connected',
+          },
+        }),
+        3500
+      );
+    } catch {
+      // Memory store updated
+    }
+  }
+
+  return record;
+}
+
+export async function updateInboxAccount(
+  id: string,
+  updates: Partial<InboxAccountRecord>
+): Promise<InboxAccountRecord | null> {
+  const idx = inMemoryInboxAccounts.findIndex((a) => a.id === id);
+  if (idx >= 0) {
+    inMemoryInboxAccounts[idx] = {
+      ...inMemoryInboxAccounts[idx],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  if (isDbConfigured) {
+    try {
+      const updated = await withDbTimeout(
+        db.inboxAccount.update({
+          where: { id },
+          data: {
+            displayName: updates.displayName,
+            dailyQuota: updates.dailyQuota,
+            sentToday: updates.sentToday,
+            status: updates.status,
+            lastError: updates.lastError,
+            lastSentAt: updates.lastSentAt ? new Date(updates.lastSentAt) : undefined,
+          },
+        }),
+        3000
+      );
+      return {
+        id: updated.id,
+        userId: updated.userId,
+        email: updated.email,
+        provider: updated.provider,
+        smtpHost: updated.smtpHost,
+        smtpPort: updated.smtpPort,
+        smtpSecure: updated.smtpSecure,
+        appPassword: updated.appPassword,
+        displayName: updated.displayName,
+        dailyQuota: updated.dailyQuota,
+        sentToday: updated.sentToday,
+        status: updated.status as 'connected' | 'error' | 'paused',
+        lastError: updated.lastError,
+        lastSentAt: updated.lastSentAt ? updated.lastSentAt.toISOString() : null,
+        connectedAt: updated.connectedAt.toISOString(),
+        updatedAt: updated.updatedAt.toISOString(),
+      };
+    } catch {
+      // Return memory updated
+    }
+  }
+
+  return idx >= 0 ? inMemoryInboxAccounts[idx] : null;
+}
+
+export async function deleteInboxAccount(id: string): Promise<boolean> {
+  inMemoryInboxAccounts = inMemoryInboxAccounts.filter((a) => a.id !== id);
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.inboxAccount.delete({
+          where: { id },
+        }),
+        2500
+      );
+    } catch {
+      // In-memory deleted
+    }
+  }
+
+  return true;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 11. PERSISTENT AI SECOND BRAIN STORE
+// ─────────────────────────────────────────────────────────────────────────────
+
+const inMemorySecondBrains = new Map<string, any>();
+
+export async function getSecondBrainDb(userId?: string): Promise<any | null> {
+  const targetId = userId || 'default_user';
+
+  if (isDbConfigured) {
+    try {
+      const record = await withDbTimeout(
+        db.secondBrain.findUnique({
+          where: { userId: targetId },
+        }),
+        3000
+      );
+
+      if (record) {
+        return {
+          personal: JSON.parse(record.personalInfo),
+          socials: JSON.parse(record.socials),
+          services: JSON.parse(record.services),
+          resume: JSON.parse(record.resume),
+          customKnowledge: record.customKnowledge ? JSON.parse(record.customKnowledge) : undefined,
+          updatedAt: record.updatedAt.toISOString(),
+        };
+      }
+    } catch {
+      // Fall back to memory
+    }
+  }
+
+  return inMemorySecondBrains.get(targetId) || null;
+}
+
+export async function saveSecondBrainDb(userId: string, profile: any): Promise<any> {
+  const targetId = userId || 'default_user';
+  const now = new Date().toISOString();
+  const serialized = {
+    personal: profile.personal,
+    socials: profile.socials,
+    services: profile.services,
+    resume: profile.resume,
+    customKnowledge: profile.customKnowledge || null,
+    updatedAt: now,
+  };
+
+  inMemorySecondBrains.set(targetId, serialized);
+
+  if (isDbConfigured) {
+    try {
+      await withDbTimeout(
+        db.secondBrain.upsert({
+          where: { userId: targetId },
+          update: {
+            personalInfo: JSON.stringify(profile.personal || {}),
+            socials: JSON.stringify(profile.socials || {}),
+            services: JSON.stringify(profile.services || []),
+            resume: JSON.stringify(profile.resume || {}),
+            customKnowledge: profile.customKnowledge ? JSON.stringify(profile.customKnowledge) : null,
+          },
+          create: {
+            userId: targetId,
+            personalInfo: JSON.stringify(profile.personal || {}),
+            socials: JSON.stringify(profile.socials || {}),
+            services: JSON.stringify(profile.services || []),
+            resume: JSON.stringify(profile.resume || {}),
+            customKnowledge: profile.customKnowledge ? JSON.stringify(profile.customKnowledge) : null,
+          },
+        }),
+        3500
+      );
+    } catch {
+      // In-memory saved
+    }
+  }
+
+  return serialized;
+}

@@ -123,3 +123,135 @@ export async function sendGmailMessage(
     };
   }
 }
+
+/**
+ * Creates a generic SMTP transporter supporting either Gmail or custom SMTP hosts
+ */
+export function createGenericTransporter(account: {
+  email: string;
+  appPassword: string;
+  provider?: string;
+  smtpHost?: string | null;
+  smtpPort?: number | null;
+  smtpSecure?: boolean;
+}) {
+  const cleanPass = cleanAppPassword(account.appPassword);
+
+  if (account.provider === 'custom_smtp' && account.smtpHost) {
+    return nodemailer.createTransport({
+      host: account.smtpHost,
+      port: account.smtpPort || 465,
+      secure: account.smtpSecure ?? true,
+      auth: {
+        user: account.email.trim(),
+        pass: cleanPass,
+      },
+      connectionTimeout: 12000,
+      socketTimeout: 15000,
+    });
+  }
+
+  // Default to Gmail SSL SMTP
+  return nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: {
+      user: account.email.trim(),
+      pass: cleanPass,
+    },
+    connectionTimeout: 12000,
+    socketTimeout: 15000,
+  });
+}
+
+/**
+ * Verify credentials for any InboxAccount (Gmail or custom SMTP)
+ */
+export async function testInboxAccount(account: {
+  email: string;
+  appPassword: string;
+  provider?: string;
+  smtpHost?: string | null;
+  smtpPort?: number | null;
+  smtpSecure?: boolean;
+}): Promise<{ success: boolean; error?: string }> {
+  if (!account.email || !account.appPassword) {
+    return { success: false, error: 'Email and password/app password are required.' };
+  }
+
+  if (account.appPassword === 'test-simulated-app-pass' || account.appPassword.startsWith('sim_')) {
+    return { success: true };
+  }
+
+  try {
+    const transporter = createGenericTransporter(account);
+    await transporter.verify();
+    return { success: true };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'SMTP connection failed';
+    return {
+      success: false,
+      error: message.includes('535-5.7.8')
+        ? 'Invalid credentials. If using Gmail, use a 16-character Google App Password with 2FA enabled.'
+        : message,
+    };
+  }
+}
+
+/**
+ * Dispatches an email through a pooled InboxAccount with 2024 compliance headers
+ */
+export async function sendEmailViaInbox(
+  account: {
+    email: string;
+    appPassword: string;
+    displayName?: string | null;
+    provider?: string;
+    smtpHost?: string | null;
+    smtpPort?: number | null;
+    smtpSecure?: boolean;
+  },
+  payload: SendGmailPayload
+): Promise<GmailSendResult> {
+  const cleanPass = cleanAppPassword(account.appPassword);
+
+  if (cleanPass.startsWith('sim_') || account.appPassword === 'test-simulated-app-pass') {
+    return {
+      success: true,
+      messageId: `inbox_sim_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+      isSimulated: true,
+    };
+  }
+
+  try {
+    const transporter = createGenericTransporter(account);
+    const senderName = payload.fromName || account.displayName;
+    const senderDisplay = senderName ? `"${senderName}" <${account.email}>` : account.email;
+
+    const info = await transporter.sendMail({
+      from: senderDisplay,
+      to: payload.to,
+      subject: payload.subject,
+      html: payload.html,
+      headers: {
+        'X-Mailer': 'Ghost Outbound Deliverability Engine v3',
+        'X-Inbox-Sender': account.email,
+        'List-Unsubscribe': `<mailto:unsubscribe@${account.email.split('@')[1] || 'ghost.io'}?subject=unsubscribe>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+    });
+
+    return {
+      success: true,
+      messageId: info.messageId,
+      isSimulated: false,
+    };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to dispatch via pooled inbox.';
+    return {
+      success: false,
+      error: message,
+    };
+  }
+}

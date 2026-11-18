@@ -1,21 +1,22 @@
-// app/api/brain/route.ts — AI Second Brain API Handler
+// app/api/brain/route.ts — Persistent AI Second Brain API Handler (PostgreSQL + Supabase Prisma)
 import { NextResponse } from 'next/server';
 import { DEFAULT_SECOND_BRAIN } from '@/lib/brain-store';
 import { getAuthUser } from '@/lib/auth/jwt';
-
-// In-memory runtime cache for server-side persistence when database profile is optional
-let serverCachedBrain = { ...DEFAULT_SECOND_BRAIN };
+import { getSecondBrainDb, saveSecondBrainDb } from '@/lib/store';
 
 export async function GET(req: Request) {
   try {
     const user = await getAuthUser(req);
-    // If logged in, we can also customize name from auth token
-    const profile = {
-      ...serverCachedBrain,
+    const userId = user?.sub || 'default_user';
+
+    const dbBrain = await getSecondBrainDb(userId);
+
+    const profile = dbBrain || {
+      ...DEFAULT_SECOND_BRAIN,
       personal: {
-        ...serverCachedBrain.personal,
-        name: user?.name || serverCachedBrain.personal.name,
-        company: user?.company || serverCachedBrain.personal.company,
+        ...DEFAULT_SECOND_BRAIN.personal,
+        name: user?.name || DEFAULT_SECOND_BRAIN.personal.name,
+        company: user?.company || DEFAULT_SECOND_BRAIN.personal.company,
       },
     };
 
@@ -30,21 +31,31 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const user = await getAuthUser(req);
+    const userId = user?.sub || 'default_user';
     const body = await req.json();
+
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ error: 'Invalid Second Brain payload' }, { status: 400 });
     }
 
-    serverCachedBrain = {
-      ...serverCachedBrain,
+    const current = (await getSecondBrainDb(userId)) || DEFAULT_SECOND_BRAIN;
+    const merged = {
+      ...current,
       ...body,
-      updatedAt: new Date().toISOString(),
+      personal: { ...current.personal, ...(body.personal || {}) },
+      socials: { ...current.socials, ...(body.socials || {}) },
+      services: body.services || current.services,
+      resume: { ...current.resume, ...(body.resume || {}) },
+      customKnowledge: body.customKnowledge !== undefined ? body.customKnowledge : current.customKnowledge,
     };
+
+    const saved = await saveSecondBrainDb(userId, merged);
 
     return NextResponse.json({
       success: true,
-      brain: serverCachedBrain,
-      message: 'AI Second Brain neural profile synced successfully.',
+      brain: saved,
+      message: 'AI Second Brain neural profile saved and synchronized with database.',
     });
   } catch (error) {
     return NextResponse.json(

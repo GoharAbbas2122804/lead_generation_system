@@ -10,11 +10,12 @@ import {
   Clock, CheckCheck, X
 } from 'lucide-react';
 import { PearlButton } from '@/components/ui/pearl-button';
-import type { LeadRecord, EmailListRecord, CampaignRecord, CampaignLogRecord } from '@/lib/store';
+import type { LeadRecord, EmailListRecord, CampaignRecord, CampaignLogRecord, InboxAccountRecord } from '@/lib/store';
 import { getStoredSecondBrain, formatBrainContextForAI } from '@/lib/brain-store';
 import type { SecondBrainProfile, BrainServiceItem, BrainEmailTemplate } from '@/lib/brain-types';
 import { PersonalizedLeadsDrawer } from '@/components/personalized-leads-drawer';
 import type { ColdEmailBrainResult } from '@/lib/ai/cold-email-brain';
+import { hasSpintax, countSpintaxVariations } from '@/lib/email/spintax';
 
 type ActiveEngineTab = 'campaign-studio' | 'single' | 'history' | 'settings';
 type CampaignStep = 1 | 2 | 3;
@@ -45,9 +46,21 @@ export default function EmailEnginePage() {
   );
   const [servicePitch, setServicePitch] = useState<string>('');
   const [campaignNotes, setCampaignNotes] = useState<string>('');
-  const [provider, setProvider] = useState<'gmail' | 'resend' | 'simulated'>('gmail');
+  const [provider, setProvider] = useState<'inbox_pool' | 'gmail' | 'resend' | 'simulated'>('inbox_pool');
   const [delaySeconds, setDelaySeconds] = useState<number>(5);
   const [generatingAiCopy, setGeneratingAiCopy] = useState<boolean>(false);
+
+  // Multi-Inbox Account Pooling
+  const [inboxPool, setInboxPool] = useState<InboxAccountRecord[]>([]);
+  const [inboxForm, setInboxForm] = useState({
+    email: '',
+    appPassword: '',
+    displayName: '',
+    dailyQuota: 30,
+    provider: 'gmail',
+  });
+  const [inboxTesting, setInboxTesting] = useState(false);
+  const [inboxStatusMsg, setInboxStatusMsg] = useState('');
 
   // Autonomous Cold Email Brain Engine
   const [autonomousBrainMode, setAutonomousBrainMode] = useState<boolean>(true);
@@ -123,12 +136,22 @@ export default function EmailEnginePage() {
   // ── Fetch Initial Data ──────────────────────────────────────
   const refreshData = useCallback(async () => {
     try {
-      const [listsRes, gmailRes, campsRes, leadsRes] = await Promise.all([
+      const [listsRes, gmailRes, campsRes, leadsRes, inboxesRes] = await Promise.all([
         fetch('/api/email-engine/lists', { cache: 'no-store' }),
         fetch('/api/email-engine/gmail', { cache: 'no-store' }),
         fetch('/api/email-engine/campaigns', { cache: 'no-store' }),
         fetch('/api/leads?limit=500', { cache: 'no-store' }),
+        fetch('/api/email-engine/inboxes', { cache: 'no-store' }),
       ]);
+
+      if (inboxesRes.ok) {
+        const inboxesData = await inboxesRes.json();
+        const pool: InboxAccountRecord[] = inboxesData.inboxes || [];
+        setInboxPool(pool);
+        if (pool.length > 0) {
+          setProvider('inbox_pool');
+        }
+      }
 
       if (listsRes.ok) {
         const data = await listsRes.json();
@@ -620,6 +643,58 @@ export default function EmailEnginePage() {
       }
     } catch {
       notify('Failed to disconnect Gmail', 'error');
+    }
+  };
+
+  const handleAddInbox = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inboxForm.email || !inboxForm.appPassword) {
+      notify('Email and App Password are required.', 'error');
+      return;
+    }
+
+    setInboxTesting(true);
+    setInboxStatusMsg('');
+    try {
+      const res = await fetch('/api/email-engine/inboxes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(inboxForm),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to verify and add inbox.');
+      }
+
+      notify(`Inbox "${inboxForm.email}" verified & added to sending pool!`);
+      setInboxForm({
+        email: '',
+        appPassword: '',
+        displayName: '',
+        dailyQuota: 30,
+        provider: 'gmail',
+      });
+      void refreshData();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'SMTP verification error';
+      setInboxStatusMsg(msg);
+      notify(msg, 'error');
+    } finally {
+      setInboxTesting(false);
+    }
+  };
+
+  const handleDeleteInbox = async (id: string, email: string) => {
+    if (!confirm(`Remove "${email}" from the active sending pool?`)) return;
+    try {
+      const res = await fetch(`/api/email-engine/inboxes/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        notify(`Inbox "${email}" removed.`);
+        void refreshData();
+      }
+    } catch {
+      notify('Failed to delete inbox account.', 'error');
     }
   };
 
@@ -1293,6 +1368,22 @@ export default function EmailEnginePage() {
                     className="w-full px-3 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-sans text-white focus:outline-none focus:border-purple-400 leading-relaxed"
                   />
                 </div>
+
+                {hasSpintax(subjectTemplate + bodyTemplate) ? (
+                  <div className="flex items-center gap-2 p-3 rounded-xl bg-purple-950/30 border border-purple-500/30 text-xs text-purple-200">
+                    <Sparkles size={14} className="text-purple-400 shrink-0" />
+                    <span>
+                      <b>Nested Spintax Active:</b> Producing ~<b>{countSpintaxVariations(subjectTemplate + bodyTemplate).toLocaleString()}</b> unique message variations. Outbound copy hashes will be randomized across leads.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-[11px] text-[var(--color-fog-veil)]">
+                    <Info size={13} className="text-[var(--color-moon-mist)] shrink-0" />
+                    <span>
+                      <b>Deliverability Tip:</b> Use Spintax syntax like <code className="text-purple-300">{"{Hi|Hello|Hey}"}</code> or <code className="text-purple-300">{"{I noticed|I saw}"}</code> to prevent spam fingerprinting.
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Bottom Step Bar */}
@@ -1385,8 +1476,13 @@ export default function EmailEnginePage() {
                         onChange={(e) => setProvider(e.target.value as any)}
                         className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none"
                       >
+                        <option value="inbox_pool">
+                          {inboxPool.length > 0
+                            ? `Multi-Inbox Pool (${inboxPool.length} Active Accounts · Round-Robin)`
+                            : 'Multi-Inbox Pool (Requires setup in Settings)'}
+                        </option>
                         <option value="gmail">
-                          {gmailConnected ? `Connected Gmail (${gmailEmail})` : 'Connected Gmail (Requires setup)'}
+                          {gmailConnected ? `Connected Legacy Gmail (${gmailEmail})` : 'Connected Gmail (Single Account)'}
                         </option>
                         <option value="resend">Resend Cloud Transport</option>
                         <option value="simulated">Dry-Run / Simulation Mode</option>
@@ -1738,79 +1834,130 @@ export default function EmailEnginePage() {
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'settings' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Gmail Setup Card */}
-          <div className="surface-card p-6 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-4">
-            <div className="flex items-center gap-3 border-b border-white/10 pb-3">
-              <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400">
-                <AtSign size={20} />
+          {/* Multi-Inbox Sending Pool Card */}
+          <div className="surface-card p-6 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-5">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400">
+                  <ShieldCheck size={20} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-white">Multi-Inbox Sending Pool</h3>
+                  <p className="text-xs text-[var(--color-fog-veil)]">Distribute outbound volume across multiple accounts to protect domain reputation.</p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-sm font-semibold text-white">Gmail SMTP Integration</h3>
-                <p className="text-xs text-[var(--color-fog-veil)]">Dispatch emails directly from your personal or Workspace inbox.</p>
-              </div>
+              <span className="text-[11px] font-mono font-medium px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                {inboxPool.length} Connected
+              </span>
             </div>
 
-            {gmailConnected ? (
-              <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/30 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                    <CheckCircle2 size={15} /> Connected &amp; Verified
-                  </span>
-                  <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded">
-                    Active Transport
-                  </span>
+            {/* Active Accounts in Pool */}
+            <div className="space-y-3">
+              {inboxPool.length === 0 ? (
+                <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 text-center text-xs text-[var(--color-fog-veil)]">
+                  No inboxes in sending pool yet. Connect your first account below to enable automated round-robin dispatch.
                 </div>
-                <div className="text-xs text-white">
-                  Sender: <b>{gmailEmail}</b>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleDisconnectGmail}
-                  className="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 text-xs cursor-pointer"
-                >
-                  Disconnect Gmail
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleConnectGmail} className="space-y-3">
+              ) : (
+                inboxPool.map((inbox) => (
+                  <div
+                    key={inbox.id}
+                    className="p-3.5 rounded-xl bg-black/50 border border-white/10 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-white">{inbox.email}</span>
+                        {inbox.displayName && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-[var(--color-moon-mist)]">
+                            {inbox.displayName}
+                          </span>
+                        )}
+                        <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                          {inbox.status}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--color-fog-veil)] font-mono">
+                        Quota: <b>{inbox.sentToday}</b> / {inbox.dailyQuota} sent today
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteInbox(inbox.id, inbox.email)}
+                      className="p-1.5 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
+                      title="Remove from pool"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Add New Inbox Form */}
+            <form onSubmit={handleAddInbox} className="pt-3 border-t border-white/10 space-y-3">
+              <h4 className="text-xs font-semibold text-white uppercase tracking-wider font-mono">Add Account to Pool</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">Gmail Address</label>
+                  <label className="text-[11px] text-[var(--color-moon-mist)] block mb-1">Email Address</label>
                   <input
                     type="email"
-                    value={gmailForm.email}
-                    onChange={(e) => setGmailForm({ ...gmailForm, email: e.target.value })}
-                    placeholder="your.email@gmail.com"
-                    className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none"
+                    value={inboxForm.email}
+                    onChange={(e) => setInboxForm({ ...inboxForm, email: e.target.value })}
+                    placeholder="rep@yourcompany.com"
+                    className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none focus:border-purple-500"
                     required
                   />
                 </div>
-
                 <div>
-                  <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">
-                    16-Character Google App Password
+                  <label className="text-[11px] text-[var(--color-moon-mist)] block mb-1">Display Name</label>
+                  <input
+                    type="text"
+                    value={inboxForm.displayName}
+                    onChange={(e) => setInboxForm({ ...inboxForm, displayName: e.target.value })}
+                    placeholder="e.g. Gohar Abbas"
+                    className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] text-[var(--color-moon-mist)] block mb-1">
+                    Google App Password (16-char)
                   </label>
                   <input
                     type="password"
-                    value={gmailForm.appPassword}
-                    onChange={(e) => setGmailForm({ ...gmailForm, appPassword: e.target.value })}
-                    placeholder="abcd efgh ijkl mnop"
-                    className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs font-mono text-white focus:outline-none"
+                    value={inboxForm.appPassword}
+                    onChange={(e) => setInboxForm({ ...inboxForm, appPassword: e.target.value })}
+                    placeholder="•••• •••• •••• ••••"
+                    className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs font-mono text-white focus:outline-none focus:border-purple-500"
                     required
                   />
                 </div>
+                <div>
+                  <label className="text-[11px] text-[var(--color-moon-mist)] block mb-1">Daily Sending Cap</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={150}
+                    value={inboxForm.dailyQuota}
+                    onChange={(e) => setInboxForm({ ...inboxForm, dailyQuota: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/10 text-xs font-mono text-white focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+              </div>
 
-                {gmailStatusMessage && <p className="text-xs text-amber-300">{gmailStatusMessage}</p>}
+              {inboxStatusMsg && <p className="text-xs text-amber-300">{inboxStatusMsg}</p>}
 
-                <PearlButton
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  disabled={gmailTesting}
-                  icon={gmailTesting ? <Loader2 className="animate-spin" size={14} /> : <Zap size={14} />}
-                  label={gmailTesting ? 'Testing SMTP Connection…' : 'Connect Gmail'}
-                />
-              </form>
-            )}
+              <PearlButton
+                type="submit"
+                variant="primary"
+                size="md"
+                disabled={inboxTesting}
+                icon={inboxTesting ? <Loader2 className="animate-spin" size={14} /> : <Plus size={14} />}
+                label={inboxTesting ? 'Verifying SMTP Handshake…' : 'Verify & Add Inbox'}
+              />
+            </form>
           </div>
 
           {/* Lead Lists Card */}
