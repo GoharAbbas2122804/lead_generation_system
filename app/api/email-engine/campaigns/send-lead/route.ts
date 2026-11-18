@@ -26,6 +26,8 @@ function interpolateTemplate(template: string, vars: Record<string, string>): st
   return result;
 }
 
+import { isEmailSuppressed } from '@/lib/email/suppression';
+
 export async function POST(req: Request) {
   try {
     const user = await getAuthUser(req);
@@ -63,6 +65,13 @@ export async function POST(req: Request) {
     if (!recipientEmail) {
       return NextResponse.json(
         { error: `Lead "${lead.businessName}" has no valid email address.` },
+        { status: 400 }
+      );
+    }
+
+    if (isEmailSuppressed(recipientEmail) || (lead.tags && lead.tags.includes('unsubscribed'))) {
+      return NextResponse.json(
+        { error: `Lead "${lead.businessName}" (${recipientEmail}) is unsubscribed or suppressed from cold outreach.`, suppressed: true },
         { status: 400 }
       );
     }

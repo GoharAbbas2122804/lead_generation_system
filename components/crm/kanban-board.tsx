@@ -17,6 +17,7 @@ import {
   Tag,
 } from 'lucide-react';
 import type { LeadRecord } from '@/lib/store';
+import { calculateLeadScore } from '@/lib/scoring';
 
 export interface StageConfig {
   key: LeadRecord['stage'];
@@ -120,12 +121,17 @@ export function KanbanBoard({
                     color: '#94a3b8',
                   };
 
+                const evaluated = calculateLeadScore(lead);
+                const score = lead.leadScore || evaluated.score;
+                const customFields = (lead.customFields || {}) as Record<string, unknown>;
+                const detectedCms = (customFields.techStack as { cms?: string })?.cms;
+
                 return (
                   <div
                     key={lead.id}
-                    className="group relative p-4 rounded-[18px] bg-[#17191d] border border-white/[0.08] hover:border-white/30 transition-all shadow-subtle text-xs text-white"
+                    className="group relative p-4 rounded-[18px] bg-[#17191d] border border-white/[0.08] hover:border-white/30 transition-[border-color,background-color] duration-150 shadow-subtle text-xs text-white"
                   >
-                    {/* Top Row: Category, Source & Lead Score */}
+                    {/* Top Row: Category, Source & Dynamic Lead Score */}
                     <div className="flex items-center justify-between gap-1 mb-2">
                       <div className="flex items-center gap-1.5 shrink-0 overflow-hidden">
                         <span
@@ -157,11 +163,40 @@ export function KanbanBoard({
                             {lead.priority}
                           </span>
                         )}
-                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-white text-[#17191c]">
-                          {lead.leadScore || 80}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${evaluated.badgeColor}`}
+                          title={`Lead Quality Score: ${score}/100 (${evaluated.tierLabel})`}
+                        >
+                          {score}
                         </span>
                       </div>
                     </div>
+
+                    {/* Tech Stack & Inbound Intent Badges */}
+                    {(detectedCms || lead.tags?.some((t) => ['meeting-ready', 'ooo', 'unsubscribed'].includes(t))) && (
+                      <div className="flex flex-wrap items-center gap-1 mb-2">
+                        {detectedCms && (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-white/[0.06] border border-white/15 text-zinc-300">
+                            {detectedCms}
+                          </span>
+                        )}
+                        {lead.tags?.includes('meeting-ready') && (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold">
+                            Meeting Ready
+                          </span>
+                        )}
+                        {lead.tags?.includes('ooo') && (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold">
+                            OOO
+                          </span>
+                        )}
+                        {lead.tags?.includes('unsubscribed') && (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-500/15 border border-rose-500/30 text-rose-300 font-semibold">
+                            Opt-Out
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {/* Deal / Business Title (Clickable) */}
                     <div className="flex items-start justify-between gap-2 mb-1">
@@ -219,7 +254,7 @@ export function KanbanBoard({
                       <button
                         type="button"
                         onClick={() => onOpenMeetingModal(lead)}
-                        className="w-full mb-2.5 px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-[11px] text-white hover:border-white/40 flex items-center justify-between gap-1 transition-all cursor-pointer"
+                        className="w-full mb-2.5 px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-[11px] text-white hover:border-white/40 flex items-center justify-between gap-1 transition-colors cursor-pointer"
                         title="Click to view AI Meeting Briefing"
                       >
                         <span className="flex items-center gap-1.5 truncate">
@@ -274,7 +309,7 @@ export function KanbanBoard({
                         onClick={() => void onMoveLead(lead, -1)}
                         disabled={movingId === lead.id || stageIdx === 0}
                         aria-label="Move backward"
-                        className="p-1 rounded-full bg-white/5 hover:bg-white/10 text-[#979799] hover:text-white disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-all"
+                        className="p-1 rounded-full bg-white/5 hover:bg-white/10 text-[#979799] hover:text-white disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
                         title="Move to previous stage"
                       >
                         <ChevronLeft size={13} />
@@ -287,7 +322,7 @@ export function KanbanBoard({
                             type="button"
                             onClick={() => onSetLeadStage?.(lead, 'won')}
                             title="Mark as Closed Won"
-                            className="p-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/20 hover:border-emerald-500/40 transition-all cursor-pointer"
+                            className="p-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/20 hover:border-emerald-500/40 transition-colors cursor-pointer"
                           >
                             <Check size={11} strokeWidth={2.5} />
                           </button>
@@ -299,7 +334,7 @@ export function KanbanBoard({
                             type="button"
                             onClick={() => onSetLeadStage?.(lead, 'lost')}
                             title="Mark as Lost"
-                            className="p-1 rounded-full bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 border border-rose-500/20 hover:border-rose-500/40 transition-all cursor-pointer"
+                            className="p-1 rounded-full bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 border border-rose-500/20 hover:border-rose-500/40 transition-colors cursor-pointer"
                           >
                             <X size={11} strokeWidth={2.5} />
                           </button>
@@ -308,7 +343,7 @@ export function KanbanBoard({
                         <button
                           type="button"
                           onClick={() => onOpenMeetingModal(lead)}
-                          className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-[10px] font-mono border border-white/20 cursor-pointer transition-all"
+                          className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-[10px] font-mono border border-white/20 cursor-pointer transition-colors"
                           title="Schedule meeting / AI follow-up"
                         >
                           <Sparkles size={10} />
@@ -319,7 +354,7 @@ export function KanbanBoard({
                           type="button"
                           onClick={() => onOpenEditModal(lead)}
                           aria-label="Edit deal"
-                          className="p-1 rounded-full bg-white/5 hover:bg-white/10 text-[#979799] hover:text-white cursor-pointer transition-all"
+                          className="p-1 rounded-full bg-white/5 hover:bg-white/10 text-[#979799] hover:text-white cursor-pointer transition-colors"
                           title="Edit deal attributes"
                         >
                           <Edit3 size={11} />
@@ -331,7 +366,7 @@ export function KanbanBoard({
                         onClick={() => void onMoveLead(lead, 1)}
                         disabled={movingId === lead.id || stageIdx === stages.length - 1}
                         aria-label="Move forward"
-                        className="p-1 rounded-full bg-white/5 hover:bg-white/10 text-[#979799] hover:text-white disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-all"
+                        className="p-1 rounded-full bg-white/5 hover:bg-white/10 text-[#979799] hover:text-white disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
                         title="Move to next stage"
                       >
                         {movingId === lead.id ? (
@@ -356,7 +391,7 @@ export function KanbanBoard({
             <button
               type="button"
               onClick={() => onOpenAddModal(stage.key)}
-              className="mt-3 w-full py-2 px-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-dashed border-white/15 hover:border-white/40 text-xs font-mono text-[#979799] hover:text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              className="mt-3 w-full py-2 px-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-dashed border-white/15 hover:border-white/40 text-xs font-mono text-[#979799] hover:text-white flex items-center justify-center gap-1.5 transition-[border-color,background-color,color] duration-150 cursor-pointer"
             >
               <Plus size={13} />
               <span>Add deal</span>

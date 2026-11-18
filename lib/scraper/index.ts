@@ -12,3 +12,4 @@ export * from './indeed-scraper';
 export * from './zillow-scraper';
 export * from './email-discovery';
 export * from './smtp-verifier';
+export * from './tech-detector';

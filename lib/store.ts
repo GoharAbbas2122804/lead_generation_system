@@ -5,6 +5,7 @@ import { BusinessListing, type ScrapeFilters } from './scraper';
 
 async function withDbTimeout<T>(promise: Promise<T>, ms = 15000): Promise<T> {
   if (!isDbConfigured) {
+    promise.catch(() => {});
     throw new Error('Database not configured');
   }
   let timer: ReturnType<typeof setTimeout>;
@@ -77,7 +78,7 @@ export interface LeadRecord {
   contactPerson?: string;
   contactRole?: string;
   domain?: string;
-  customFields?: Record<string, string | number | boolean>;
+  customFields?: Record<string, unknown>;
   offeredServices?: Array<{
     serviceName: string;
     category: string;
