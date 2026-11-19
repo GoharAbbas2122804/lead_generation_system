@@ -16,6 +16,7 @@ import {
   Globe,
   Tag,
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import type { LeadRecord } from '@/lib/store';
 import { calculateLeadScore } from '@/lib/scoring';
 
@@ -111,26 +112,32 @@ export function KanbanBoard({
 
             {/* Cards Stream */}
             <div className="flex-1 space-y-3 overflow-y-auto max-h-[calc(100vh-290px)] pr-1">
-              {stageLeads.map((lead) => {
-                const idle = lead.idleDays ?? 2;
-                const isStale = idle >= 7 && stage.key !== 'won' && stage.key !== 'lost';
-                const hasMeeting = Boolean(lead.meetingTime);
-                const sourceBadge =
-                  SOURCE_COLORS[lead.source?.toLowerCase()] || {
-                    label: lead.source || 'Direct',
-                    color: '#94a3b8',
-                  };
+              <AnimatePresence mode="popLayout">
+                {stageLeads.map((lead) => {
+                  const idle = lead.idleDays ?? 2;
+                  const isStale = idle >= 7 && stage.key !== 'won' && stage.key !== 'lost';
+                  const hasMeeting = Boolean(lead.meetingTime);
+                  const sourceBadge =
+                    SOURCE_COLORS[lead.source?.toLowerCase()] || {
+                      label: lead.source || 'Direct',
+                      color: '#94a3b8',
+                    };
 
-                const evaluated = calculateLeadScore(lead);
-                const score = lead.leadScore || evaluated.score;
-                const customFields = (lead.customFields || {}) as Record<string, unknown>;
-                const detectedCms = (customFields.techStack as { cms?: string })?.cms;
+                  const evaluated = calculateLeadScore(lead);
+                  const score = lead.leadScore || evaluated.score;
+                  const customFields = (lead.customFields || {}) as Record<string, unknown>;
+                  const detectedCms = (customFields.techStack as { cms?: string })?.cms;
 
-                return (
-                  <div
-                    key={lead.id}
-                    className="group relative p-4 rounded-[18px] bg-[#17191d] border border-white/[0.08] hover:border-white/30 transition-[border-color,background-color] duration-150 shadow-subtle text-xs text-white"
-                  >
+                  return (
+                    <motion.div
+                      layout
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      transition={{ duration: 0.2 }}
+                      key={lead.id}
+                      className="group relative p-4 rounded-[18px] bg-[#17191d] border border-white/[0.08] hover:border-white/30 transition-[border-color,background-color] duration-150 shadow-subtle text-xs text-white"
+                    >
                     {/* Top Row: Category, Source & Dynamic Lead Score */}
                     <div className="flex items-center justify-between gap-1 mb-2">
                       <div className="flex items-center gap-1.5 shrink-0 overflow-hidden">
@@ -181,7 +188,7 @@ export function KanbanBoard({
                           </span>
                         )}
                         {lead.tags?.includes('meeting-ready') && (
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold">
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold animate-pulse">
                             Meeting Ready
                           </span>
                         )}
@@ -376,9 +383,10 @@ export function KanbanBoard({
                         )}
                       </button>
                     </div>
-                  </div>
+                  </motion.div>
                 );
               })}
+            </AnimatePresence>
 
               {stageLeads.length === 0 && (
                 <div className="py-8 text-center text-xs text-[#777b86] border border-dashed border-white/10 rounded-[18px]">

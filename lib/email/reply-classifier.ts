@@ -110,6 +110,36 @@ const INTENT_PATTERNS: Array<{
 ];
 
 /**
+ * Extracts auxiliary context such as proposed meeting times and alternative contacts.
+ */
+function extractReplyMetadata(text: string): { proposedTimes?: string[]; alternativeContact?: string } | undefined {
+  const proposedTimes: string[] = [];
+  const timeRegex = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|next week)\b(?:\s+(?:at|around)?\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?))?/gi;
+  let match: RegExpExecArray | null;
+  while ((match = timeRegex.exec(text)) !== null) {
+    const timeSnippet = match[0].trim();
+    if (!proposedTimes.includes(timeSnippet)) {
+      proposedTimes.push(timeSnippet);
+    }
+  }
+
+  let alternativeContact: string | undefined;
+  const altContactMatch = text.match(/(?:reach out to|contact|loop in|forward(?:ed)? to)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?(?:\s+(?:at|via)\s+[\w.-]+@[\w.-]+\.\w+)?)/i);
+  if (altContactMatch) {
+    alternativeContact = altContactMatch[1].trim();
+  }
+
+  if (proposedTimes.length === 0 && !alternativeContact) {
+    return undefined;
+  }
+
+  return {
+    proposedTimes: proposedTimes.length > 0 ? proposedTimes : undefined,
+    alternativeContact,
+  };
+}
+
+/**
  * Classifies an inbound reply email into high-fidelity CRM sales intent.
  */
 export async function classifyInboundReply(params: {
@@ -118,6 +148,8 @@ export async function classifyInboundReply(params: {
   overrideIntent?: ReplyIntent;
 }): Promise<ClassificationResult> {
   const { subject, body, overrideIntent } = params;
+  const combinedText = `${subject}\n${body}`.trim();
+  const extractedDetails = extractReplyMetadata(combinedText);
 
   // 1. Explicit override (e.g. from human triage or test fixtures)
   if (overrideIntent) {
@@ -127,10 +159,9 @@ export async function classifyInboundReply(params: {
       confidence: 1.0,
       reasoning: `Manual or webhook override specified intent as '${overrideIntent}'.`,
       recommendedAction: matchedCategory?.action || 'Handle prospect inquiry.',
+      extractedDetails,
     };
   }
-
-  const combinedText = `${subject}\n${body}`.trim();
 
   // 2. Fast Heuristic Multi-Pattern Matching (High Precision)
   for (const item of INTENT_PATTERNS) {
@@ -141,6 +172,7 @@ export async function classifyInboundReply(params: {
           confidence: item.confidence,
           reasoning: `Matched high-confidence intent pattern '${pattern.source}'.`,
           recommendedAction: item.action,
+          extractedDetails,
         };
       }
     }
@@ -154,6 +186,7 @@ export async function classifyInboundReply(params: {
       confidence: 0.85,
       reasoning: 'Detected conversational decline pattern.',
       recommendedAction: 'Advance stage to LOST and record rejection.',
+      extractedDetails,
     };
   }
 
@@ -163,5 +196,6 @@ export async function classifyInboundReply(params: {
     confidence: 0.70,
     reasoning: 'Inbound response received without negative indicators; treated as engaged lead.',
     recommendedAction: 'Advance stage to ENGAGED and follow up with tailored service proposal.',
+    extractedDetails,
   };
 }

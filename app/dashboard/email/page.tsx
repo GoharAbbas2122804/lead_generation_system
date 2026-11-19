@@ -16,6 +16,8 @@ import type { SecondBrainProfile, BrainServiceItem, BrainEmailTemplate } from '@
 import { PersonalizedLeadsDrawer } from '@/components/personalized-leads-drawer';
 import type { ColdEmailBrainResult } from '@/lib/ai/cold-email-brain';
 import { hasSpintax, countSpintaxVariations } from '@/lib/email/spintax';
+import { SpintaxPlayground } from '@/components/email/spintax-playground';
+import { MultiInboxPoolCockpit } from '@/components/email/multi-inbox-cockpit';
 
 type ActiveEngineTab = 'campaign-studio' | 'single' | 'history' | 'settings';
 type CampaignStep = 1 | 2 | 3;
@@ -23,6 +25,7 @@ type CampaignStep = 1 | 2 | 3;
 export default function EmailEnginePage() {
   const [activeTab, setActiveTab] = useState<ActiveEngineTab>('campaign-studio');
   const [campaignStep, setCampaignStep] = useState<CampaignStep>(1);
+  const [showSpintaxStudio, setShowSpintaxStudio] = useState<boolean>(false);
 
   // Core Data
   const [lists, setLists] = useState<EmailListRecord[]>([]);
@@ -1369,20 +1372,39 @@ export default function EmailEnginePage() {
                   />
                 </div>
 
-                {hasSpintax(subjectTemplate + bodyTemplate) ? (
-                  <div className="flex items-center gap-2 p-3 rounded-xl bg-purple-950/30 border border-purple-500/30 text-xs text-purple-200">
-                    <Sparkles size={14} className="text-purple-400 shrink-0" />
-                    <span>
-                      <b>Nested Spintax Active:</b> Producing ~<b>{countSpintaxVariations(subjectTemplate + bodyTemplate).toLocaleString()}</b> unique message variations. Outbound copy hashes will be randomized across leads.
-                    </span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-[11px] text-[var(--color-fog-veil)]">
-                    <Info size={13} className="text-[var(--color-moon-mist)] shrink-0" />
-                    <span>
-                      <b>Deliverability Tip:</b> Use Spintax syntax like <code className="text-purple-300">{"{Hi|Hello|Hey}"}</code> or <code className="text-purple-300">{"{I noticed|I saw}"}</code> to prevent spam fingerprinting.
-                    </span>
-                  </div>
+                <div className="flex items-center justify-between">
+                  {hasSpintax(subjectTemplate + bodyTemplate) ? (
+                    <div className="flex items-center gap-2 p-3 rounded-xl bg-purple-950/30 border border-purple-500/30 text-xs text-purple-200 flex-1 mr-2">
+                      <Sparkles size={14} className="text-purple-400 shrink-0" />
+                      <span>
+                        <b>Nested Spintax Active:</b> Producing ~<b>{countSpintaxVariations(subjectTemplate + bodyTemplate).toLocaleString()}</b> unique message variations.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white/[0.02] border border-white/5 text-[11px] text-[var(--color-fog-veil)] flex-1 mr-2">
+                      <Info size={13} className="text-[var(--color-moon-mist)] shrink-0" />
+                      <span>
+                        <b>Deliverability Tip:</b> Use Spintax syntax like <code className="text-purple-300">{"{Hi|Hello|Hey}"}</code> to prevent spam fingerprinting.
+                      </span>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowSpintaxStudio(!showSpintaxStudio)}
+                    className="px-3 py-2 rounded-xl border border-purple-500/30 hover:border-purple-500/60 text-xs font-mono text-purple-300 bg-purple-950/30 hover:bg-purple-950/50 transition-colors cursor-pointer shrink-0"
+                  >
+                    {showSpintaxStudio ? 'Close Spintax Studio' : 'Open Spintax Studio'}
+                  </button>
+                </div>
+
+                {showSpintaxStudio && (
+                  <SpintaxPlayground
+                    onInsertTemplate={(t) => {
+                      setBodyTemplate(t);
+                      setShowSpintaxStudio(false);
+                    }}
+                  />
                 )}
               </div>
 
@@ -1833,7 +1855,17 @@ export default function EmailEnginePage() {
           TAB 4: SETTINGS (GMAIL & LEAD LISTS)
           ───────────────────────────────────────────────────────────── */}
       {activeTab === 'settings' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="space-y-6">
+          <MultiInboxPoolCockpit
+            inboxes={inboxPool}
+            onRefresh={refreshData}
+            onAddInbox={() => {
+              const el = document.getElementById('connect-inbox-section');
+              el?.scrollIntoView({ behavior: 'smooth' });
+            }}
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Multi-Inbox Sending Pool Card */}
           <div className="surface-card p-6 rounded-2xl bg-black/40 border border-[var(--color-glass-edge)] space-y-5">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
@@ -1995,6 +2027,7 @@ export default function EmailEnginePage() {
             </div>
           </div>
         </div>
+      </div>
       )}
 
       {/* ── Modals & Drawers ── */}

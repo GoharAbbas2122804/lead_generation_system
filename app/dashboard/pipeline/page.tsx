@@ -23,6 +23,9 @@ import {
   Filter,
   CheckCircle2,
   TrendingUp,
+  Sliders,
+  Sparkles,
+  MessageSquare,
 } from 'lucide-react';
 import type { LeadRecord } from '@/lib/store';
 import { PipelineMetrics } from '@/components/crm/pipeline-metrics';
@@ -36,6 +39,8 @@ import { MeetingFollowupModal } from '@/components/crm/meeting-followup-modal';
 import { DealModal } from '@/components/crm/deal-modal';
 import { AICopilotDrawer } from '@/components/crm/ai-copilot-drawer';
 import { NotificationsPopover } from '@/components/crm/notifications-popover';
+import { InboundReplySimulator } from '@/components/crm/inbound-reply-simulator';
+import { LeadScoreSimulator } from '@/components/crm/lead-score-simulator';
 import type { PipelineOptimizationResult } from '@/lib/ai/crm-engine';
 
 // Extended Stage Configurations (Full Odoo & Twenty CRM Stage Flow)
@@ -99,6 +104,8 @@ export default function PipelinePage() {
   const [isDealModalOpen, setIsDealModalOpen] = useState(false);
   const [defaultNewDealStage, setDefaultNewDealStage] = useState<LeadRecord['stage']>('new');
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
+  const [isReplySimulatorOpen, setIsReplySimulatorOpen] = useState(false);
+  const [isScoreSimulatorOpen, setIsScoreSimulatorOpen] = useState(false);
 
   // Twenty Drawer state
   const [selectedCompanyForDrawer, setSelectedCompanyForDrawer] = useState<LeadRecord | null>(null);
@@ -687,6 +694,27 @@ export default function PipelinePage() {
             <span>Meetings</span>
           </button>
 
+          {/* Autonomous Triage Sandbox & ICP Simulator */}
+          <button
+            type="button"
+            onClick={() => setIsReplySimulatorOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/15 bg-[#17191d] text-xs text-[#d4d6db] hover:text-white hover:border-white/30 transition-colors cursor-pointer"
+            title="Open Autonomous Reply Triage Sandbox"
+          >
+            <MessageSquare size={12} className="text-emerald-400" />
+            <span className="hidden sm:inline">Triage Sandbox</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsScoreSimulatorOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/15 bg-[#17191d] text-xs text-[#d4d6db] hover:text-white hover:border-white/30 transition-colors cursor-pointer"
+            title="Open Interactive ICP Lead Scoring Simulator"
+          >
+            <Sliders size={12} className="text-indigo-400" />
+            <span className="hidden sm:inline">ICP Sim</span>
+          </button>
+
           {/* Triple View Mode Switcher */}
           <div className="flex items-center p-0.5 rounded-full bg-[#17191d] border border-white/10">
             <button
@@ -833,6 +861,29 @@ export default function PipelinePage() {
         onLeadAdded={handleLeadSaved}
         onRefreshLeads={fetchLeads}
       />
+
+      {/* ── Autonomous Inbound Reply & Triage Sandbox ── */}
+      <InboundReplySimulator
+        isOpen={isReplySimulatorOpen}
+        onClose={() => setIsReplySimulatorOpen(false)}
+        onLeadStageUpdated={fetchLeads}
+      />
+
+      {/* ── Interactive ICP Lead Scoring Simulator Modal ── */}
+      {isScoreSimulatorOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setIsScoreSimulatorOpen(false)}
+              className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+            <LeadScoreSimulator onClose={() => setIsScoreSimulatorOpen(false)} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

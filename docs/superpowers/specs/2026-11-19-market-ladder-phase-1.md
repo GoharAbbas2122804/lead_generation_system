@@ -22,7 +22,7 @@ The goal of Phase 1 is to eliminate every synthetic/mock shortcut in the Ghost L
 - Visual drag-and-drop workflow canvas / Zapier-style builder (Phase 3).
 - Stripe usage-metered billing and team organization tenant splitting (Phase 3).
 
----
+---you 
 
 ## 2. Approaches Considered & Tradeoffs
 

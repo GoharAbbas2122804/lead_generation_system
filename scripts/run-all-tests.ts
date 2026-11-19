@@ -1,0 +1,51 @@
+// scripts/run-all-tests.ts — Unified Test Orchestrator for Unit & System-Level Suites
+import { runSpintaxUnitTests } from '../tests/unit/spintax.test';
+import { runReplyClassifierUnitTests } from '../tests/unit/reply-classifier.test';
+import { runTechDetectorUnitTests } from '../tests/unit/tech-detector.test';
+import { runScoringUnitTests } from '../tests/unit/scoring.test';
+import { runSuppressionUnitTests } from '../tests/unit/suppression.test';
+import { runMarketLadderSystemTests } from '../tests/system/market-ladder-system.test';
+
+async function main() {
+  const startTime = Date.now();
+  console.log('\n================================================================');
+  console.log('🧪 GHOST LEAD HUNTER: UNIFIED TEST SUITE (PHASES 1 & 2)');
+  console.log('================================================================\n');
+
+  let totalPassed = 0;
+  let totalFailed = 0;
+
+  const suites: Array<{ name: string; run: () => Promise<{ passed: number; failed: number }> }> = [
+    { name: 'Spintax Deliverability Engine', run: runSpintaxUnitTests },
+    { name: 'Autonomous Inbound Reply Intent Classifier', run: runReplyClassifierUnitTests },
+    { name: 'Website Tech-Stack & Opportunity Detector', run: runTechDetectorUnitTests },
+    { name: 'Dynamic Multi-Signal ICP Lead Scoring', run: runScoringUnitTests },
+    { name: 'Global Email Suppression & Opt-Out Registry', run: runSuppressionUnitTests },
+    { name: 'Full Lead Lifecycle System Integration', run: runMarketLadderSystemTests },
+  ];
+
+  for (const suite of suites) {
+    console.log(`📌 Suite: ${suite.name}`);
+    try {
+      const res = await suite.run();
+      totalPassed += res.passed;
+      totalFailed += res.failed;
+      console.log(`   Result: ${res.passed} passed, ${res.failed} failed\n`);
+    } catch (err) {
+      console.error(`   ✗ Suite execution error in ${suite.name}:`, err);
+      totalFailed++;
+    }
+  }
+
+  const durationSec = ((Date.now() - startTime) / 1000).toFixed(2);
+
+  console.log('================================================================');
+  console.log(`📊 FINAL SUMMARY: ${totalPassed} PASSED, ${totalFailed} FAILED (Completed in ${durationSec}s)`);
+  console.log('================================================================\n');
+
+  if (totalFailed > 0) {
+    process.exit(1);
+  }
+}
+
+void main();
