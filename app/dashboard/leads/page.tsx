@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   ArrowUpRight,
   Check,
@@ -19,6 +20,7 @@ import {
   Phone,
   Tag,
   Sparkles,
+  Database,
 } from 'lucide-react';
 import { ExportLeadsDialog } from '@/components/export-leads-dialog';
 import { AIGatewayCard } from '@/components/ai-gateway-card';
@@ -206,6 +208,26 @@ export default function LeadsDatabasePage() {
           <p>Every lead across Maps, Clutch, G2, Crunchbase, LinkedIn, Apollo, Indeed, and Zillow.</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Link
+            href="/dashboard/database"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '12px',
+              fontWeight: 600,
+              padding: '8px 14px',
+              borderRadius: '999px',
+              border: '1px solid rgba(52, 211, 153, 0.4)',
+              background: 'rgba(52, 211, 153, 0.12)',
+              color: '#34d399',
+              textDecoration: 'none',
+              transition: 'background 0.2s ease, border-color 0.2s ease',
+            }}
+          >
+            <Database size={13} />
+            <span>Search 10M+ B2B Database &rarr;</span>
+          </Link>
           <button
             type="button"
             onClick={() => setBatchProfilerOpen(true)}

@@ -298,3 +298,68 @@ model SecondBrain {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase B & C: Decoupled Master B2B Lead Pool & Multi-Tenant Search Architecture
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Niche {
+  id          String   @id // e.g. 'healthcare.dental.dentist'
+  parentId    String?
+  name        String
+  displayName String
+  slug        String   @unique
+  industry    String
+  createdAt   DateTime @default(now())
+}
+
+model GlobalLead {
+  id                  String   @id @default(uuid())
+  dedupHash           String   @unique // SHA-256 Idempotent Key (domain + phone + country)
+  businessName        String
+  domain              String?
+  website             String?
+  phone               String?
+  email               String?
+  emails              String?  // JSON Array of all discovered emails
+  isEmailVerified     Boolean  @default(false)
+  nicheSlug           String
+  parentIndustry      String
+  countryCode         String   // ISO 2-letter (e.g. 'US')
+  stateCode           String   // 2-letter state (e.g. 'CA')
+  city                String
+  address             String?
+  rating              Float?
+  reviewCount         Int?
+  leadScore           Int      @default(0)
+  techStack           String?  // JSON Array of tech tags
+  summary             String?
+  linkedin            String?
+  source              String   @default("scraper")
+  meta                String?  // JSON string of arbitrary metadata
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([nicheSlug, countryCode, stateCode, leadScore])
+  @@index([countryCode, stateCode])
+  @@index([leadScore])
+  @@index([email])
+}
+
+model UserCrmLead {
+  id             String   @id @default(uuid())
+  userId         String
+  globalLeadId   String
+  stage          String   @default("new") // new, contacted, engaged, qualified, meeting, proposal, negotiation, won, lost
+  dealValue      Float    @default(0)
+  winProbability Int      @default(20)
+  notes          String?
+  tags           String?  // JSON array
+  assignedTo     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, globalLeadId])
+  @@index([userId, stage])
+}
+

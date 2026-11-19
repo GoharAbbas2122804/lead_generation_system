@@ -5,15 +5,16 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3, FolderKanban, Kanban, Mail,
-  MapPin, Settings, Users, Sparkles, Shield, LogOut, Brain
+  MapPin, Settings, Users, Sparkles, Shield, LogOut, Brain, Database
 } from 'lucide-react';
 import { useSidebar } from './sidebar-context';
 import { GhostLogo } from './ghost-logo';
 
 const NAV = [
   { label: 'Overview',        href: '/dashboard',          icon: BarChart3 },
+  { label: 'B2B Database',    href: '/dashboard/database', icon: Database,      badge: '10M+' },
   { label: 'Scraper Hub',     href: '/dashboard/scraper',  icon: MapPin,        badge: 'LIVE' },
-  { label: 'Leads',           href: '/dashboard/leads',    icon: Users },
+  { label: 'Leads CRM',       href: '/dashboard/leads',    icon: Users },
   { label: 'Pipeline',        href: '/dashboard/pipeline', icon: Kanban },
   { label: 'Email Engine',    href: '/dashboard/email',    icon: Mail,          badge: 'AI' },
   { label: 'Second Brain',    href: '/dashboard/brain',    icon: Brain,         badge: 'CORE' },

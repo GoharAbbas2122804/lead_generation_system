@@ -5,11 +5,14 @@ import { runTechDetectorUnitTests } from '../tests/unit/tech-detector.test';
 import { runScoringUnitTests } from '../tests/unit/scoring.test';
 import { runSuppressionUnitTests } from '../tests/unit/suppression.test';
 import { runMarketLadderSystemTests } from '../tests/system/market-ladder-system.test';
+import { runB2BTaxonomyTests } from '../tests/unit/b2b-taxonomy.test';
+import { runB2BSearchEngineTests } from '../tests/unit/b2b-search-engine.test';
+import { runB2BLifecycleSystemTest } from '../tests/system/b2b-lifecycle-system.test';
 
 async function main() {
   const startTime = Date.now();
   console.log('\n================================================================');
-  console.log('🧪 GHOST LEAD HUNTER: UNIFIED TEST SUITE (PHASES 1 & 2)');
+  console.log('🧪 GHOST LEAD HUNTER: UNIFIED TEST SUITE (PHASES 1, 2, B & C)');
   console.log('================================================================\n');
 
   let totalPassed = 0;
@@ -21,6 +24,9 @@ async function main() {
     { name: 'Website Tech-Stack & Opportunity Detector', run: runTechDetectorUnitTests },
     { name: 'Dynamic Multi-Signal ICP Lead Scoring', run: runScoringUnitTests },
     { name: 'Global Email Suppression & Opt-Out Registry', run: runSuppressionUnitTests },
+    { name: 'Niche Taxonomy & Entity Dedup Engine', run: runB2BTaxonomyTests },
+    { name: 'Multi-Faceted Inverted Index Search Engine', run: runB2BSearchEngineTests },
+    { name: 'Full B2B Master Pool & CRM Claiming Integration', run: runB2BLifecycleSystemTest },
     { name: 'Full Lead Lifecycle System Integration', run: runMarketLadderSystemTests },
   ];
 
