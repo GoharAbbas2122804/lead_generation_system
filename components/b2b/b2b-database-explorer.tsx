@@ -244,17 +244,18 @@ export function B2BDatabaseExplorer() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono tracking-wider uppercase font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                MASTER DIRECTORY (10M+ POOL)
+              <span className="px-2 py-0.5 rounded text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                Master directory (10M+ pool)
               </span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono text-[#979799] bg-white/5 border border-white/10">
-                CQRS SEPARATED
+              <span className="px-2 py-0.5 rounded text-xs text-[#979799] bg-white/5 border border-white/10">
+                CQRS separated
               </span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
               <span>B2B Market Database & Prospector</span>
-              <span className="text-xs font-mono font-normal text-emerald-400 bg-emerald-950/40 px-2.5 py-1 rounded-full border border-emerald-800/40">
-                ⚡ {executionTimeMs}ms query latency
+              <span className="text-xs font-normal text-emerald-400 bg-emerald-950/40 px-2.5 py-1 rounded-full border border-emerald-800/40 inline-flex items-center gap-1">
+                <Zap size={11} />
+                <span>{executionTimeMs}ms query latency</span>
               </span>
             </h1>
             <p className="text-sm text-[#979799] mt-1 max-w-2xl">
@@ -282,24 +283,24 @@ export function B2BDatabaseExplorer() {
         </div>
 
         {/* Real-time Diagnostics Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-white/5 text-xs font-mono">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-white/5 text-xs">
           <div className="p-2.5 rounded-xl bg-black/40 border border-white/5">
-            <span className="text-[10px] text-[#979799] uppercase block">Matching Results</span>
+            <span className="text-xs text-[#979799] block">Matching results</span>
             <span className="text-base font-bold text-white">{totalCount.toLocaleString()}</span>
           </div>
           <div className="p-2.5 rounded-xl bg-black/40 border border-white/5">
-            <span className="text-[10px] text-[#979799] uppercase block">Search Latency</span>
-            <span className="text-base font-bold text-emerald-400">{executionTimeMs} ms</span>
+            <span className="text-xs text-[#979799] block">Search latency</span>
+            <span className="text-base font-bold text-emerald-400 font-mono">{executionTimeMs} ms</span>
           </div>
           <div className="p-2.5 rounded-xl bg-black/40 border border-white/5">
-            <span className="text-[10px] text-[#979799] uppercase block">Verified Emails in Pool</span>
-            <span className="text-base font-bold text-blue-400">
+            <span className="text-xs text-[#979799] block">Verified emails in pool</span>
+            <span className="text-base font-bold text-blue-400 font-mono">
               {facets?.verifiedEmailsCount || 0}
             </span>
           </div>
           <div className="p-2.5 rounded-xl bg-black/40 border border-white/5">
-            <span className="text-[10px] text-[#979799] uppercase block">Avg Lead Fit Score</span>
-            <span className="text-base font-bold text-purple-400">{facets?.avgLeadScore || 0}/100</span>
+            <span className="text-xs text-[#979799] block">Average fit score</span>
+            <span className="text-base font-bold text-purple-400 font-mono">{facets?.avgLeadScore || 0}/100</span>
           </div>
         </div>
       </div>
@@ -376,10 +377,10 @@ export function B2BDatabaseExplorer() {
               }}
               className="w-1/2 px-3 py-2 text-xs rounded-xl bg-black/40 border border-white/10 text-white focus:outline-none focus:border-emerald-500/50 cursor-pointer"
             >
-              <option value="all">All Countries</option>
-              <option value="US">🇺🇸 United States</option>
-              <option value="GB">🇬🇧 United Kingdom</option>
-              <option value="CA">🇨🇦 Canada</option>
+              <option value="all">All countries</option>
+              <option value="US">United States</option>
+              <option value="GB">United Kingdom</option>
+              <option value="CA">Canada</option>
             </select>
 
             <select
@@ -387,7 +388,7 @@ export function B2BDatabaseExplorer() {
               onChange={(e) => setSelectedState(e.target.value)}
               className="w-1/2 px-3 py-2 text-xs rounded-xl bg-black/40 border border-white/10 text-white focus:outline-none focus:border-emerald-500/50 cursor-pointer"
             >
-              <option value="all">All States</option>
+              <option value="all">All states</option>
               {facets?.states.map((st) => (
                 <option key={st.value} value={st.value.split(':')[1]}>
                   {st.value} ({st.count})
@@ -403,9 +404,9 @@ export function B2BDatabaseExplorer() {
               onChange={(e) => setSortBy(e.target.value as any)}
               className="w-full px-3 py-2 text-xs rounded-xl bg-black/40 border border-white/10 text-white focus:outline-none focus:border-emerald-500/50 cursor-pointer"
             >
-              <option value="score_desc">🔥 Highest ICP Score</option>
-              <option value="rating_desc">⭐ Highest Review Rating</option>
-              <option value="newest">🕒 Recently Ingested</option>
+              <option value="score_desc">Highest fit score</option>
+              <option value="rating_desc">Highest review rating</option>
+              <option value="newest">Recently ingested</option>
             </select>
           </div>
         </div>

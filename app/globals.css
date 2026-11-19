@@ -408,7 +408,7 @@ a { color: inherit; text-decoration: none; }
   background: rgba(255, 255, 255, 0.03);
   font-family: var(--font-berkeley-mono);
   font-size: 9px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
 }
 
 /* Sidebar footer */
