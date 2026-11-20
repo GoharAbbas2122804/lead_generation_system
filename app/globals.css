@@ -151,6 +151,13 @@
   --primary: var(--color-ink-black);
   --primary-strong: #000000;
 
+  --card: #111216;
+  --card-foreground: #f3e8f4;
+  --popover: #15161c;
+  --popover-foreground: #f3e8f4;
+  --border: rgba(255, 255, 255, 0.08);
+  --ring: #3bf08c;
+
   --elevation-card: 0px 0px 0px 1px rgba(0, 0, 0, 0.06), 0px 4px 16px rgba(0, 0, 0, 0.03);
   --elevation-modal: 0px 0px 0px 1px rgba(0, 0, 0, 0.1), 0px 24px 60px rgba(0, 0, 0, 0.15);
 }
@@ -163,6 +170,14 @@
   --color-slate-gray: #777b86;
   --color-ash-gray: #979799;
   --color-smoke-gray: #a3a6af;
+  --color-card: var(--card, #111216);
+  --color-card-foreground: var(--card-foreground, #f3e8f4);
+  --color-popover: var(--popover, #15161c);
+  --color-popover-foreground: var(--popover-foreground, #f3e8f4);
+  --color-border: var(--border, rgba(255, 255, 255, 0.08));
+  --color-muted: var(--muted, #1c1d24);
+  --color-muted-foreground: var(--muted-foreground, #8a8999);
+  --color-ring: var(--ring, #3bf08c);
 }
 
 /* ─────────────────────────────────────────────────────────────
