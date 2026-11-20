@@ -118,12 +118,12 @@
       "scheduleCron": "custom",
       "expectedIntervalSecs": 86400,
       "gracePeriodSecs": 3600,
-      "lastRunStart": "2026-11-20T15:28:58.600Z",
-      "lastRunEnd": "2026-11-20T15:28:58.621Z",
+      "lastRunStart": "2026-11-20T17:58:16.971Z",
+      "lastRunEnd": "2026-11-20T17:58:17.212Z",
       "lastStatus": "success",
-      "lastDurationMs": 3,
+      "lastDurationMs": 217,
       "lastExitCode": 0,
-      "totalRuns": 1,
+      "totalRuns": 4,
       "failureCount": 0,
       "lastErrorSummary": null,
       "lastCommand": "echo Rust Exec Verified"
@@ -214,6 +214,60 @@
     }
   ],
   "logs": [
+    {
+      "id": "log-1795197497212-ff14",
+      "timestamp": "2026-11-20T17:58:17.212Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "unit-test-exec",
+      "message": "Job [unit-test-exec] completed with status=success (exit 0) in 217ms",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795197496971-tyfy",
+      "timestamp": "2026-11-20T17:58:16.971Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "unit-test-exec",
+      "message": "Job [unit-test-exec] started execution: echo Rust Exec Verified",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795196983185-3r7j",
+      "timestamp": "2026-11-20T17:49:43.186Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "unit-test-exec",
+      "message": "Job [unit-test-exec] completed with status=success (exit 0) in 28ms",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795196983110-csm3",
+      "timestamp": "2026-11-20T17:49:43.110Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "unit-test-exec",
+      "message": "Job [unit-test-exec] started execution: echo Rust Exec Verified",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795195847014-f8gt",
+      "timestamp": "2026-11-20T17:30:47.014Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "unit-test-exec",
+      "message": "Job [unit-test-exec] completed with status=success (exit 0) in 192ms",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795195846787-eqbj",
+      "timestamp": "2026-11-20T17:30:46.787Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "unit-test-exec",
+      "message": "Job [unit-test-exec] started execution: echo Rust Exec Verified",
+      "matchedPattern": null
+    },
     {
       "id": "log-1795189729208-538e",
       "timestamp": "2026-11-20T15:48:49.208Z",
@@ -321,5 +375,5 @@
       "message": "Scraped 480 verified dentist profiles across California. Deduplication hash matched 12 duplicates."
     }
   ],
-  "lastChecked": "2026-11-20T15:57:13.219Z"
+  "lastChecked": "2026-11-20T17:59:39.130Z"
 }

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getLeads, updateLead, addActivity, type LeadRecord } from '@/lib/store';
 import { classifyInboundReply, type ReplyIntent } from '@/lib/email/reply-classifier';
 import { normalizeEmail, suppressEmail } from '@/lib/email/suppression';
+import { runGhostCloser } from '@/lib/agents/ghost-closer';
 
 export interface InboundReplyPayload {
   from: string;
@@ -105,6 +106,22 @@ export async function POST(req: Request) {
         await suppressEmail(cleanSender, 'unsubscribe', matchedLead.id);
       }
 
+      // If interested or meeting request, run Ghost Closer to consult Second Brain and draft objection/meeting reply
+      let closerOutput: any = null;
+      if (['meeting_request', 'interested'].includes(classification.intent)) {
+        try {
+          const closerResult = await runGhostCloser({
+            leadId: matchedLead.id,
+            companyName: matchedLead.businessName,
+            leadName: matchedLead.contactPerson,
+            incomingReplyText: body,
+          });
+          closerOutput = closerResult.data;
+        } catch (closerErr) {
+          console.error('Ghost Closer execution warning:', closerErr);
+        }
+      }
+
       // Update lead in database & store
       await updateLead(matchedLead.id, {
         stage: nextStage,
@@ -112,7 +129,8 @@ export async function POST(req: Request) {
         lastContactedAt: new Date().toISOString(),
         notes:
           (matchedLead.notes ? matchedLead.notes + '\n\n' : '') +
-          `[${new Date().toISOString()}] INBOUND REPLY (${classification.intent.toUpperCase()}):\n"${body.slice(0, 300)}"`,
+          `[${new Date().toISOString()}] INBOUND REPLY (${classification.intent.toUpperCase()}):\n"${body.slice(0, 300)}"` +
+          (closerOutput?.draftedReply ? `\n\n[GHOST CLOSER AUTO-DRAFT]:\n"${closerOutput.draftedReply}"` : ''),
       });
 
       // Log CRM Activity Record
@@ -131,11 +149,12 @@ export async function POST(req: Request) {
             from: previousStage,
             to: nextStage,
           },
+          closerDraft: closerOutput?.draftedReply || null,
           snippet: body.slice(0, 200),
         },
       });
 
-      actionTaken = `Advanced pipeline stage from ${previousStage} to ${nextStage}. Logged activity.`;
+      actionTaken = `Advanced pipeline stage from ${previousStage} to ${nextStage}.${closerOutput ? ' Ghost Closer drafted meeting response.' : ''} Logged activity.`;
     } else {
       // If email has unsubscribe intent but no direct lead matched, still suppress email
       if (classification.intent === 'unsubscribe') {

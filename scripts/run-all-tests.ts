@@ -9,6 +9,7 @@ import { runB2BTaxonomyTests } from '../tests/unit/b2b-taxonomy.test';
 import { runB2BSearchEngineTests } from '../tests/unit/b2b-search-engine.test';
 import { runB2BLifecycleSystemTest } from '../tests/system/b2b-lifecycle-system.test';
 import { runInfrastructureSentryTests } from '../tests/unit/infrastructure-sentry.test';
+import { runAgentUnitTests } from '../tests/unit/agents.test';
 
 async function main() {
   const startTime = Date.now();
@@ -30,6 +31,7 @@ async function main() {
     { name: 'Full B2B Master Pool & CRM Claiming Integration', run: runB2BLifecycleSystemTest },
     { name: 'Full Lead Lifecycle System Integration', run: runMarketLadderSystemTests },
     { name: 'Rust Observability Sentry & Fleet Heartbeats', run: runInfrastructureSentryTests },
+    { name: 'Autonomous AI Agents (Ghost Scout & Ghost Closer)', run: runAgentUnitTests },
   ];
 
   for (const suite of suites) {

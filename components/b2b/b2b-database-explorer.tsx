@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import type { GlobalLeadRecord, B2BFacets } from '@/lib/b2b/types';
 import { LeadScoreGauge } from '@/components/crm/lead-score-gauge';
+import { AgentThoughtDrawer } from '@/components/agents/agent-thought-drawer';
 
 const INDUSTRY_ICONS: Record<string, typeof Building2> = {
   Healthcare: Stethoscope,
@@ -75,6 +76,7 @@ export function B2BDatabaseExplorer() {
   const [claiming, setClaiming] = useState(false);
   const [claimSuccessMsg, setClaimSuccessMsg] = useState<string | null>(null);
   const [targetCrmStage, setTargetCrmStage] = useState('new');
+  const [scoutTarget, setScoutTarget] = useState<{ companyName: string; website: string; niche?: string; id?: string } | null>(null);
 
   const fetchResults = useCallback(async () => {
     setLoading(true);
@@ -680,29 +682,48 @@ export function B2BDatabaseExplorer() {
 
                       {/* Action */}
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <button
-                          onClick={async () => {
-                            setClaiming(true);
-                            try {
-                              const res = await fetch('/api/b2b-database/claim', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ leadIds: [lead.id], targetStage: 'new' }),
-                              });
-                              const data = await res.json();
-                              if (data.success) {
-                                setClaimSuccessMsg(`Claimed ${lead.businessName} to your CRM!`);
-                                setTimeout(() => setClaimSuccessMsg(null), 5000);
-                              }
-                            } finally {
-                              setClaiming(false);
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setScoutTarget({
+                                companyName: lead.businessName,
+                                website: lead.website || `https://${lead.businessName.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`,
+                                niche: lead.categoryDisplayName || lead.parentIndustry,
+                                id: lead.id,
+                              })
                             }
-                          }}
-                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white/5 hover:bg-emerald-500 hover:text-black text-white border border-white/10 transition-colors inline-flex items-center gap-1"
-                        >
-                          <Plus size={11} />
-                          Save to CRM
-                        </button>
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-800/40 transition-colors inline-flex items-center gap-1"
+                            title="Autonomous Deep Research & Enrichment Agent"
+                          >
+                            <Sparkles size={11} className="text-emerald-400" />
+                            Scout
+                          </button>
+
+                          <button
+                            onClick={async () => {
+                              setClaiming(true);
+                              try {
+                                const res = await fetch('/api/b2b-database/claim', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ leadIds: [lead.id], targetStage: 'new' }),
+                                });
+                                const data = await res.json();
+                                if (data.success) {
+                                  setClaimSuccessMsg(`Claimed ${lead.businessName} to your CRM!`);
+                                  setTimeout(() => setClaimSuccessMsg(null), 5000);
+                                }
+                              } finally {
+                                setClaiming(false);
+                              }
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white/5 hover:bg-emerald-500 hover:text-black text-white border border-white/10 transition-colors inline-flex items-center gap-1"
+                          >
+                            <Plus size={11} />
+                            Save
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -712,6 +733,19 @@ export function B2BDatabaseExplorer() {
           </div>
         )}
       </div>
+
+      {/* Autonomous Scout Agent Drawer */}
+      <AgentThoughtDrawer
+        isOpen={!!scoutTarget}
+        onClose={() => setScoutTarget(null)}
+        targetCompany={scoutTarget?.companyName || ''}
+        targetWebsite={scoutTarget?.website || ''}
+        targetNiche={scoutTarget?.niche}
+        leadId={scoutTarget?.id}
+        onEnriched={() => {
+          fetchResults();
+        }}
+      />
     </div>
   );
 }
