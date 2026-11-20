@@ -71,7 +71,7 @@
       "gracePeriodSecs": 600,
       "lastRunStart": "2026-11-20T15:15:15.077Z",
       "lastRunEnd": "2026-11-20T15:16:00.077Z",
-      "lastStatus": "success",
+      "lastStatus": "missed",
       "lastDurationMs": 45000,
       "lastExitCode": 0,
       "totalRuns": 340,
@@ -146,6 +146,17 @@
     }
   },
   "alerts": [
+    {
+      "id": "alert-1795190193534-eevz",
+      "type": "missed_cron",
+      "severity": "warning",
+      "title": "Deadman Alert: Automated SMTP / Inbox Warmup Rotation missed expected cadence",
+      "description": "Job [email-warmup-worker] exceeded interval (30m) + grace window without reporting a heartbeat.",
+      "source": "job:email-warmup-worker",
+      "timestamp": "2026-11-20T15:56:33.534Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
     {
       "id": "alert-1795189729208-duub",
       "type": "rate_limit_detected",
@@ -310,5 +321,5 @@
       "message": "Scraped 480 verified dentist profiles across California. Deduplication hash matched 12 duplicates."
     }
   ],
-  "lastChecked": "2026-11-20T15:49:06.008Z"
+  "lastChecked": "2026-11-20T15:57:13.219Z"
 }
