@@ -7,15 +7,16 @@ import { Bell, PanelLeft, Shield, LogOut, User } from 'lucide-react';
 import { useSidebar } from './sidebar-context';
 
 const PAGE_NAMES: Record<string, string> = {
-  '/dashboard':          'Overview',
-  '/dashboard/database': 'B2B Market Database',
-  '/dashboard/scraper':  'Scraper Hub',
-  '/dashboard/leads':    'Leads',
-  '/dashboard/pipeline': 'Pipeline',
-  '/dashboard/email':    'Email Engine',
-  '/dashboard/projects': 'Projects',
-  '/dashboard/settings': 'Settings',
-  '/admin':              'Admin Gateway',
+  '/dashboard':                'Overview',
+  '/dashboard/infrastructure': 'Fleet & Observability Pulse',
+  '/dashboard/database':       'B2B Market Database',
+  '/dashboard/scraper':        'Scraper Hub',
+  '/dashboard/leads':          'Leads',
+  '/dashboard/pipeline':       'Pipeline',
+  '/dashboard/email':          'Email Engine',
+  '/dashboard/projects':       'Projects',
+  '/dashboard/settings':       'Settings',
+  '/admin':                    'Admin Gateway',
 };
 
 export function Header() {

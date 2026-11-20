@@ -5,22 +5,23 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3, FolderKanban, Kanban, Mail,
-  MapPin, Settings, Users, Sparkles, Shield, LogOut, Brain, Database
+  MapPin, Settings, Users, Sparkles, Shield, LogOut, Brain, Database, Activity
 } from 'lucide-react';
 import { useSidebar } from './sidebar-context';
 import { GhostLogo } from './ghost-logo';
 
 const NAV = [
-  { label: 'Overview',        href: '/dashboard',          icon: BarChart3 },
-  { label: 'B2B Database',    href: '/dashboard/database', icon: Database,      badge: '10M+' },
-  { label: 'Scraper Hub',     href: '/dashboard/scraper',  icon: MapPin,        badge: 'LIVE' },
-  { label: 'Leads CRM',       href: '/dashboard/leads',    icon: Users },
-  { label: 'Pipeline',        href: '/dashboard/pipeline', icon: Kanban },
-  { label: 'Email Engine',    href: '/dashboard/email',    icon: Mail,          badge: 'AI' },
-  { label: 'Second Brain',    href: '/dashboard/brain',    icon: Brain,         badge: 'CORE' },
-  { label: 'Projects',        href: '/dashboard/projects', icon: FolderKanban },
-  { label: 'Admin Portal',    href: '/admin',              icon: Shield,        badge: 'ROOT' },
-  { label: 'Settings',        href: '/dashboard/settings', icon: Settings },
+  { label: 'Overview',        href: '/dashboard',                icon: BarChart3 },
+  { label: 'Fleet Pulse',     href: '/dashboard/infrastructure', icon: Activity,      badge: 'RUST' },
+  { label: 'B2B Database',    href: '/dashboard/database',       icon: Database,      badge: '10M+' },
+  { label: 'Scraper Hub',     href: '/dashboard/scraper',        icon: MapPin,        badge: 'LIVE' },
+  { label: 'Leads CRM',       href: '/dashboard/leads',          icon: Users },
+  { label: 'Pipeline',        href: '/dashboard/pipeline',       icon: Kanban },
+  { label: 'Email Engine',    href: '/dashboard/email',          icon: Mail,          badge: 'AI' },
+  { label: 'Second Brain',    href: '/dashboard/brain',          icon: Brain,         badge: 'CORE' },
+  { label: 'Projects',        href: '/dashboard/projects',       icon: FolderKanban },
+  { label: 'Admin Portal',    href: '/admin',                    icon: Shield,        badge: 'ROOT' },
+  { label: 'Settings',        href: '/dashboard/settings',       icon: Settings },
 ];
 
 export function Sidebar() {

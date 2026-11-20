@@ -1,0 +1,222 @@
+{
+  "nodes": {
+    "scraper-vps-fra-01": {
+      "nodeId": "scraper-vps-fra-01",
+      "hostname": "fra01-scraper-node.internal",
+      "ipAddress": "159.65.120.44",
+      "status": "offline",
+      "cpuUsagePct": 18.4,
+      "memoryUsedMb": 612,
+      "totalMemoryMb": 2048,
+      "processCount": 34,
+      "uptimeSeconds": 842100,
+      "agentVersion": "ghost-sentry v0.1.0",
+      "lastSeen": "2026-11-20T15:27:15.077Z"
+    },
+    "scraper-vps-nyc-02": {
+      "nodeId": "scraper-vps-nyc-02",
+      "hostname": "nyc02-outreach-worker.internal",
+      "ipAddress": "167.99.231.89",
+      "status": "offline",
+      "cpuUsagePct": 9.8,
+      "memoryUsedMb": 420,
+      "totalMemoryMb": 2048,
+      "processCount": 22,
+      "uptimeSeconds": 412000,
+      "agentVersion": "ghost-sentry v0.1.0",
+      "lastSeen": "2026-11-20T15:27:00.077Z"
+    }
+  },
+  "jobs": {
+    "dentist-maps-scraper": {
+      "jobId": "dentist-maps-scraper",
+      "name": "Google Maps Dentist Lead Scraper",
+      "niche": "Dentists & Clinics",
+      "scheduleCron": "0 2 * * *",
+      "expectedIntervalSecs": 86400,
+      "gracePeriodSecs": 7200,
+      "lastRunStart": "2026-11-20T11:27:15.077Z",
+      "lastRunEnd": "2026-11-20T11:34:07.077Z",
+      "lastStatus": "success",
+      "lastDurationMs": 412000,
+      "lastExitCode": 0,
+      "totalRuns": 42,
+      "failureCount": 1,
+      "lastErrorSummary": null,
+      "lastCommand": "python3 -m scrapers.google_maps --niche dentist --region US-CA"
+    },
+    "b2b-master-sync": {
+      "jobId": "b2b-master-sync",
+      "name": "10M+ B2B Master Index Deduplication & Sync",
+      "niche": "Global B2B Directory",
+      "scheduleCron": "0 4 * * *",
+      "expectedIntervalSecs": 86400,
+      "gracePeriodSecs": 3600,
+      "lastRunStart": "2026-11-20T13:27:15.077Z",
+      "lastRunEnd": "2026-11-20T13:30:20.077Z",
+      "lastStatus": "success",
+      "lastDurationMs": 185000,
+      "lastExitCode": 0,
+      "totalRuns": 19,
+      "failureCount": 0,
+      "lastErrorSummary": null,
+      "lastCommand": "npm run sync:b2b-master-index"
+    },
+    "email-warmup-worker": {
+      "jobId": "email-warmup-worker",
+      "name": "Automated SMTP / Inbox Warmup Rotation",
+      "niche": "Email Engine",
+      "scheduleCron": "*/30 * * * *",
+      "expectedIntervalSecs": 1800,
+      "gracePeriodSecs": 600,
+      "lastRunStart": "2026-11-20T15:15:15.077Z",
+      "lastRunEnd": "2026-11-20T15:16:00.077Z",
+      "lastStatus": "success",
+      "lastDurationMs": 45000,
+      "lastExitCode": 0,
+      "totalRuns": 340,
+      "failureCount": 3,
+      "lastErrorSummary": null,
+      "lastCommand": "node scripts/dispatch-warmup-batch.js"
+    },
+    "real-estate-yelp-sync": {
+      "jobId": "real-estate-yelp-sync",
+      "name": "Real Estate Brokers Commercial Scrape",
+      "niche": "Commercial Real Estate",
+      "scheduleCron": "0 6 * * *",
+      "expectedIntervalSecs": 86400,
+      "gracePeriodSecs": 7200,
+      "lastRunStart": "2026-11-19T13:27:15.077Z",
+      "lastRunEnd": "2026-11-19T13:37:35.077Z",
+      "lastStatus": "missed",
+      "lastDurationMs": 620000,
+      "lastExitCode": 0,
+      "totalRuns": 14,
+      "failureCount": 0,
+      "lastErrorSummary": "Deadman switch alert: Expected run interval exceeded by 2 hours",
+      "lastCommand": "python3 -m scrapers.yelp --category real-estate"
+    },
+    "test-echo-job": {
+      "jobId": "test-echo-job",
+      "name": "Test Echo Execution",
+      "scheduleCron": "custom",
+      "expectedIntervalSecs": 86400,
+      "gracePeriodSecs": 3600,
+      "lastRunStart": "2026-11-20T15:27:15.085Z",
+      "lastRunEnd": "2026-11-20T15:27:15.188Z",
+      "lastStatus": "success",
+      "lastDurationMs": 82,
+      "lastExitCode": 0,
+      "totalRuns": 1,
+      "failureCount": 0,
+      "lastErrorSummary": null,
+      "lastCommand": "echo Hello from Rust Ghost Sentry"
+    },
+    "unit-test-exec": {
+      "jobId": "unit-test-exec",
+      "name": "Unit Test Exec",
+      "scheduleCron": "custom",
+      "expectedIntervalSecs": 86400,
+      "gracePeriodSecs": 3600,
+      "lastRunStart": "2026-11-20T15:28:58.600Z",
+      "lastRunEnd": "2026-11-20T15:28:58.621Z",
+      "lastStatus": "success",
+      "lastDurationMs": 3,
+      "lastExitCode": 0,
+      "totalRuns": 1,
+      "failureCount": 0,
+      "lastErrorSummary": null,
+      "lastCommand": "echo Rust Exec Verified"
+    }
+  },
+  "alerts": [
+    {
+      "id": "alert-1795188659532-wq5s",
+      "type": "node_offline",
+      "severity": "critical",
+      "title": "Scraper Node [scraper-vps-nyc-02] is unreachable",
+      "description": "Node stopped reporting heartbeats. Last seen was 239s ago.",
+      "source": "node:scraper-vps-nyc-02",
+      "timestamp": "2026-11-20T15:30:59.532Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-1795188659532-l6in",
+      "type": "node_offline",
+      "severity": "critical",
+      "title": "Scraper Node [scraper-vps-fra-01] is unreachable",
+      "description": "Node stopped reporting heartbeats. Last seen was 224s ago.",
+      "source": "node:scraper-vps-fra-01",
+      "timestamp": "2026-11-20T15:30:59.532Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-real-estate-missed",
+      "type": "missed_cron",
+      "severity": "warning",
+      "title": "Real Estate Scraper Exceeded Cadence",
+      "description": "Job [real-estate-yelp-sync] has not reported execution in over 26 hours (expected interval: 24h).",
+      "source": "job:real-estate-yelp-sync",
+      "timestamp": "2026-11-20T13:27:15.078Z",
+      "resolved": false,
+      "resolvedAt": null
+    }
+  ],
+  "logs": [
+    {
+      "id": "log-1795188538621-1x7m",
+      "timestamp": "2026-11-20T15:28:58.621Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "unit-test-exec",
+      "message": "Job [unit-test-exec] completed with status=success (exit 0) in 3ms",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795188538600-70xh",
+      "timestamp": "2026-11-20T15:28:58.600Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "unit-test-exec",
+      "message": "Job [unit-test-exec] started execution: echo Rust Exec Verified",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795188435188-e7zd",
+      "timestamp": "2026-11-20T15:27:15.188Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "test-echo-job",
+      "message": "Job [test-echo-job] completed with status=success (exit 0) in 82ms",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795188435086-lm9v",
+      "timestamp": "2026-11-20T15:27:15.086Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "test-echo-job",
+      "message": "Job [test-echo-job] started execution: echo Hello from Rust Ghost Sentry",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1",
+      "timestamp": "2026-11-20T15:15:15.078Z",
+      "nodeId": "scraper-vps-nyc-02",
+      "level": "INFO",
+      "jobId": "email-warmup-worker",
+      "message": "Email warmup dispatch completed: 25 warm emails delivered through rotated inboxes."
+    },
+    {
+      "id": "log-2",
+      "timestamp": "2026-11-20T11:27:15.078Z",
+      "nodeId": "scraper-vps-fra-01",
+      "level": "INFO",
+      "jobId": "dentist-maps-scraper",
+      "message": "Scraped 480 verified dentist profiles across California. Deduplication hash matched 12 duplicates."
+    }
+  ],
+  "lastChecked": "2026-11-20T15:31:02.513Z"
+}
