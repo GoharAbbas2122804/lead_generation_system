@@ -35,15 +35,15 @@
       "scheduleCron": "0 2 * * *",
       "expectedIntervalSecs": 86400,
       "gracePeriodSecs": 7200,
-      "lastRunStart": "2026-11-20T11:27:15.077Z",
-      "lastRunEnd": "2026-11-20T11:34:07.077Z",
+      "lastRunStart": "2026-11-20T15:48:12.563Z",
+      "lastRunEnd": "2026-11-20T15:48:14.102Z",
       "lastStatus": "success",
-      "lastDurationMs": 412000,
+      "lastDurationMs": 1526,
       "lastExitCode": 0,
-      "totalRuns": 42,
+      "totalRuns": 43,
       "failureCount": 1,
       "lastErrorSummary": null,
-      "lastCommand": "python3 -m scrapers.google_maps --niche dentist --region US-CA"
+      "lastCommand": "python3 -c import time; print(\"🚀 [Crawler] Initializing Google Maps Dentist scraper...\"); time.sleep(1); print(\"📍 [Crawler] Extracted 145 dentist offices in Los Angeles & San Francisco.\"); time.sleep(0.5); print(\"✅ [Crawler] Deduplication complete. 142 unique B2B entities saved to master index.\")"
     },
     "b2b-master-sync": {
       "jobId": "b2b-master-sync",
@@ -127,28 +127,66 @@
       "failureCount": 0,
       "lastErrorSummary": null,
       "lastCommand": "echo Rust Exec Verified"
+    },
+    "yelp-car-rental-scraper": {
+      "jobId": "yelp-car-rental-scraper",
+      "name": "Yelp Car Rental Lead Extractor",
+      "scheduleCron": "custom",
+      "expectedIntervalSecs": 86400,
+      "gracePeriodSecs": 3600,
+      "lastRunStart": "2026-11-20T15:48:49.146Z",
+      "lastRunEnd": "2026-11-20T15:48:49.195Z",
+      "lastStatus": "failed",
+      "lastDurationMs": 31,
+      "lastExitCode": 1,
+      "totalRuns": 1,
+      "failureCount": 1,
+      "lastErrorSummary": "Detected scraper hazard: [HTTP_429]",
+      "lastCommand": "python3 -c import sys; print(\"⚠️ Warning: Yelp anti-bot triggered: HTTP 429 Too Many Requests from proxy 185.22.14.9\"); sys.exit(1)"
     }
   },
   "alerts": [
     {
-      "id": "alert-1795188659532-wq5s",
-      "type": "node_offline",
-      "severity": "critical",
-      "title": "Scraper Node [scraper-vps-nyc-02] is unreachable",
-      "description": "Node stopped reporting heartbeats. Last seen was 239s ago.",
-      "source": "node:scraper-vps-nyc-02",
-      "timestamp": "2026-11-20T15:30:59.532Z",
+      "id": "alert-1795189729208-duub",
+      "type": "rate_limit_detected",
+      "severity": "warning",
+      "title": "Rate limit (HTTP 429) hit on [fedora]",
+      "description": "Hazard pattern [HTTP_429] flagged in process output",
+      "source": "job:yelp-car-rental-scraper",
+      "timestamp": "2026-11-20T15:48:49.208Z",
       "resolved": false,
       "resolvedAt": null
     },
     {
-      "id": "alert-1795188659532-l6in",
+      "id": "alert-1795189729195-rj3y",
+      "type": "job_failed",
+      "severity": "critical",
+      "title": "Job [yelp-car-rental-scraper] execution failed",
+      "description": "Detected scraper hazard: [HTTP_429]",
+      "source": "job:yelp-car-rental-scraper",
+      "timestamp": "2026-11-20T15:48:49.195Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-1795189661777-9n6m",
+      "type": "node_offline",
+      "severity": "critical",
+      "title": "Scraper Node [scraper-vps-nyc-02] is unreachable",
+      "description": "Node stopped reporting heartbeats. Last seen was 1242s ago.",
+      "source": "node:scraper-vps-nyc-02",
+      "timestamp": "2026-11-20T15:47:41.777Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-1795189661777-hpwz",
       "type": "node_offline",
       "severity": "critical",
       "title": "Scraper Node [scraper-vps-fra-01] is unreachable",
-      "description": "Node stopped reporting heartbeats. Last seen was 224s ago.",
+      "description": "Node stopped reporting heartbeats. Last seen was 1227s ago.",
       "source": "node:scraper-vps-fra-01",
-      "timestamp": "2026-11-20T15:30:59.532Z",
+      "timestamp": "2026-11-20T15:47:41.777Z",
       "resolved": false,
       "resolvedAt": null
     },
@@ -165,6 +203,60 @@
     }
   ],
   "logs": [
+    {
+      "id": "log-1795189729208-538e",
+      "timestamp": "2026-11-20T15:48:49.208Z",
+      "nodeId": "fedora",
+      "level": "WARN",
+      "jobId": "yelp-car-rental-scraper",
+      "message": "Hazard pattern [HTTP_429] flagged in process output",
+      "matchedPattern": "HTTP_429"
+    },
+    {
+      "id": "log-1795189729195-sapv",
+      "timestamp": "2026-11-20T15:48:49.195Z",
+      "nodeId": "fedora",
+      "level": "ERROR",
+      "jobId": "yelp-car-rental-scraper",
+      "message": "Job [yelp-car-rental-scraper] completed with status=failed (exit 1) in 31ms",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795189729146-2nzb",
+      "timestamp": "2026-11-20T15:48:49.146Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "yelp-car-rental-scraper",
+      "message": "Job [yelp-car-rental-scraper] started execution: python3 -c import sys; print(\"⚠️ Warning: Yelp anti-bot triggered: HTTP 429 Too Many Requests from proxy 185.22.14.9\"); sys.exit(1)",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795189694102-81jz",
+      "timestamp": "2026-11-20T15:48:14.102Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "dentist-maps-scraper",
+      "message": "Job [dentist-maps-scraper] completed with status=success (exit 0) in 1526ms",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795189692563-nh67",
+      "timestamp": "2026-11-20T15:48:12.563Z",
+      "nodeId": "fedora",
+      "level": "INFO",
+      "jobId": "dentist-maps-scraper",
+      "message": "Job [dentist-maps-scraper] started execution: python3 -c import time; print(\"🚀 [Crawler] Initializing Google Maps Dentist scraper...\"); time.sleep(1); print(\"📍 [Crawler] Extracted 145 dentist offices in Los Angeles & San Francisco.\"); time.sleep(0.5); print(\"✅ [Crawler] Deduplication complete. 142 unique B2B entities saved to master index.\")",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795189672647-2jje",
+      "timestamp": "2026-11-20T15:47:52.647Z",
+      "nodeId": "ping-probe",
+      "level": "INFO",
+      "jobId": null,
+      "message": "ghost-sentry connectivity ping probe",
+      "matchedPattern": null
+    },
     {
       "id": "log-1795188538621-1x7m",
       "timestamp": "2026-11-20T15:28:58.621Z",
@@ -218,5 +310,5 @@
       "message": "Scraped 480 verified dentist profiles across California. Deduplication hash matched 12 duplicates."
     }
   ],
-  "lastChecked": "2026-11-20T15:31:02.513Z"
+  "lastChecked": "2026-11-20T15:49:06.008Z"
 }
