@@ -40,6 +40,9 @@ export function AgentThoughtDrawer({
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<AgentRunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [smtpCheck, setSmtpCheck] = useState<{ status: string; reason: string; loading: boolean } | null>(null);
+  const [waterfallTrace, setWaterfallTrace] = useState<Array<{ provider: string; status: string; latencyMs: number; detail: string }> | null>(null);
+  const [waterfallLoading, setWaterfallLoading] = useState(false);
 
   if (!isOpen) return null;
 
@@ -74,6 +77,54 @@ export function AgentThoughtDrawer({
       setError(err instanceof Error ? err.message : 'Unknown execution failure');
     } finally {
       setRunning(false);
+    }
+  };
+
+  const handleSmtpVerify = async (email: string) => {
+    setSmtpCheck({ status: 'probing', reason: 'Running RFC-5321 handshake...', loading: true });
+    try {
+      const res = await fetch('/api/leads/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const json = await res.json();
+      if (json.success && json.result) {
+        setSmtpCheck({
+          status: json.result.status,
+          reason: `${json.result.reason}${json.result.mxHost ? ` via ${json.result.mxHost}` : ''}`,
+          loading: false,
+        });
+      }
+    } catch {
+      setSmtpCheck({ status: 'error', reason: 'Verification request failed', loading: false });
+    }
+  };
+
+  const handleRunWaterfall = async () => {
+    setWaterfallLoading(true);
+    try {
+      const keys = {
+        hunterApiKey: typeof window !== 'undefined' ? localStorage.getItem('HUNTER_API_KEY') || undefined : undefined,
+        apolloApiKey: typeof window !== 'undefined' ? localStorage.getItem('APOLLO_API_KEY') || undefined : undefined,
+        serpApiKey: typeof window !== 'undefined' ? localStorage.getItem('SERPAPI_KEY') || undefined : undefined,
+      };
+      const res = await fetch('/api/enrichment/waterfall', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyName: targetCompany,
+          domain: targetWebsite,
+          contactName: result?.data?.decisionMaker?.name,
+          keys,
+        }),
+      });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.trace)) {
+        setWaterfallTrace(json.trace);
+      }
+    } finally {
+      setWaterfallLoading(false);
     }
   };
 
@@ -226,16 +277,57 @@ export function AgentThoughtDrawer({
                     </div>
 
                     <div className="p-2.5 rounded-lg bg-[#0c0f13] border border-[#1a1f26]">
-                      <div className="text-neutral-500 text-[10px] flex items-center gap-1">
-                        <Mail size={11} /> Direct Mailbox
+                      <div className="flex items-center justify-between">
+                        <div className="text-neutral-500 text-[10px] flex items-center gap-1">
+                          <Mail size={11} /> Direct Mailbox
+                        </div>
+                        {result.data.verifiedEmail && (
+                          <button
+                            type="button"
+                            onClick={() => handleSmtpVerify(result.data!.verifiedEmail)}
+                            disabled={smtpCheck?.loading}
+                            className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#151a22] hover:bg-[#1e2530] text-emerald-400 border border-[#262e3b]"
+                          >
+                            {smtpCheck?.loading ? 'Probing...' : 'Verify SMTP'}
+                          </button>
+                        )}
                       </div>
                       <div className="font-semibold text-white font-mono mt-0.5">
                         {result.data.verifiedEmail}
                       </div>
                       <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-0.5">
-                        <ShieldCheck size={11} /> {result.data.deliverability}
+                        <ShieldCheck size={11} /> {smtpCheck ? `${smtpCheck.status} (${smtpCheck.reason})` : result.data.deliverability}
                       </div>
                     </div>
+                  </div>
+
+                  {/* Waterfall Enrichment Section */}
+                  <div className="pt-2 border-t border-emerald-900/30 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-neutral-300">
+                        Multi-Vendor Waterfall (Hunter → Apollo → SerpApi → SMTP)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleRunWaterfall}
+                        disabled={waterfallLoading}
+                        className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#151a22] hover:bg-[#1e2530] text-white border border-[#262e3b] transition-colors"
+                      >
+                        {waterfallLoading ? 'Running Waterfall...' : 'Run API Waterfall'}
+                      </button>
+                    </div>
+                    {waterfallTrace && (
+                      <div className="space-y-1 font-mono text-[10px]">
+                        {waterfallTrace.map((step, idx) => (
+                          <div key={idx} className="flex items-center justify-between px-2 py-1 rounded bg-[#080a0d] border border-[#1a1f26]">
+                            <span className="text-neutral-300">
+                              [{step.provider}] <span className={step.status === 'hit' ? 'text-emerald-400' : 'text-neutral-500'}>{step.status}</span>
+                            </span>
+                            <span className="text-neutral-400 truncate max-w-[240px]">{step.detail}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {result.data.pitchHook && (

@@ -11,6 +11,7 @@ import { runB2BLifecycleSystemTest } from '../tests/system/b2b-lifecycle-system.
 import { runInfrastructureSentryTests } from '../tests/unit/infrastructure-sentry.test';
 import { runAgentUnitTests } from '../tests/unit/agents.test';
 import { runRustSearchBridgeTests } from '../tests/unit/rust-search-bridge.test';
+import { runToolsEnrichmentSmtpTests } from '../tests/unit/tools-enrichment-smtp.test';
 
 async function main() {
   const startTime = Date.now();
@@ -34,6 +35,7 @@ async function main() {
     { name: 'Rust Observability Sentry & Fleet Heartbeats', run: runInfrastructureSentryTests },
     { name: 'Autonomous AI Agents (Ghost Scout & Ghost Closer)', run: runAgentUnitTests },
     { name: 'Rust RoaringBitmap Engine & Geospatial Radius Bridge', run: runRustSearchBridgeTests },
+    { name: 'Tools A & D: Deep SMTP Handshake & Waterfall Enrichment', run: runToolsEnrichmentSmtpTests },
   ];
 
   for (const suite of suites) {

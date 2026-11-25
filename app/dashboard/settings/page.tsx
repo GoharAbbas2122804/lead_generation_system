@@ -11,6 +11,10 @@ export default function SettingsPage() {
   const [hfModel, setHfModel] = useState('meta-llama/Llama-3.1-8B-Instruct');
   const [resendKey, setResendKey] = useState('');
   const [senderEmail, setSenderEmail] = useState('outreach@resend.dev');
+  const [hunterKey, setHunterKey] = useState('');
+  const [apolloKey, setApolloKey] = useState('');
+  const [serpKey, setSerpKey] = useState('');
+  const [proxyList, setProxyList] = useState('');
   const [dbStatus, setDbStatus] = useState<'checking' | 'connected' | 'fallback'>('checking');
   const [apiStatus, setApiStatus] = useState<'checking' | 'active' | 'error'>('checking');
   const [saving, setSaving] = useState(false);
@@ -25,6 +29,10 @@ export default function SettingsPage() {
       setHfModel(localStorage.getItem('HF_MODEL') || 'meta-llama/Llama-3.1-8B-Instruct');
       setResendKey(localStorage.getItem('RESEND_API_KEY') || '');
       setSenderEmail(localStorage.getItem('SENDER_EMAIL') || 'outreach@resend.dev');
+      setHunterKey(localStorage.getItem('HUNTER_API_KEY') || '');
+      setApolloKey(localStorage.getItem('APOLLO_API_KEY') || '');
+      setSerpKey(localStorage.getItem('SERPAPI_KEY') || '');
+      setProxyList(localStorage.getItem('PROXY_LIST') || '');
     }, 0);
     const health = window.setTimeout(async () => {
       try {
@@ -54,6 +62,17 @@ export default function SettingsPage() {
       localStorage.setItem('HF_MODEL', hfModel.trim());
       localStorage.setItem('RESEND_API_KEY', resendKey.trim());
       localStorage.setItem('SENDER_EMAIL', senderEmail.trim());
+      localStorage.setItem('HUNTER_API_KEY', hunterKey.trim());
+      localStorage.setItem('APOLLO_API_KEY', apolloKey.trim());
+      localStorage.setItem('SERPAPI_KEY', serpKey.trim());
+      localStorage.setItem('PROXY_LIST', proxyList.trim());
+      if (proxyList.trim()) {
+        fetch('http://localhost:4000/api/proxies/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ proxies: proxyList.trim() }),
+        }).catch(() => {});
+      }
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2400);
     } finally {
@@ -224,6 +243,59 @@ export default function SettingsPage() {
               onChange={(event) => setSenderEmail(event.target.value)}
               placeholder="outreach@example.com"
             />
+          </div>
+
+          <div className="pt-2 border-t border-white/10 space-y-3">
+            <p className="text-xs font-semibold text-neutral-300">Waterfall Enrichment &amp; Stealth Proxy Pool</p>
+            <div>
+              <label className="field-label" htmlFor="hunterKey">
+                Hunter.io API key
+              </label>
+              <input
+                id="hunterKey"
+                type="password"
+                value={hunterKey}
+                onChange={(event) => setHunterKey(event.target.value)}
+                placeholder="Hunter domain search key"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="apolloKey">
+                Apollo.io API key
+              </label>
+              <input
+                id="apolloKey"
+                type="password"
+                value={apolloKey}
+                onChange={(event) => setApolloKey(event.target.value)}
+                placeholder="Apollo people enrichment key"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="serpKey">
+                SerpApi key
+              </label>
+              <input
+                id="serpKey"
+                type="password"
+                value={serpKey}
+                onChange={(event) => setSerpKey(event.target.value)}
+                placeholder="SerpApi Google X-Ray key"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="proxyList">
+                Residential proxy pool (HTTP / SOCKS5, one per line)
+              </label>
+              <textarea
+                id="proxyList"
+                rows={3}
+                value={proxyList}
+                onChange={(event) => setProxyList(event.target.value)}
+                placeholder="http://user:pass@proxy-host:8080"
+                className="w-full text-xs font-mono"
+              />
+            </div>
           </div>
 
           <div className="settings-actions">

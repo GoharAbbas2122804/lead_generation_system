@@ -4,52 +4,27 @@
       "nodeId": "scraper-vps-fra-01",
       "hostname": "fra01-scraper-node.internal",
       "ipAddress": "159.65.120.44",
-      "status": "offline",
+      "status": "online",
       "cpuUsagePct": 18.4,
       "memoryUsedMb": 612,
       "totalMemoryMb": 2048,
       "processCount": 34,
       "uptimeSeconds": 842100,
       "agentVersion": "ghost-sentry v0.1.0",
-      "lastSeen": "2026-11-20T15:27:15.077Z"
+      "lastSeen": "2026-11-25T07:35:44.689Z"
     },
     "scraper-vps-nyc-02": {
       "nodeId": "scraper-vps-nyc-02",
       "hostname": "nyc02-outreach-worker.internal",
       "ipAddress": "167.99.231.89",
-      "status": "offline",
+      "status": "online",
       "cpuUsagePct": 9.8,
       "memoryUsedMb": 420,
       "totalMemoryMb": 2048,
       "processCount": 22,
       "uptimeSeconds": 412000,
       "agentVersion": "ghost-sentry v0.1.0",
-      "lastSeen": "2026-11-20T15:27:00.077Z"
-    },
-    "test-scraper-vps-01": {
-      "nodeId": "test-scraper-vps-01",
-      "hostname": "test-vps-fra.internal",
-      "ipAddress": "159.65.1.99",
-      "status": "online",
-      "cpuUsagePct": 24.5,
-      "memoryUsedMb": 512,
-      "totalMemoryMb": 2048,
-      "processCount": 18,
-      "uptimeSeconds": 7200,
-      "agentVersion": "ghost-sentry v0.1.0",
-      "lastSeen": "2026-11-25T05:17:40.650Z"
-    },
-    "test-scraper-vps-overload": {
-      "nodeId": "test-scraper-vps-overload",
-      "hostname": "overloaded-worker.internal",
-      "status": "warning",
-      "cpuUsagePct": 96.2,
-      "memoryUsedMb": 1980,
-      "totalMemoryMb": 2048,
-      "processCount": 1,
-      "uptimeSeconds": 0,
-      "agentVersion": "ghost-sentry v0.1.0",
-      "lastSeen": "2026-11-25T05:17:40.651Z"
+      "lastSeen": "2026-11-25T07:35:29.689Z"
     }
   },
   "jobs": {
@@ -60,15 +35,15 @@
       "scheduleCron": "0 2 * * *",
       "expectedIntervalSecs": 86400,
       "gracePeriodSecs": 7200,
-      "lastRunStart": "2026-11-20T15:48:12.563Z",
-      "lastRunEnd": "2026-11-20T15:48:14.102Z",
-      "lastStatus": "missed",
-      "lastDurationMs": 1526,
+      "lastRunStart": "2026-11-25T03:35:44.689Z",
+      "lastRunEnd": "2026-11-25T03:42:36.689Z",
+      "lastStatus": "success",
+      "lastDurationMs": 412000,
       "lastExitCode": 0,
-      "totalRuns": 43,
+      "totalRuns": 42,
       "failureCount": 1,
       "lastErrorSummary": null,
-      "lastCommand": "python3 -c import time; print(\"🚀 [Crawler] Initializing Google Maps Dentist scraper...\"); time.sleep(1); print(\"📍 [Crawler] Extracted 145 dentist offices in Los Angeles & San Francisco.\"); time.sleep(0.5); print(\"✅ [Crawler] Deduplication complete. 142 unique B2B entities saved to master index.\")"
+      "lastCommand": "python3 -m scrapers.google_maps --niche dentist --region US-CA"
     },
     "b2b-master-sync": {
       "jobId": "b2b-master-sync",
@@ -77,9 +52,9 @@
       "scheduleCron": "0 4 * * *",
       "expectedIntervalSecs": 86400,
       "gracePeriodSecs": 3600,
-      "lastRunStart": "2026-11-20T13:27:15.077Z",
-      "lastRunEnd": "2026-11-20T13:30:20.077Z",
-      "lastStatus": "missed",
+      "lastRunStart": "2026-11-25T05:35:44.689Z",
+      "lastRunEnd": "2026-11-25T05:38:49.689Z",
+      "lastStatus": "success",
       "lastDurationMs": 185000,
       "lastExitCode": 0,
       "totalRuns": 19,
@@ -94,9 +69,9 @@
       "scheduleCron": "*/30 * * * *",
       "expectedIntervalSecs": 1800,
       "gracePeriodSecs": 600,
-      "lastRunStart": "2026-11-20T15:15:15.077Z",
-      "lastRunEnd": "2026-11-20T15:16:00.077Z",
-      "lastStatus": "missed",
+      "lastRunStart": "2026-11-25T07:23:44.689Z",
+      "lastRunEnd": "2026-11-25T07:24:29.689Z",
+      "lastStatus": "success",
       "lastDurationMs": 45000,
       "lastExitCode": 0,
       "totalRuns": 340,
@@ -111,8 +86,8 @@
       "scheduleCron": "0 6 * * *",
       "expectedIntervalSecs": 86400,
       "gracePeriodSecs": 7200,
-      "lastRunStart": "2026-11-19T13:27:15.077Z",
-      "lastRunEnd": "2026-11-19T13:37:35.077Z",
+      "lastRunStart": "2026-11-24T05:35:44.689Z",
+      "lastRunEnd": "2026-11-24T05:46:04.689Z",
       "lastStatus": "missed",
       "lastDurationMs": 620000,
       "lastExitCode": 0,
@@ -120,216 +95,9 @@
       "failureCount": 0,
       "lastErrorSummary": "Deadman switch alert: Expected run interval exceeded by 2 hours",
       "lastCommand": "python3 -m scrapers.yelp --category real-estate"
-    },
-    "test-echo-job": {
-      "jobId": "test-echo-job",
-      "name": "Test Echo Execution",
-      "scheduleCron": "custom",
-      "expectedIntervalSecs": 86400,
-      "gracePeriodSecs": 3600,
-      "lastRunStart": "2026-11-20T15:27:15.085Z",
-      "lastRunEnd": "2026-11-20T15:27:15.188Z",
-      "lastStatus": "missed",
-      "lastDurationMs": 82,
-      "lastExitCode": 0,
-      "totalRuns": 1,
-      "failureCount": 0,
-      "lastErrorSummary": null,
-      "lastCommand": "echo Hello from Rust Ghost Sentry"
-    },
-    "unit-test-exec": {
-      "jobId": "unit-test-exec",
-      "name": "Unit Test Exec",
-      "scheduleCron": "custom",
-      "expectedIntervalSecs": 86400,
-      "gracePeriodSecs": 3600,
-      "lastRunStart": "2026-11-20T17:58:16.971Z",
-      "lastRunEnd": "2026-11-20T17:58:17.212Z",
-      "lastStatus": "missed",
-      "lastDurationMs": 217,
-      "lastExitCode": 0,
-      "totalRuns": 4,
-      "failureCount": 0,
-      "lastErrorSummary": null,
-      "lastCommand": "echo Rust Exec Verified"
-    },
-    "yelp-car-rental-scraper": {
-      "jobId": "yelp-car-rental-scraper",
-      "name": "Yelp Car Rental Lead Extractor",
-      "scheduleCron": "custom",
-      "expectedIntervalSecs": 86400,
-      "gracePeriodSecs": 3600,
-      "lastRunStart": "2026-11-20T15:48:49.146Z",
-      "lastRunEnd": "2026-11-20T15:48:49.195Z",
-      "lastStatus": "missed",
-      "lastDurationMs": 31,
-      "lastExitCode": 1,
-      "totalRuns": 1,
-      "failureCount": 1,
-      "lastErrorSummary": "Detected scraper hazard: [HTTP_429]",
-      "lastCommand": "python3 -c import sys; print(\"⚠️ Warning: Yelp anti-bot triggered: HTTP 429 Too Many Requests from proxy 185.22.14.9\"); sys.exit(1)"
-    },
-    "test-dentist-scraper": {
-      "jobId": "test-dentist-scraper",
-      "name": "Unit Test Dentist Scraper",
-      "scheduleCron": "custom",
-      "expectedIntervalSecs": 86400,
-      "gracePeriodSecs": 3600,
-      "lastRunStart": "2026-11-25T05:17:40.654Z",
-      "lastRunEnd": "2026-11-25T05:17:40.656Z",
-      "lastStatus": "failed",
-      "lastDurationMs": 3100,
-      "lastExitCode": 1,
-      "totalRuns": 1,
-      "failureCount": 1,
-      "lastErrorSummary": "Fatal: Proxy connection pool exhausted (HTTP 502)",
-      "lastCommand": "python3 -m scrapers.google_maps --niche dentist"
     }
   },
   "alerts": [
-    {
-      "id": "alert-1795583860658-qaqp",
-      "type": "rate_limit_detected",
-      "severity": "warning",
-      "title": "Rate limit (HTTP 429) hit on [test-scraper-vps-01]",
-      "description": "Google Maps returned HTTP 429 Too Many Requests on page 4",
-      "source": "job:test-dentist-scraper",
-      "timestamp": "2026-11-25T05:17:40.658Z",
-      "resolved": true,
-      "resolvedAt": "2026-11-25T05:17:40.660Z"
-    },
-    {
-      "id": "alert-1795583860656-9brn",
-      "type": "job_failed",
-      "severity": "critical",
-      "title": "Job [test-dentist-scraper] execution failed",
-      "description": "Fatal: Proxy connection pool exhausted (HTTP 502)",
-      "source": "job:test-dentist-scraper",
-      "timestamp": "2026-11-25T05:17:40.656Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795583860651-meyq",
-      "type": "high_cpu",
-      "severity": "warning",
-      "title": "High resource saturation on [test-scraper-vps-overload]",
-      "description": "CPU: 96.2% | Memory: 1980MB / 2048MB",
-      "source": "node:test-scraper-vps-overload",
-      "timestamp": "2026-11-25T05:17:40.651Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795583860466-iw98",
-      "type": "missed_cron",
-      "severity": "warning",
-      "title": "Deadman Alert: Yelp Car Rental Lead Extractor missed expected cadence",
-      "description": "Job [yelp-car-rental-scraper] exceeded interval (1440m) + grace window without reporting a heartbeat.",
-      "source": "job:yelp-car-rental-scraper",
-      "timestamp": "2026-11-25T05:17:40.466Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795583860466-ybfh",
-      "type": "missed_cron",
-      "severity": "warning",
-      "title": "Deadman Alert: Unit Test Exec missed expected cadence",
-      "description": "Job [unit-test-exec] exceeded interval (1440m) + grace window without reporting a heartbeat.",
-      "source": "job:unit-test-exec",
-      "timestamp": "2026-11-25T05:17:40.466Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795583860466-9vvp",
-      "type": "missed_cron",
-      "severity": "warning",
-      "title": "Deadman Alert: Test Echo Execution missed expected cadence",
-      "description": "Job [test-echo-job] exceeded interval (1440m) + grace window without reporting a heartbeat.",
-      "source": "job:test-echo-job",
-      "timestamp": "2026-11-25T05:17:40.466Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795583860466-t34x",
-      "type": "missed_cron",
-      "severity": "warning",
-      "title": "Deadman Alert: 10M+ B2B Master Index Deduplication & Sync missed expected cadence",
-      "description": "Job [b2b-master-sync] exceeded interval (1440m) + grace window without reporting a heartbeat.",
-      "source": "job:b2b-master-sync",
-      "timestamp": "2026-11-25T05:17:40.466Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795583860466-mlgi",
-      "type": "missed_cron",
-      "severity": "warning",
-      "title": "Deadman Alert: Google Maps Dentist Lead Scraper missed expected cadence",
-      "description": "Job [dentist-maps-scraper] exceeded interval (1440m) + grace window without reporting a heartbeat.",
-      "source": "job:dentist-maps-scraper",
-      "timestamp": "2026-11-25T05:17:40.466Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795190193534-eevz",
-      "type": "missed_cron",
-      "severity": "warning",
-      "title": "Deadman Alert: Automated SMTP / Inbox Warmup Rotation missed expected cadence",
-      "description": "Job [email-warmup-worker] exceeded interval (30m) + grace window without reporting a heartbeat.",
-      "source": "job:email-warmup-worker",
-      "timestamp": "2026-11-20T15:56:33.534Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795189729208-duub",
-      "type": "rate_limit_detected",
-      "severity": "warning",
-      "title": "Rate limit (HTTP 429) hit on [fedora]",
-      "description": "Hazard pattern [HTTP_429] flagged in process output",
-      "source": "job:yelp-car-rental-scraper",
-      "timestamp": "2026-11-20T15:48:49.208Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795189729195-rj3y",
-      "type": "job_failed",
-      "severity": "critical",
-      "title": "Job [yelp-car-rental-scraper] execution failed",
-      "description": "Detected scraper hazard: [HTTP_429]",
-      "source": "job:yelp-car-rental-scraper",
-      "timestamp": "2026-11-20T15:48:49.195Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795189661777-9n6m",
-      "type": "node_offline",
-      "severity": "critical",
-      "title": "Scraper Node [scraper-vps-nyc-02] is unreachable",
-      "description": "Node stopped reporting heartbeats. Last seen was 1242s ago.",
-      "source": "node:scraper-vps-nyc-02",
-      "timestamp": "2026-11-20T15:47:41.777Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
-    {
-      "id": "alert-1795189661777-hpwz",
-      "type": "node_offline",
-      "severity": "critical",
-      "title": "Scraper Node [scraper-vps-fra-01] is unreachable",
-      "description": "Node stopped reporting heartbeats. Last seen was 1227s ago.",
-      "source": "node:scraper-vps-fra-01",
-      "timestamp": "2026-11-20T15:47:41.777Z",
-      "resolved": false,
-      "resolvedAt": null
-    },
     {
       "id": "alert-real-estate-missed",
       "type": "missed_cron",
@@ -337,195 +105,15 @@
       "title": "Real Estate Scraper Exceeded Cadence",
       "description": "Job [real-estate-yelp-sync] has not reported execution in over 26 hours (expected interval: 24h).",
       "source": "job:real-estate-yelp-sync",
-      "timestamp": "2026-11-20T13:27:15.078Z",
+      "timestamp": "2026-11-25T05:35:44.690Z",
       "resolved": false,
       "resolvedAt": null
     }
   ],
   "logs": [
     {
-      "id": "log-1795583860658-9psp",
-      "timestamp": "2026-11-25T05:17:40.658Z",
-      "nodeId": "test-scraper-vps-01",
-      "level": "WARN",
-      "jobId": "test-dentist-scraper",
-      "message": "Google Maps returned HTTP 429 Too Many Requests on page 4",
-      "matchedPattern": "HTTP_429"
-    },
-    {
-      "id": "log-1795583860656-in8r",
-      "timestamp": "2026-11-25T05:17:40.656Z",
-      "nodeId": "test-scraper-vps-01",
-      "level": "ERROR",
-      "jobId": "test-dentist-scraper",
-      "message": "Job [test-dentist-scraper] completed with status=failed (exit 1) in 3100ms",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795583860655-r8l5",
-      "timestamp": "2026-11-25T05:17:40.655Z",
-      "nodeId": "test-scraper-vps-01",
-      "level": "INFO",
-      "jobId": "test-dentist-scraper",
-      "message": "Job [test-dentist-scraper] completed with status=success (exit 0) in 14200ms",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795583860654-y9mx",
-      "timestamp": "2026-11-25T05:17:40.654Z",
-      "nodeId": "test-scraper-vps-01",
-      "level": "INFO",
-      "jobId": "test-dentist-scraper",
-      "message": "Job [test-dentist-scraper] started execution: python3 -m scrapers.google_maps --niche dentist",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795197497212-ff14",
-      "timestamp": "2026-11-20T17:58:17.212Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "unit-test-exec",
-      "message": "Job [unit-test-exec] completed with status=success (exit 0) in 217ms",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795197496971-tyfy",
-      "timestamp": "2026-11-20T17:58:16.971Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "unit-test-exec",
-      "message": "Job [unit-test-exec] started execution: echo Rust Exec Verified",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795196983185-3r7j",
-      "timestamp": "2026-11-20T17:49:43.186Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "unit-test-exec",
-      "message": "Job [unit-test-exec] completed with status=success (exit 0) in 28ms",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795196983110-csm3",
-      "timestamp": "2026-11-20T17:49:43.110Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "unit-test-exec",
-      "message": "Job [unit-test-exec] started execution: echo Rust Exec Verified",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795195847014-f8gt",
-      "timestamp": "2026-11-20T17:30:47.014Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "unit-test-exec",
-      "message": "Job [unit-test-exec] completed with status=success (exit 0) in 192ms",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795195846787-eqbj",
-      "timestamp": "2026-11-20T17:30:46.787Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "unit-test-exec",
-      "message": "Job [unit-test-exec] started execution: echo Rust Exec Verified",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795189729208-538e",
-      "timestamp": "2026-11-20T15:48:49.208Z",
-      "nodeId": "fedora",
-      "level": "WARN",
-      "jobId": "yelp-car-rental-scraper",
-      "message": "Hazard pattern [HTTP_429] flagged in process output",
-      "matchedPattern": "HTTP_429"
-    },
-    {
-      "id": "log-1795189729195-sapv",
-      "timestamp": "2026-11-20T15:48:49.195Z",
-      "nodeId": "fedora",
-      "level": "ERROR",
-      "jobId": "yelp-car-rental-scraper",
-      "message": "Job [yelp-car-rental-scraper] completed with status=failed (exit 1) in 31ms",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795189729146-2nzb",
-      "timestamp": "2026-11-20T15:48:49.146Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "yelp-car-rental-scraper",
-      "message": "Job [yelp-car-rental-scraper] started execution: python3 -c import sys; print(\"⚠️ Warning: Yelp anti-bot triggered: HTTP 429 Too Many Requests from proxy 185.22.14.9\"); sys.exit(1)",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795189694102-81jz",
-      "timestamp": "2026-11-20T15:48:14.102Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "dentist-maps-scraper",
-      "message": "Job [dentist-maps-scraper] completed with status=success (exit 0) in 1526ms",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795189692563-nh67",
-      "timestamp": "2026-11-20T15:48:12.563Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "dentist-maps-scraper",
-      "message": "Job [dentist-maps-scraper] started execution: python3 -c import time; print(\"🚀 [Crawler] Initializing Google Maps Dentist scraper...\"); time.sleep(1); print(\"📍 [Crawler] Extracted 145 dentist offices in Los Angeles & San Francisco.\"); time.sleep(0.5); print(\"✅ [Crawler] Deduplication complete. 142 unique B2B entities saved to master index.\")",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795189672647-2jje",
-      "timestamp": "2026-11-20T15:47:52.647Z",
-      "nodeId": "ping-probe",
-      "level": "INFO",
-      "jobId": null,
-      "message": "ghost-sentry connectivity ping probe",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795188538621-1x7m",
-      "timestamp": "2026-11-20T15:28:58.621Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "unit-test-exec",
-      "message": "Job [unit-test-exec] completed with status=success (exit 0) in 3ms",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795188538600-70xh",
-      "timestamp": "2026-11-20T15:28:58.600Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "unit-test-exec",
-      "message": "Job [unit-test-exec] started execution: echo Rust Exec Verified",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795188435188-e7zd",
-      "timestamp": "2026-11-20T15:27:15.188Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "test-echo-job",
-      "message": "Job [test-echo-job] completed with status=success (exit 0) in 82ms",
-      "matchedPattern": null
-    },
-    {
-      "id": "log-1795188435086-lm9v",
-      "timestamp": "2026-11-20T15:27:15.086Z",
-      "nodeId": "fedora",
-      "level": "INFO",
-      "jobId": "test-echo-job",
-      "message": "Job [test-echo-job] started execution: echo Hello from Rust Ghost Sentry",
-      "matchedPattern": null
-    },
-    {
       "id": "log-1",
-      "timestamp": "2026-11-20T15:15:15.078Z",
+      "timestamp": "2026-11-25T07:23:44.690Z",
       "nodeId": "scraper-vps-nyc-02",
       "level": "INFO",
       "jobId": "email-warmup-worker",
@@ -533,12 +121,12 @@
     },
     {
       "id": "log-2",
-      "timestamp": "2026-11-20T11:27:15.078Z",
+      "timestamp": "2026-11-25T03:35:44.690Z",
       "nodeId": "scraper-vps-fra-01",
       "level": "INFO",
       "jobId": "dentist-maps-scraper",
       "message": "Scraped 480 verified dentist profiles across California. Deduplication hash matched 12 duplicates."
     }
   ],
-  "lastChecked": "2026-11-25T05:18:32.144Z"
+  "lastChecked": "2026-11-25T07:35:45.802Z"
 }

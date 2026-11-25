@@ -1,6 +1,8 @@
 // lib/agents/tools.ts — Autonomous Agent Tool Registry
 import { AgentTool } from './types';
 import { analyzeHtmlTechStack } from '../scraper/tech-detector';
+import { verifyEmailDeep } from '../scraper/smtp-verifier';
+import { runWaterfallEnrichment } from '../enrichment/waterfall';
 import { DEFAULT_SECOND_BRAIN } from '../brain-store';
 import { getLeadById, updateLead } from '../store';
 
@@ -116,25 +118,42 @@ export const agentTools: Record<string, AgentTool> = {
       domain: { type: 'string', description: 'Associated company domain', required: true },
     },
     execute: async ({ email, domain }: { email: string; domain: string }) => {
-      const isGeneric = /^(info|contact|support|sales|admin|office|help)@/i.test(email);
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      const validSyntax = emailRegex.test(email);
-
-      // Clean domain
       const cleanDomain = domain.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
-      const hasValidMx = cleanDomain.includes('.') && cleanDomain.split('.').pop()!.length >= 2;
-
-      const isDeliverable = validSyntax && hasValidMx && !isGeneric;
+      const deep = await verifyEmailDeep(email, { skipSmtpSocket: true });
+      const isGeneric = deep.isRoleBased;
+      const validSyntax = deep.status !== 'invalid_syntax';
+      const hasValidMx = deep.mxFound || (cleanDomain.includes('.') && cleanDomain.split('.').pop()!.length >= 2);
+      const isDeliverable = validSyntax && hasValidMx && !isGeneric && !deep.isDisposable;
 
       return {
-        email,
+        email: deep.email,
         domain: cleanDomain,
         validSyntax,
         isGenericAddress: isGeneric,
         mxRecordFound: hasValidMx,
+        smtpStatus: deep.status,
+        isCatchAll: deep.isCatchAll,
         deliverabilityStatus: isDeliverable ? 'VERIFIED_DELIVERABLE' : isGeneric ? 'GENERIC_CATCHALL' : 'RISKY',
         qualityScore: isDeliverable ? 95 : isGeneric ? 40 : 10,
       };
+    },
+  },
+
+  waterfall_enrich_api: {
+    name: 'waterfall_enrich_api',
+    description: 'Queries Hunter.io, Apollo.io, and SerpApi in a sequential waterfall to uncover decision-maker emails when website scraping lacks direct contacts.',
+    parameters: {
+      companyName: { type: 'string', description: 'Target business name', required: true },
+      domain: { type: 'string', description: 'Company domain (e.g. apexdental.com)', required: true },
+      contactName: { type: 'string', description: 'Optional candidate name', required: false },
+    },
+    execute: async ({ companyName, domain, contactName }: { companyName: string; domain: string; contactName?: string }) => {
+      return runWaterfallEnrichment({
+        companyName,
+        domain,
+        contactName,
+        skipSmtpSocket: true,
+      });
     },
   },
 
