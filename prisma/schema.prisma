@@ -321,22 +321,28 @@ model GlobalLead {
   website             String?
   phone               String?
   email               String?
-  emails              String?  // JSON Array of all discovered emails
+  emails              String[] // Native PostgreSQL TEXT[] (GIN indexed)
   isEmailVerified     Boolean  @default(false)
   nicheSlug           String
   parentIndustry      String
+  subCategory         String?
+  categoryDisplayName String?
   countryCode         String   // ISO 2-letter (e.g. 'US')
   stateCode           String   // 2-letter state (e.g. 'CA')
   city                String
   address             String?
+  postalCode          String?
+  latitude            Float?   // PostGIS spatial coordinate
+  longitude           Float?   // PostGIS spatial coordinate
   rating              Float?
   reviewCount         Int?
   leadScore           Int      @default(0)
-  techStack           String?  // JSON Array of tech tags
+  techStack           String[] // Native PostgreSQL TEXT[] (GIN indexed)
+  claimedByUserIds    String[] // Native PostgreSQL TEXT[] (GIN indexed)
   summary             String?
   linkedin            String?
   source              String   @default("scraper")
-  meta                String?  // JSON string of arbitrary metadata
+  meta                Json?    // Native PostgreSQL JSONB (GIN indexed)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -344,6 +350,7 @@ model GlobalLead {
   @@index([countryCode, stateCode])
   @@index([leadScore])
   @@index([email])
+  @@index([city])
 }
 
 model UserCrmLead {
@@ -354,7 +361,7 @@ model UserCrmLead {
   dealValue      Float    @default(0)
   winProbability Int      @default(20)
   notes          String?
-  tags           String?  // JSON array
+  tags           String[] // Native PostgreSQL TEXT[] (GIN indexed)
   assignedTo     String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

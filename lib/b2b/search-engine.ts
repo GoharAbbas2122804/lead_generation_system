@@ -206,6 +206,8 @@ class GlobalLeadSearchEngine {
           stateCode,
           city,
           address: raw.address || undefined,
+          latitude: raw.latitude ?? undefined,
+          longitude: raw.longitude ?? undefined,
           rating: raw.rating || undefined,
           reviewCount: raw.reviewCount || undefined,
           leadScore,
@@ -345,6 +347,11 @@ class GlobalLeadSearchEngine {
     const minRating = filter.minRating ?? 0;
     const minReviews = filter.minReviews ?? 0;
 
+    const hasRadius =
+      filter.lat !== undefined &&
+      filter.lng !== undefined &&
+      filter.radiusMiles !== undefined;
+
     for (const id of baseIds) {
       const lead = this.leads.get(id);
       if (!lead) continue;
@@ -354,6 +361,12 @@ class GlobalLeadSearchEngine {
       if (filter.hasPhone && !lead.phone) continue;
       if (minRating > 0 && (lead.rating || 0) < minRating) continue;
       if (minReviews > 0 && (lead.reviewCount || 0) < minReviews) continue;
+
+      if (hasRadius) {
+        if (lead.latitude === undefined || lead.longitude === undefined) continue;
+        const dist = haversineMiles(filter.lat!, filter.lng!, lead.latitude, lead.longitude);
+        if (dist > filter.radiusMiles!) continue;
+      }
 
       if (queryLower) {
         const matchesName = lead.businessName.toLowerCase().includes(queryLower);
@@ -394,6 +407,7 @@ class GlobalLeadSearchEngine {
       limit,
       totalPages,
       executionTimeMs,
+      engine: 'ts-inverted-index',
       facets: this.calculateFacets(),
     };
   }
@@ -713,6 +727,17 @@ class GlobalLeadSearchEngine {
 
     this.upsertBatch(seedData);
   }
+}
+
+function haversineMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 3958.8;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.asin(Math.sqrt(a));
 }
 
 // Global Singleton Instance

@@ -10,6 +10,7 @@ import { runB2BSearchEngineTests } from '../tests/unit/b2b-search-engine.test';
 import { runB2BLifecycleSystemTest } from '../tests/system/b2b-lifecycle-system.test';
 import { runInfrastructureSentryTests } from '../tests/unit/infrastructure-sentry.test';
 import { runAgentUnitTests } from '../tests/unit/agents.test';
+import { runRustSearchBridgeTests } from '../tests/unit/rust-search-bridge.test';
 
 async function main() {
   const startTime = Date.now();
@@ -32,6 +33,7 @@ async function main() {
     { name: 'Full Lead Lifecycle System Integration', run: runMarketLadderSystemTests },
     { name: 'Rust Observability Sentry & Fleet Heartbeats', run: runInfrastructureSentryTests },
     { name: 'Autonomous AI Agents (Ghost Scout & Ghost Closer)', run: runAgentUnitTests },
+    { name: 'Rust RoaringBitmap Engine & Geospatial Radius Bridge', run: runRustSearchBridgeTests },
   ];
 
   for (const suite of suites) {

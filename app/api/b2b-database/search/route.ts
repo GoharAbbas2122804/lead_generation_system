@@ -1,6 +1,7 @@
 // app/api/b2b-database/search/route.ts — Sub-10ms Multi-Faceted B2B Directory Search
 import { NextRequest, NextResponse } from 'next/server';
 import { globalB2BSearchEngine } from '@/lib/b2b/search-engine';
+import { searchViaRustEngine } from '@/lib/b2b/rust-search-client';
 import { B2BSearchFilter } from '@/lib/b2b/types';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +33,9 @@ export async function GET(request: NextRequest) {
     const page = searchParams.get('page') ? parseInt(searchParams.get('page')!, 10) : 1;
     const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 25;
     const excludeClaimedByUserId = searchParams.get('excludeClaimed') || undefined;
+    const lat = searchParams.get('lat') ? parseFloat(searchParams.get('lat')!) : undefined;
+    const lng = searchParams.get('lng') ? parseFloat(searchParams.get('lng')!) : undefined;
+    const radiusMiles = searchParams.get('radiusMiles') ? parseFloat(searchParams.get('radiusMiles')!) : undefined;
 
     const filter: B2BSearchFilter = {
       query,
@@ -47,13 +51,18 @@ export async function GET(request: NextRequest) {
       hasPhone,
       minRating,
       techStack,
+      lat,
+      lng,
+      radiusMiles,
       sortBy,
       page,
       limit,
       excludeClaimedByUserId,
     };
 
-    const result = globalB2BSearchEngine.search(filter);
+    // Route to Rust RoaringBitmap daemon if online, fallback to TS Inverted Index
+    const rustResult = await searchViaRustEngine(filter);
+    const result = rustResult || globalB2BSearchEngine.search(filter);
 
     return NextResponse.json({
       success: true,

@@ -1,6 +1,7 @@
 // app/api/b2b-database/ingest/route.ts — High-Throughput Scraper Deduplication Ingestion Route
 import { NextRequest, NextResponse } from 'next/server';
 import { globalB2BSearchEngine } from '@/lib/b2b/search-engine';
+import { ingestToRustEngine } from '@/lib/b2b/rust-search-client';
 import { RawLeadIngestInput } from '@/lib/b2b/types';
 
 export const dynamic = 'force-dynamic';
@@ -22,12 +23,15 @@ export async function POST(request: NextRequest) {
     }
 
     const result = globalB2BSearchEngine.upsertBatch(leads);
+    // Async sync to Rust RoaringBitmap search daemon if online
+    const rustSynced = await ingestToRustEngine(result.records);
 
     return NextResponse.json({
       success: true,
       inserted: result.inserted,
       updated: result.updated,
       totalInDatabase: result.total,
+      rustEngineSynced: rustSynced,
     });
   } catch (error) {
     console.error('Error during B2B lead ingestion:', error);

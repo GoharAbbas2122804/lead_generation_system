@@ -25,6 +25,31 @@
       "uptimeSeconds": 412000,
       "agentVersion": "ghost-sentry v0.1.0",
       "lastSeen": "2026-11-20T15:27:00.077Z"
+    },
+    "test-scraper-vps-01": {
+      "nodeId": "test-scraper-vps-01",
+      "hostname": "test-vps-fra.internal",
+      "ipAddress": "159.65.1.99",
+      "status": "online",
+      "cpuUsagePct": 24.5,
+      "memoryUsedMb": 512,
+      "totalMemoryMb": 2048,
+      "processCount": 18,
+      "uptimeSeconds": 7200,
+      "agentVersion": "ghost-sentry v0.1.0",
+      "lastSeen": "2026-11-25T05:17:40.650Z"
+    },
+    "test-scraper-vps-overload": {
+      "nodeId": "test-scraper-vps-overload",
+      "hostname": "overloaded-worker.internal",
+      "status": "warning",
+      "cpuUsagePct": 96.2,
+      "memoryUsedMb": 1980,
+      "totalMemoryMb": 2048,
+      "processCount": 1,
+      "uptimeSeconds": 0,
+      "agentVersion": "ghost-sentry v0.1.0",
+      "lastSeen": "2026-11-25T05:17:40.651Z"
     }
   },
   "jobs": {
@@ -37,7 +62,7 @@
       "gracePeriodSecs": 7200,
       "lastRunStart": "2026-11-20T15:48:12.563Z",
       "lastRunEnd": "2026-11-20T15:48:14.102Z",
-      "lastStatus": "success",
+      "lastStatus": "missed",
       "lastDurationMs": 1526,
       "lastExitCode": 0,
       "totalRuns": 43,
@@ -54,7 +79,7 @@
       "gracePeriodSecs": 3600,
       "lastRunStart": "2026-11-20T13:27:15.077Z",
       "lastRunEnd": "2026-11-20T13:30:20.077Z",
-      "lastStatus": "success",
+      "lastStatus": "missed",
       "lastDurationMs": 185000,
       "lastExitCode": 0,
       "totalRuns": 19,
@@ -104,7 +129,7 @@
       "gracePeriodSecs": 3600,
       "lastRunStart": "2026-11-20T15:27:15.085Z",
       "lastRunEnd": "2026-11-20T15:27:15.188Z",
-      "lastStatus": "success",
+      "lastStatus": "missed",
       "lastDurationMs": 82,
       "lastExitCode": 0,
       "totalRuns": 1,
@@ -120,7 +145,7 @@
       "gracePeriodSecs": 3600,
       "lastRunStart": "2026-11-20T17:58:16.971Z",
       "lastRunEnd": "2026-11-20T17:58:17.212Z",
-      "lastStatus": "success",
+      "lastStatus": "missed",
       "lastDurationMs": 217,
       "lastExitCode": 0,
       "totalRuns": 4,
@@ -136,16 +161,120 @@
       "gracePeriodSecs": 3600,
       "lastRunStart": "2026-11-20T15:48:49.146Z",
       "lastRunEnd": "2026-11-20T15:48:49.195Z",
-      "lastStatus": "failed",
+      "lastStatus": "missed",
       "lastDurationMs": 31,
       "lastExitCode": 1,
       "totalRuns": 1,
       "failureCount": 1,
       "lastErrorSummary": "Detected scraper hazard: [HTTP_429]",
       "lastCommand": "python3 -c import sys; print(\"⚠️ Warning: Yelp anti-bot triggered: HTTP 429 Too Many Requests from proxy 185.22.14.9\"); sys.exit(1)"
+    },
+    "test-dentist-scraper": {
+      "jobId": "test-dentist-scraper",
+      "name": "Unit Test Dentist Scraper",
+      "scheduleCron": "custom",
+      "expectedIntervalSecs": 86400,
+      "gracePeriodSecs": 3600,
+      "lastRunStart": "2026-11-25T05:17:40.654Z",
+      "lastRunEnd": "2026-11-25T05:17:40.656Z",
+      "lastStatus": "failed",
+      "lastDurationMs": 3100,
+      "lastExitCode": 1,
+      "totalRuns": 1,
+      "failureCount": 1,
+      "lastErrorSummary": "Fatal: Proxy connection pool exhausted (HTTP 502)",
+      "lastCommand": "python3 -m scrapers.google_maps --niche dentist"
     }
   },
   "alerts": [
+    {
+      "id": "alert-1795583860658-qaqp",
+      "type": "rate_limit_detected",
+      "severity": "warning",
+      "title": "Rate limit (HTTP 429) hit on [test-scraper-vps-01]",
+      "description": "Google Maps returned HTTP 429 Too Many Requests on page 4",
+      "source": "job:test-dentist-scraper",
+      "timestamp": "2026-11-25T05:17:40.658Z",
+      "resolved": true,
+      "resolvedAt": "2026-11-25T05:17:40.660Z"
+    },
+    {
+      "id": "alert-1795583860656-9brn",
+      "type": "job_failed",
+      "severity": "critical",
+      "title": "Job [test-dentist-scraper] execution failed",
+      "description": "Fatal: Proxy connection pool exhausted (HTTP 502)",
+      "source": "job:test-dentist-scraper",
+      "timestamp": "2026-11-25T05:17:40.656Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-1795583860651-meyq",
+      "type": "high_cpu",
+      "severity": "warning",
+      "title": "High resource saturation on [test-scraper-vps-overload]",
+      "description": "CPU: 96.2% | Memory: 1980MB / 2048MB",
+      "source": "node:test-scraper-vps-overload",
+      "timestamp": "2026-11-25T05:17:40.651Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-1795583860466-iw98",
+      "type": "missed_cron",
+      "severity": "warning",
+      "title": "Deadman Alert: Yelp Car Rental Lead Extractor missed expected cadence",
+      "description": "Job [yelp-car-rental-scraper] exceeded interval (1440m) + grace window without reporting a heartbeat.",
+      "source": "job:yelp-car-rental-scraper",
+      "timestamp": "2026-11-25T05:17:40.466Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-1795583860466-ybfh",
+      "type": "missed_cron",
+      "severity": "warning",
+      "title": "Deadman Alert: Unit Test Exec missed expected cadence",
+      "description": "Job [unit-test-exec] exceeded interval (1440m) + grace window without reporting a heartbeat.",
+      "source": "job:unit-test-exec",
+      "timestamp": "2026-11-25T05:17:40.466Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-1795583860466-9vvp",
+      "type": "missed_cron",
+      "severity": "warning",
+      "title": "Deadman Alert: Test Echo Execution missed expected cadence",
+      "description": "Job [test-echo-job] exceeded interval (1440m) + grace window without reporting a heartbeat.",
+      "source": "job:test-echo-job",
+      "timestamp": "2026-11-25T05:17:40.466Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-1795583860466-t34x",
+      "type": "missed_cron",
+      "severity": "warning",
+      "title": "Deadman Alert: 10M+ B2B Master Index Deduplication & Sync missed expected cadence",
+      "description": "Job [b2b-master-sync] exceeded interval (1440m) + grace window without reporting a heartbeat.",
+      "source": "job:b2b-master-sync",
+      "timestamp": "2026-11-25T05:17:40.466Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-1795583860466-mlgi",
+      "type": "missed_cron",
+      "severity": "warning",
+      "title": "Deadman Alert: Google Maps Dentist Lead Scraper missed expected cadence",
+      "description": "Job [dentist-maps-scraper] exceeded interval (1440m) + grace window without reporting a heartbeat.",
+      "source": "job:dentist-maps-scraper",
+      "timestamp": "2026-11-25T05:17:40.466Z",
+      "resolved": false,
+      "resolvedAt": null
+    },
     {
       "id": "alert-1795190193534-eevz",
       "type": "missed_cron",
@@ -214,6 +343,42 @@
     }
   ],
   "logs": [
+    {
+      "id": "log-1795583860658-9psp",
+      "timestamp": "2026-11-25T05:17:40.658Z",
+      "nodeId": "test-scraper-vps-01",
+      "level": "WARN",
+      "jobId": "test-dentist-scraper",
+      "message": "Google Maps returned HTTP 429 Too Many Requests on page 4",
+      "matchedPattern": "HTTP_429"
+    },
+    {
+      "id": "log-1795583860656-in8r",
+      "timestamp": "2026-11-25T05:17:40.656Z",
+      "nodeId": "test-scraper-vps-01",
+      "level": "ERROR",
+      "jobId": "test-dentist-scraper",
+      "message": "Job [test-dentist-scraper] completed with status=failed (exit 1) in 3100ms",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795583860655-r8l5",
+      "timestamp": "2026-11-25T05:17:40.655Z",
+      "nodeId": "test-scraper-vps-01",
+      "level": "INFO",
+      "jobId": "test-dentist-scraper",
+      "message": "Job [test-dentist-scraper] completed with status=success (exit 0) in 14200ms",
+      "matchedPattern": null
+    },
+    {
+      "id": "log-1795583860654-y9mx",
+      "timestamp": "2026-11-25T05:17:40.654Z",
+      "nodeId": "test-scraper-vps-01",
+      "level": "INFO",
+      "jobId": "test-dentist-scraper",
+      "message": "Job [test-dentist-scraper] started execution: python3 -m scrapers.google_maps --niche dentist",
+      "matchedPattern": null
+    },
     {
       "id": "log-1795197497212-ff14",
       "timestamp": "2026-11-20T17:58:17.212Z",
@@ -375,5 +540,5 @@
       "message": "Scraped 480 verified dentist profiles across California. Deduplication hash matched 12 duplicates."
     }
   ],
-  "lastChecked": "2026-11-20T18:17:38.557Z"
+  "lastChecked": "2026-11-25T05:18:32.144Z"
 }

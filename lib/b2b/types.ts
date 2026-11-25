@@ -82,6 +82,9 @@ export interface B2BSearchFilter {
   minRating?: number;
   minReviews?: number;
   excludeClaimedByUserId?: string;   // Hide leads already in this user's CRM
+  lat?: number;                      // Geospatial radius latitude
+  lng?: number;                      // Geospatial radius longitude
+  radiusMiles?: number;              // Radius in miles
   sortBy?: 'score_desc' | 'rating_desc' | 'reviews_desc' | 'newest';
   page?: number;
   limit?: number;
@@ -111,6 +114,7 @@ export interface B2BSearchResult {
   limit: number;
   totalPages: number;
   executionTimeMs: number;
+  engine?: string;
   facets?: B2BFacets;
 }
 
@@ -125,6 +129,8 @@ export interface RawLeadIngestInput {
   state?: string | null;
   country?: string | null;
   address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   rating?: number | null;
   reviewCount?: number | null;
   techStack?: string[];
