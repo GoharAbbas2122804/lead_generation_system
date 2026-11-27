@@ -15,6 +15,7 @@ import { runToolsEnrichmentSmtpTests } from '../tests/unit/tools-enrichment-smtp
 import { runPreviewMaskingTests } from '../tests/unit/preview-masking.test';
 import { runClaimRoutingTests } from '../tests/unit/claim-routing.test';
 import { runSequenceFlowchartTests } from '../tests/unit/sequence-flowchart.test';
+import { runDnsAuditorTests } from '../tests/unit/dns-auditor.test';
 
 async function main() {
   const startTime = Date.now();
@@ -42,6 +43,7 @@ async function main() {
     { name: 'Public Preview Masking & Search Auth Guard', run: runPreviewMaskingTests },
     { name: 'PLG Claim Query Sanitization & Safe Redirects', run: runClaimRoutingTests },
     { name: 'Sequence Flowchart Graph, CRUD & Persistent Suppression', run: runSequenceFlowchartTests },
+    { name: 'Live DNS Auditor & Deliverability Scoring', run: runDnsAuditorTests },
   ];
 
   for (const suite of suites) {
