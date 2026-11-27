@@ -85,6 +85,7 @@ export async function runClaimRoutingTests(): Promise<{ passed: number; failed: 
   assert(getSafeRelativePath('/dashboard/database') === '/dashboard/database', 'getSafeRelativePath allows relative path');
   assert(getSafeRelativePath('https://evil.com') === null, 'getSafeRelativePath rejects full external URL');
   assert(getSafeRelativePath('//evil.com') === null, 'getSafeRelativePath rejects protocol-relative URL');
+  assert(getSafeRelativePath('/\\evil.com') === null, 'getSafeRelativePath rejects backslash protocol-relative URL');
   assert(getSafeRelativePath('javascript:alert(1)') === null, 'getSafeRelativePath rejects javascript: URI');
 
   return { passed, failed };

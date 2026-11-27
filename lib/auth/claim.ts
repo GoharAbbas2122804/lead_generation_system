@@ -33,11 +33,19 @@ export function buildClaimRedirectTarget(rawClaim: string | string[] | null | un
 
 /**
  * Validates that a redirect path is strictly relative to the current origin
- * (starts with `/` and never `//`).
+ * (starts with `/` and never `//` or `/\`, verified with the WHATWG URL parser).
  */
 export function getSafeRelativePath(raw: string | null | undefined): string | null {
   if (typeof raw !== 'string') return null;
   const cleaned = raw.replace(CONTROL_CHARS_RE, '').trim();
-  if (!cleaned.startsWith('/') || cleaned.startsWith('//')) return null;
-  return cleaned;
+  if (!cleaned.startsWith('/') || cleaned.startsWith('//') || cleaned.startsWith('/\\')) {
+    return null;
+  }
+  try {
+    const parsed = new URL(cleaned, 'https://placeholder.local');
+    if (parsed.origin !== 'https://placeholder.local') return null;
+    return cleaned;
+  } catch {
+    return null;
+  }
 }
