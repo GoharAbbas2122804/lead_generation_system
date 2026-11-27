@@ -2,6 +2,11 @@
 
 import { db, isDbConfigured } from './db';
 import { BusinessListing, type ScrapeFilters } from './scraper';
+import {
+  type SequenceNode,
+  parseSequenceSteps,
+  serializeSequenceSteps,
+} from './email/sequence-types';
 
 async function withDbTimeout<T>(promise: Promise<T>, ms = 15000): Promise<T> {
   if (!isDbConfigured) {
@@ -2071,6 +2076,10 @@ export interface InboxAccountRecord {
   displayName?: string | null;
   dailyQuota: number;
   sentToday: number;
+  warmupEnabled?: boolean;
+  warmupStartQuota?: number;
+  warmupStepPerDay?: number;
+  warmupTargetQuota?: number;
   status: 'connected' | 'error' | 'paused';
   lastError?: string | null;
   lastSentAt?: string | null;
@@ -2103,6 +2112,10 @@ export async function getInboxAccounts(userId?: string): Promise<InboxAccountRec
         displayName: acc.displayName,
         dailyQuota: acc.dailyQuota,
         sentToday: acc.sentToday,
+        warmupEnabled: acc.warmupEnabled ?? false,
+        warmupStartQuota: acc.warmupStartQuota ?? 5,
+        warmupStepPerDay: acc.warmupStepPerDay ?? 3,
+        warmupTargetQuota: acc.warmupTargetQuota ?? 40,
         status: acc.status as 'connected' | 'error' | 'paused',
         lastError: acc.lastError,
         lastSentAt: acc.lastSentAt ? acc.lastSentAt.toISOString() : null,
@@ -2144,6 +2157,10 @@ export async function createInboxAccount(data: {
   appPassword: string;
   displayName?: string;
   dailyQuota?: number;
+  warmupEnabled?: boolean;
+  warmupStartQuota?: number;
+  warmupStepPerDay?: number;
+  warmupTargetQuota?: number;
 }): Promise<InboxAccountRecord> {
   const now = new Date().toISOString();
   const id = `inbox_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -2161,6 +2178,10 @@ export async function createInboxAccount(data: {
     displayName: data.displayName?.trim() || cleanEmail.split('@')[0],
     dailyQuota: data.dailyQuota || 30,
     sentToday: 0,
+    warmupEnabled: data.warmupEnabled ?? false,
+    warmupStartQuota: data.warmupStartQuota ?? 5,
+    warmupStepPerDay: data.warmupStepPerDay ?? 3,
+    warmupTargetQuota: data.warmupTargetQuota ?? 40,
     status: 'connected',
     connectedAt: now,
     updatedAt: now,
@@ -2194,6 +2215,10 @@ export async function createInboxAccount(data: {
             appPassword: record.appPassword || '',
             displayName: record.displayName,
             dailyQuota: record.dailyQuota,
+            warmupEnabled: record.warmupEnabled,
+            warmupStartQuota: record.warmupStartQuota,
+            warmupStepPerDay: record.warmupStepPerDay,
+            warmupTargetQuota: record.warmupTargetQuota,
             status: 'connected',
             lastError: null,
           },
@@ -2209,6 +2234,10 @@ export async function createInboxAccount(data: {
             displayName: record.displayName,
             dailyQuota: record.dailyQuota,
             sentToday: 0,
+            warmupEnabled: record.warmupEnabled,
+            warmupStartQuota: record.warmupStartQuota,
+            warmupStepPerDay: record.warmupStepPerDay,
+            warmupTargetQuota: record.warmupTargetQuota,
             status: 'connected',
           },
         }),
@@ -2244,6 +2273,10 @@ export async function updateInboxAccount(
             displayName: updates.displayName,
             dailyQuota: updates.dailyQuota,
             sentToday: updates.sentToday,
+            warmupEnabled: updates.warmupEnabled,
+            warmupStartQuota: updates.warmupStartQuota,
+            warmupStepPerDay: updates.warmupStepPerDay,
+            warmupTargetQuota: updates.warmupTargetQuota,
             status: updates.status,
             lastError: updates.lastError,
             lastSentAt: updates.lastSentAt ? new Date(updates.lastSentAt) : undefined,
@@ -2263,6 +2296,10 @@ export async function updateInboxAccount(
         displayName: updated.displayName,
         dailyQuota: updated.dailyQuota,
         sentToday: updated.sentToday,
+        warmupEnabled: updated.warmupEnabled,
+        warmupStartQuota: updated.warmupStartQuota,
+        warmupStepPerDay: updated.warmupStepPerDay,
+        warmupTargetQuota: updated.warmupTargetQuota,
         status: updated.status as 'connected' | 'error' | 'paused',
         lastError: updated.lastError,
         lastSentAt: updated.lastSentAt ? updated.lastSentAt.toISOString() : null,
@@ -2375,4 +2412,168 @@ export async function saveSecondBrainDb(userId: string, profile: any): Promise<a
   }
 
   return serialized;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 12. PERSISTENT FLOWCHART SEQUENCES STORE
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface SequenceRecord {
+  id: string;
+  userId?: string;
+  name: string;
+  steps: SequenceNode[];
+  status: 'active' | 'paused' | 'archived' | 'draft';
+  createdAt: string;
+}
+
+let inMemorySequences: SequenceRecord[] = [];
+
+export async function getSequences(userId?: string): Promise<SequenceRecord[]> {
+  if (isDbConfigured) {
+    try {
+      const rows = await withDbTimeout(
+        db.sequence.findMany({
+          where: userId ? { userId } : undefined,
+          orderBy: { createdAt: 'desc' },
+        }),
+        3000
+      );
+      return rows.map((row) => ({
+        id: row.id,
+        userId: row.userId || undefined,
+        name: row.name,
+        steps: parseSequenceSteps(row.steps),
+        status: (row.status as SequenceRecord['status']) || 'active',
+        createdAt: row.createdAt.toISOString(),
+      }));
+    } catch {
+      // Fall back to in-memory sequences
+    }
+  }
+
+  return inMemorySequences.filter((seq) => !userId || seq.userId === userId);
+}
+
+export async function getSequenceById(id: string, userId?: string): Promise<SequenceRecord | null> {
+  if (isDbConfigured) {
+    try {
+      const row = await withDbTimeout(
+        db.sequence.findUnique({ where: { id } }),
+        2500
+      );
+      if (row) {
+        if (userId && row.userId && row.userId !== userId) {
+          return null;
+        }
+        return {
+          id: row.id,
+          userId: row.userId || undefined,
+          name: row.name,
+          steps: parseSequenceSteps(row.steps),
+          status: (row.status as SequenceRecord['status']) || 'active',
+          createdAt: row.createdAt.toISOString(),
+        };
+      }
+    } catch {
+      // Fall back to in-memory sequences
+    }
+  }
+
+  const found = inMemorySequences.find((s) => s.id === id);
+  if (!found) return null;
+  if (userId && found.userId && found.userId !== userId) return null;
+  return found;
+}
+
+export async function upsertSequence(input: {
+  id?: string;
+  userId?: string;
+  name: string;
+  steps: SequenceNode[];
+  status?: SequenceRecord['status'];
+}): Promise<SequenceRecord> {
+  const id = input.id?.trim() || `seq_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const serializedSteps = serializeSequenceSteps(input.steps);
+  const existingIdx = inMemorySequences.findIndex((s) => s.id === id);
+  const createdAt = existingIdx >= 0 ? inMemorySequences[existingIdx].createdAt : new Date().toISOString();
+
+  const record: SequenceRecord = {
+    id,
+    userId: input.userId ?? (existingIdx >= 0 ? inMemorySequences[existingIdx].userId : undefined),
+    name: input.name.trim(),
+    steps: parseSequenceSteps(serializedSteps),
+    status: input.status || (existingIdx >= 0 ? inMemorySequences[existingIdx].status : 'active'),
+    createdAt,
+  };
+
+  if (existingIdx >= 0) {
+    inMemorySequences[existingIdx] = record;
+  } else {
+    inMemorySequences.unshift(record);
+  }
+
+  if (isDbConfigured) {
+    try {
+      const saved = await withDbTimeout(
+        db.sequence.upsert({
+          where: { id },
+          update: {
+            name: record.name,
+            steps: serializedSteps,
+            status: record.status,
+          },
+          create: {
+            id,
+            userId: record.userId || null,
+            name: record.name,
+            steps: serializedSteps,
+            status: record.status,
+          },
+        }),
+        3000
+      );
+      return {
+        id: saved.id,
+        userId: saved.userId || undefined,
+        name: saved.name,
+        steps: parseSequenceSteps(saved.steps),
+        status: (saved.status as SequenceRecord['status']) || 'active',
+        createdAt: saved.createdAt.toISOString(),
+      };
+    } catch {
+      // Memory store updated
+    }
+  }
+
+  return record;
+}
+
+export async function deleteSequence(id: string, userId?: string): Promise<boolean> {
+  const existing = inMemorySequences.find((s) => s.id === id);
+  let deletedFromMemory = false;
+
+  if (existing) {
+    if (userId && existing.userId && existing.userId !== userId) {
+      return false;
+    }
+    inMemorySequences = inMemorySequences.filter((s) => s.id !== id);
+    deletedFromMemory = true;
+  }
+
+  if (isDbConfigured) {
+    try {
+      const res = await withDbTimeout(
+        db.sequence.deleteMany({
+          where: userId ? { id, userId } : { id },
+        }),
+        2500
+      );
+      return res.count > 0 || deletedFromMemory;
+    } catch {
+      // Fall back to memory result
+    }
+  }
+
+  return deletedFromMemory;
 }

@@ -15,6 +15,10 @@ export async function PATCH(
     const updated = await updateInboxAccount(id, {
       displayName: body.displayName,
       dailyQuota: body.dailyQuota !== undefined ? Number(body.dailyQuota) : undefined,
+      warmupEnabled: body.warmupEnabled !== undefined ? Boolean(body.warmupEnabled) : undefined,
+      warmupStartQuota: body.warmupStartQuota !== undefined ? Number(body.warmupStartQuota) : undefined,
+      warmupStepPerDay: body.warmupStepPerDay !== undefined ? Number(body.warmupStepPerDay) : undefined,
+      warmupTargetQuota: body.warmupTargetQuota !== undefined ? Number(body.warmupTargetQuota) : undefined,
       status: body.status,
     });
 

@@ -41,6 +41,10 @@ export async function POST(req: Request) {
       smtpSecure = true,
       displayName,
       dailyQuota = 30,
+      warmupEnabled = false,
+      warmupStartQuota = 5,
+      warmupStepPerDay = 3,
+      warmupTargetQuota = 40,
     } = body;
 
     if (!email || !appPassword) {
@@ -78,6 +82,10 @@ export async function POST(req: Request) {
       appPassword,
       displayName: displayName || email.split('@')[0],
       dailyQuota: Number(dailyQuota) || 30,
+      warmupEnabled: Boolean(warmupEnabled),
+      warmupStartQuota: Number(warmupStartQuota) || 5,
+      warmupStepPerDay: Number(warmupStepPerDay) || 3,
+      warmupTargetQuota: Number(warmupTargetQuota) || 40,
     });
 
     return NextResponse.json({
