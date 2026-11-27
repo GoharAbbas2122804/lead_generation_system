@@ -16,6 +16,7 @@ import { runPreviewMaskingTests } from '../tests/unit/preview-masking.test';
 import { runClaimRoutingTests } from '../tests/unit/claim-routing.test';
 import { runSequenceFlowchartTests } from '../tests/unit/sequence-flowchart.test';
 import { runDnsAuditorTests } from '../tests/unit/dns-auditor.test';
+import { runBounceFlywheelTests } from '../tests/unit/bounce-flywheel.test';
 
 async function main() {
   const startTime = Date.now();
@@ -44,6 +45,7 @@ async function main() {
     { name: 'PLG Claim Query Sanitization & Safe Redirects', run: runClaimRoutingTests },
     { name: 'Sequence Flowchart Graph, CRUD & Persistent Suppression', run: runSequenceFlowchartTests },
     { name: 'Live DNS Auditor & Deliverability Scoring', run: runDnsAuditorTests },
+    { name: 'Automated Bounce Flywheel Webhook & Svix Signature', run: runBounceFlywheelTests },
   ];
 
   for (const suite of suites) {
