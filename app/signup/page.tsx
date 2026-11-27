@@ -1,7 +1,11 @@
 import { redirect } from 'next/navigation';
+import { buildSignupLoginRedirect } from '@/lib/auth/claim';
 
-// Signup is now integrated into the login page as a tab toggle.
-// This redirect ensures old/bookmarked /signup URLs still work correctly.
-export default function SignupPage() {
-  redirect('/login');
+export default async function SignupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ claim?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  redirect(buildSignupLoginRedirect(params?.claim));
 }
