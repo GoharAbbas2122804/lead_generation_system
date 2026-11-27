@@ -26,6 +26,7 @@ export interface CampaignPreFlightModalProps {
   gmailConnected: boolean;
   totalSelectedCount: number;
   suppressedExcludedCount: number;
+  missingEmailCount?: number;
   eligibleRecipientCount: number;
   unverifiedRecipientCount: number;
   dnsReport: DnsAuditReport | null;
@@ -74,6 +75,7 @@ export function CampaignPreFlightModal({
   gmailConnected,
   totalSelectedCount,
   suppressedExcludedCount,
+  missingEmailCount = 0,
   eligibleRecipientCount,
   unverifiedRecipientCount,
   dnsReport,
@@ -106,7 +108,7 @@ export function CampaignPreFlightModal({
 
   const suppressionLevel: CheckLevel = noEligibleRecipients
     ? 'block'
-    : suppressedExcludedCount > 0
+    : suppressedExcludedCount > 0 || missingEmailCount > 0
       ? 'warn'
       : 'pass';
 
@@ -136,7 +138,7 @@ export function CampaignPreFlightModal({
 
   const blockingReasons: string[] = [];
   if (noEligibleRecipients) {
-    blockingReasons.push('0 unsuppressed recipients remain to send to.');
+    blockingReasons.push('0 eligible unsuppressed recipients with email addresses remain to send to.');
   }
   if (noPoolInboxes) {
     blockingReasons.push('0 connected inboxes in sending pool for inbox_pool channel.');
@@ -208,8 +210,13 @@ export function CampaignPreFlightModal({
                     </div>
                     <p className="text-[var(--ink-secondary)]">
                       {suppressedExcludedCount} suppressed or bounced{' '}
-                      {suppressedExcludedCount === 1 ? 'contact' : 'contacts'} excluded from{' '}
-                      {totalSelectedCount} selected. {eligibleRecipientCount} eligible{' '}
+                      {suppressedExcludedCount === 1 ? 'contact' : 'contacts'} excluded
+                      {missingEmailCount > 0
+                        ? ` and ${missingEmailCount} ${
+                            missingEmailCount === 1 ? 'lead' : 'leads'
+                          } skipped without an email address`
+                        : ''}{' '}
+                      from {totalSelectedCount} selected. {eligibleRecipientCount} eligible{' '}
                       {eligibleRecipientCount === 1 ? 'recipient' : 'recipients'} ready.
                     </p>
                   </div>

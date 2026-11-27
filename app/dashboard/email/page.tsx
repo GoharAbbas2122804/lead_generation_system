@@ -218,6 +218,7 @@ export default function EmailEnginePage() {
               totalSelectedCount={s.selectedLeads.length}
               eligibleCount={s.eligibleLeads.length}
               suppressedExcludedCount={s.suppressedExcludedCount}
+              missingEmailCount={s.missingEmailCount}
               sequenceStepsCount={s.emailStepNodes.length}
               isExecuting={s.isExecuting}
               executionProgress={s.executionProgress}
@@ -282,6 +283,7 @@ export default function EmailEnginePage() {
         gmailConnected={s.gmailConnected}
         totalSelectedCount={s.selectedLeads.length}
         suppressedExcludedCount={s.suppressedExcludedCount}
+        missingEmailCount={s.missingEmailCount}
         eligibleRecipientCount={s.eligibleLeads.length}
         unverifiedRecipientCount={s.unverifiedRecipientCount}
         dnsReport={s.dnsReport}

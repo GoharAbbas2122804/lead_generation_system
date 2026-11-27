@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CampaignRecord,
   EmailListRecord,
@@ -78,36 +78,47 @@ export function useEmailStudio() {
   const [gmailEmail, setGmailEmail] = useState<string>('');
   const [gmailModalOpen, setGmailModalOpen] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const hasInitializedRef = useRef<boolean>(false);
 
   const notify = useCallback((text: string, type: 'success' | 'error' = 'success') => {
     setNotification({ text, type });
     window.setTimeout(() => setNotification(null), 4000);
   }, []);
 
-  const refreshData = useCallback(async () => {
+  const loadStudioData = useCallback(async (): Promise<{ hasLoadedSavedSequence: boolean }> => {
+    let hasLoadedSavedSequence = false;
     try {
       const snap = await fetchEmailStudioSnapshot();
+      const isInitialLoad = !hasInitializedRef.current;
+
       if (snap.inboxes) {
         setInboxPool(snap.inboxes);
-        if (snap.inboxes.length > 0) setProvider('inbox_pool');
       }
       if (snap.lists) setLists(snap.lists);
       if (snap.gmailConnected !== undefined) setGmailConnected(snap.gmailConnected);
       if (snap.gmailEmail !== undefined) setGmailEmail(snap.gmailEmail);
-      if (snap.gmailConnected && snap.gmailEmail && (!snap.inboxes || snap.inboxes.length === 0)) {
-        setProvider('gmail');
+
+      if (isInitialLoad) {
+        if (snap.inboxes && snap.inboxes.length > 0) {
+          setProvider('inbox_pool');
+        } else if (snap.gmailConnected && snap.gmailEmail) {
+          setProvider('gmail');
+        }
       }
+
       if (snap.campaigns) setCampaigns(snap.campaigns);
       if (snap.leads) {
         const leads = snap.leads;
         setAllLeads(leads);
-        setSelectedLeadIds((prev) =>
-          prev.size > 0 ? prev : new Set(leads.filter((l) => Boolean(l.email || l.emails?.[0])).map((l) => l.id))
-        );
+        if (isInitialLoad) {
+          setSelectedLeadIds(
+            new Set(leads.filter((l) => Boolean(l.email || l.emails?.[0])).map((l) => l.id))
+          );
+        }
       }
       if (snap.sequences) {
         setSequences(snap.sequences);
-        if (snap.sequences.length > 0 && !activeSequenceId) {
+        if (isInitialLoad && snap.sequences.length > 0) {
           const latest = snap.sequences[0];
           const parsed = parseSequenceSteps(latest.steps);
           if (parsed.length > 0) {
@@ -115,21 +126,29 @@ export function useEmailStudio() {
             setSequenceName(latest.name);
             setSequenceNodes(parsed);
             setSelectedStepId(parsed.find((n) => n.type === 'email')?.id ?? null);
+            hasLoadedSavedSequence = true;
           }
         }
       }
       if (snap.suppressedEmails) setSuppressedEmailSet(new Set(snap.suppressedEmails));
       if (snap.suppressedBounceCount !== undefined) setSuppressedBounceCount(snap.suppressedBounceCount);
+
+      hasInitializedRef.current = true;
     } catch {
       notify('Failed to load email engine dependencies.', 'error');
     }
-  }, [activeSequenceId, notify]);
+    return { hasLoadedSavedSequence };
+  }, [notify]);
+
+  const refreshData = useCallback(async (): Promise<void> => {
+    await loadStudioData();
+  }, [loadStudioData]);
 
   useEffect(() => {
     let active = true;
     const hydrate = async () => {
       const stored = getStoredSecondBrain();
-      await refreshData();
+      const { hasLoadedSavedSequence } = await loadStudioData();
       if (!active) return;
       setBrain(stored);
       if (stored.services.length > 0) {
@@ -137,7 +156,7 @@ export function useEmailStudio() {
         setSelectedServiceId(srv.id);
         setServicePitch(srv.pitchHook || srv.description);
       }
-      if (stored.emailTemplates.length > 0) {
+      if (!hasLoadedSavedSequence && stored.emailTemplates.length > 0) {
         const tpl = stored.emailTemplates.find((t) => t.isDefault) || stored.emailTemplates[0];
         setSequenceNodes((prev) =>
           prev.map((n, idx) =>
@@ -150,8 +169,7 @@ export function useEmailStudio() {
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadStudioData]);
 
   const visibleLeadsInList = useMemo(() => {
     const byList = selectedListId
@@ -173,7 +191,17 @@ export function useEmailStudio() {
     () => selectedLeads.filter((l) => Boolean(l.email || l.emails?.[0]) && !isLeadSuppressed(l, suppressedEmailSet)),
     [selectedLeads, suppressedEmailSet]
   );
-  const suppressedExcludedCount = Math.max(0, selectedLeads.length - eligibleLeads.length);
+  const suppressedExcludedCount = useMemo(
+    () => selectedLeads.filter((l) => isLeadSuppressed(l, suppressedEmailSet)).length,
+    [selectedLeads, suppressedEmailSet]
+  );
+  const missingEmailCount = useMemo(
+    () =>
+      selectedLeads.filter(
+        (l) => !isLeadSuppressed(l, suppressedEmailSet) && !l.email && !(l.emails && l.emails[0])
+      ).length,
+    [selectedLeads, suppressedEmailSet]
+  );
   const unverifiedRecipientCount = useMemo(() => eligibleLeads.filter((l) => !l.isEmailVerified).length, [eligibleLeads]);
 
   const emailStepNodes = useMemo(
@@ -324,7 +352,7 @@ export function useEmailStudio() {
     provider, setProvider, delaySeconds, setDelaySeconds, dnsReport, setDnsReport,
     preflightOpen, setPreflightOpen, isExecuting, executionProgress,
     gmailConnected, gmailEmail, gmailModalOpen, setGmailModalOpen, notification, setNotification,
-    visibleLeadsInList, selectedLeads, eligibleLeads, suppressedExcludedCount, unverifiedRecipientCount,
+    visibleLeadsInList, selectedLeads, eligibleLeads, suppressedExcludedCount, missingEmailCount, unverifiedRecipientCount,
     emailStepNodes, spintaxPermutations, bounceMetrics, sampleLead,
     notify, refreshData, handleSaveSequence, handleSelectSavedSequence, handleCreateNewSequence,
     handleGenerateBrainDraft, handleBatchPersonalize, handleSinglePersonalize, handleConfirmLaunch,

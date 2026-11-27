@@ -24,6 +24,7 @@ export interface CampaignReviewStepProps {
   totalSelectedCount: number;
   eligibleCount: number;
   suppressedExcludedCount: number;
+  missingEmailCount?: number;
   sequenceStepsCount: number;
   isExecuting: boolean;
   executionProgress: ExecutionProgressState | null;
@@ -47,6 +48,7 @@ export function CampaignReviewStep({
   totalSelectedCount,
   eligibleCount,
   suppressedExcludedCount,
+  missingEmailCount = 0,
   sequenceStepsCount,
   isExecuting,
   executionProgress,
@@ -165,6 +167,12 @@ export function CampaignReviewStep({
                 <span className="text-[var(--ink-secondary)]">Suppressed Excluded</span>
                 <span className="font-mono text-[var(--signal-amber)]">{suppressedExcludedCount}</span>
               </div>
+              {missingEmailCount > 0 && (
+                <div className="flex items-center justify-between border-b border-[var(--surface-hairline)] py-1.5">
+                  <span className="text-[var(--ink-secondary)]">Missing Email Address</span>
+                  <span className="font-mono text-[var(--ink-tertiary)]">{missingEmailCount}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between border-b border-[var(--surface-hairline)] py-1.5">
                 <span className="text-[var(--ink-secondary)]">Eligible Step 1 Recipients</span>
                 <span className="font-mono text-[var(--signal-emerald)]">{eligibleCount}</span>
