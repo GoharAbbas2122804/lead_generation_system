@@ -84,6 +84,21 @@ const BRANCH_SPLIT_PRESETS: ReadonlyArray<BranchSplitPreset> = [
 const FOCUS_RING_CLASS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]';
 
+/**
+ * Materializes the 3 standard engagement routing branch nodes so callers
+ * initializing a new sequence can include active branches explicitly in `nodes`.
+ */
+export function createDefaultSequenceBranchNodes(): SequenceNode[] {
+  return BRANCH_SPLIT_PRESETS.map((preset) => ({
+    id: preset.id,
+    type: 'branch',
+    condition: preset.condition,
+    action: preset.action,
+    minOpenCount: preset.minOpenCount,
+    label: `${preset.conditionLabel}: ${preset.actionLabel}`,
+  }));
+}
+
 function createStepId(): string {
   return `step_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
@@ -212,14 +227,10 @@ export function SequenceFlowchartBuilder({
     }, 1);
   }, [emailNodes]);
 
-  const isBranchActive = (preset: BranchSplitPreset): boolean => {
-    if (branchNodes.length === 0) {
-      return true;
-    }
-    return branchNodes.some(
+  const isBranchActive = (preset: BranchSplitPreset): boolean =>
+    branchNodes.some(
       (b) => b.condition === preset.condition && b.action === preset.action
     );
-  };
 
   const handleUpdateEmailNode = (nodeId: string, patch: Partial<SequenceNode>) => {
     const nextNodes = nodes.map((node) =>
@@ -293,29 +304,16 @@ export function SequenceFlowchartBuilder({
   };
 
   const handleToggleBranchPreset = (preset: BranchSplitPreset) => {
-    // Materialize defaults on first toggle if sequence had no explicit branch nodes yet
-    const existingBranches =
-      branchNodes.length > 0
-        ? branchNodes
-        : BRANCH_SPLIT_PRESETS.map((p) => ({
-            id: p.id,
-            type: 'branch' as const,
-            condition: p.condition,
-            action: p.action,
-            minOpenCount: p.minOpenCount,
-            label: `${p.conditionLabel}: ${p.actionLabel}`,
-          }));
-
-    const exists = existingBranches.some(
+    const exists = branchNodes.some(
       (b) => b.condition === preset.condition && b.action === preset.action
     );
 
     const nextBranches = exists
-      ? existingBranches.filter(
+      ? branchNodes.filter(
           (b) => !(b.condition === preset.condition && b.action === preset.action)
         )
       : [
-          ...existingBranches,
+          ...branchNodes,
           {
             id: preset.id,
             type: 'branch' as const,
@@ -328,6 +326,15 @@ export function SequenceFlowchartBuilder({
 
     const nonBranches = nodes.filter((n) => n.type !== 'branch');
     const relinked = relinkSequenceNodes([...nonBranches, ...nextBranches]);
+    onChange(relinked);
+  };
+
+  const handleEnableDefaultBranches = () => {
+    const nonBranches = nodes.filter((n) => n.type !== 'branch');
+    const relinked = relinkSequenceNodes([
+      ...nonBranches,
+      ...createDefaultSequenceBranchNodes(),
+    ]);
     onChange(relinked);
   };
 
@@ -736,6 +743,20 @@ export function SequenceFlowchartBuilder({
           </div>
 
           {/* 4. Conditional Branch Splits Grid */}
+          {branchNodes.length === 0 && (
+            <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] px-3.5 py-2 text-xs text-[var(--ink-secondary)]">
+              <span>No conditional routing branches enabled in this sequence yet.</span>
+              <button
+                type="button"
+                onClick={handleEnableDefaultBranches}
+                className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--signal-emerald)]/40 bg-[var(--signal-emerald)]/12 px-3 py-1 text-xs font-medium text-[var(--signal-emerald)] transition-colors duration-150 hover:bg-[var(--signal-emerald)]/20 cursor-pointer ${FOCUS_RING_CLASS}`}
+              >
+                <GitBranch size={12} aria-hidden="true" />
+                <span>Enable default branches</span>
+              </button>
+            </div>
+          )}
+
           <div className="grid w-full grid-cols-1 gap-3 md:grid-cols-3">
             {BRANCH_SPLIT_PRESETS.map((preset) => {
               const active = isBranchActive(preset);

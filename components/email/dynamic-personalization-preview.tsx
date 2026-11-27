@@ -91,12 +91,14 @@ function extractAuditSummary(lead: LeadRecord): LeadAuditSummary {
   const combinedSignals = [...analyticsFromReport, ...techStackList];
   const normalizedSet = new Set(combinedSignals.map(normalizeSignalKey));
 
+  const hasTechScan = Boolean(techReport || techStackList.length > 0);
+
   const cmsFromList = techStackList.find((item) =>
     ['wordpress', 'shopify', 'webflow', 'squarespace', 'wix', 'nextjs', 'next_js', 'nuxtjs', 'ghost'].includes(
       normalizeSignalKey(item)
     )
   );
-  const cms = formatCmsLabel(techReport?.cms || cmsFromList);
+  const cms = hasTechScan ? formatCmsLabel(techReport?.cms || cmsFromList) : 'Not scanned';
 
   const hasMetaPixel =
     normalizedSet.has('meta_pixel') || normalizedSet.has('facebook_pixel');
@@ -109,7 +111,7 @@ function extractAuditSummary(lead: LeadRecord): LeadAuditSummary {
     normalizedSet.has('google_ads') || normalizedSet.has('google_ads_tag');
 
   const detectedSignals: string[] = [];
-  if (cms !== 'Custom') detectedSignals.push(cms);
+  if (hasTechScan && cms !== 'Custom' && cms !== 'Not scanned') detectedSignals.push(cms);
   if (hasMetaPixel) detectedSignals.push('Meta Pixel');
   if (hasGa4) detectedSignals.push('Google Analytics 4');
   if (hasGoogleAds) detectedSignals.push('Google Ads');
@@ -119,64 +121,66 @@ function extractAuditSummary(lead: LeadRecord): LeadAuditSummary {
     }
   }
 
-  const hasTechScan = Boolean(techReport || techStackList.length > 0);
   const missingSignals: MissingSignalItem[] = [];
 
-  if (!hasMetaPixel) {
-    missingSignals.push({
-      id: 'meta_pixel',
-      label: 'Missing Meta Pixel',
-      detail: 'High-intent site visitors leave without paid retargeting capture.',
-      severity: 'critical',
-    });
-  }
-  if (!hasGa4) {
-    missingSignals.push({
-      id: 'ga4',
-      label: 'Missing Google Analytics 4',
-      detail: 'No conversion funnel attribution or drop-off visibility.',
-      severity: 'critical',
-    });
-  }
-  if (!hasGoogleAds && techStackList.length > 0) {
-    missingSignals.push({
-      id: 'google_ads',
-      label: 'Missing Google Ads Tag',
-      detail: 'No search remarketing audience tracking detected.',
-      severity: 'warning',
-    });
-  }
-  if (techReport?.hasSchemaJsonLd === false) {
-    missingSignals.push({
-      id: 'schema_jsonld',
-      label: 'Missing Schema JSON-LD',
-      detail: 'Reduced local map-pack and rich snippet visibility.',
-      severity: 'warning',
-    });
-  }
-  if (techReport?.hasMobileViewport === false) {
-    missingSignals.push({
-      id: 'mobile_viewport',
-      label: 'Unoptimized Mobile Viewport',
-      detail: 'Mobile conversion flow lacks responsive viewport metadata.',
-      severity: 'critical',
-    });
-  }
-  if (techReport?.hasOpenGraph === false) {
-    missingSignals.push({
-      id: 'open_graph',
-      label: 'Missing OpenGraph Meta Tags',
-      detail: 'Links shared across LinkedIn and social previews lack structured cards.',
-      severity: 'warning',
-    });
-  }
-  if (techReport?.hasSsl === false) {
-    missingSignals.push({
-      id: 'ssl',
-      label: 'Missing HTTPS / SSL',
-      detail: 'Browser security warnings suppress form submissions.',
-      severity: 'critical',
-    });
+  // Only emit conversion gap assertions when a real tech scan or directory stack exists.
+  if (hasTechScan) {
+    if (!hasMetaPixel) {
+      missingSignals.push({
+        id: 'meta_pixel',
+        label: 'Missing Meta Pixel',
+        detail: 'High-intent site visitors leave without paid retargeting capture.',
+        severity: 'critical',
+      });
+    }
+    if (!hasGa4) {
+      missingSignals.push({
+        id: 'ga4',
+        label: 'Missing Google Analytics 4',
+        detail: 'No conversion funnel attribution or drop-off visibility.',
+        severity: 'critical',
+      });
+    }
+    if (!hasGoogleAds && techStackList.length > 0) {
+      missingSignals.push({
+        id: 'google_ads',
+        label: 'Missing Google Ads Tag',
+        detail: 'No search remarketing audience tracking detected.',
+        severity: 'warning',
+      });
+    }
+    if (techReport?.hasSchemaJsonLd === false) {
+      missingSignals.push({
+        id: 'schema_jsonld',
+        label: 'Missing Schema JSON-LD',
+        detail: 'Reduced local map-pack and rich snippet visibility.',
+        severity: 'warning',
+      });
+    }
+    if (techReport?.hasMobileViewport === false) {
+      missingSignals.push({
+        id: 'mobile_viewport',
+        label: 'Unoptimized Mobile Viewport',
+        detail: 'Mobile conversion flow lacks responsive viewport metadata.',
+        severity: 'critical',
+      });
+    }
+    if (techReport?.hasOpenGraph === false) {
+      missingSignals.push({
+        id: 'open_graph',
+        label: 'Missing OpenGraph Meta Tags',
+        detail: 'Links shared across LinkedIn and social previews lack structured cards.',
+        severity: 'warning',
+      });
+    }
+    if (techReport?.hasSsl === false) {
+      missingSignals.push({
+        id: 'ssl',
+        label: 'Missing HTTPS / SSL',
+        detail: 'Browser security warnings suppress form submissions.',
+        severity: 'critical',
+      });
+    }
   }
 
   const rawWebsite = (lead.website || lead.domain || '').trim();
@@ -185,9 +189,12 @@ function extractAuditSummary(lead: LeadRecord): LeadAuditSummary {
     : 'Domain not recorded';
 
   const primaryGap = missingSignals[0]?.label || 'Conversion Funnel Optimization';
-  const pitchHook =
-    techReport?.opportunityPitchHook ||
-    `Audit for ${lead.businessName} flagged ${primaryGap.toLowerCase()} on ${websiteDisplay}.`;
+  const pitchHook = techReport?.opportunityPitchHook
+    ? techReport.opportunityPitchHook
+    : hasTechScan
+      ? `Audit for ${lead.businessName} flagged ${primaryGap.toLowerCase()} on ${websiteDisplay}.`
+      : lead.aiNotes?.trim() ||
+        `Personalized outreach for ${lead.businessName} in ${lead.city?.trim() || 'your area'}.`;
 
   return {
     cms,
@@ -292,23 +299,62 @@ function buildEmailSafeAuditTableHtml(lead: LeadRecord, audit: LeadAuditSummary)
   const safeCity = escapeHtml([lead.city, lead.state].filter(Boolean).join(', ') || 'Local Market');
   const safeWebsite = escapeHtml(audit.websiteDisplay);
   const safeCms = escapeHtml(audit.cms);
+  const safeCategory = escapeHtml(lead.category || 'Business Profile');
+
+  if (!audit.hasTechScan) {
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;margin:16px 0;background-color:#121316;border:1px solid #262930;border-radius:12px;border-collapse:separate;">
+  <tr>
+    <td style="padding:14px 16px;background-color:#181b20;border-radius:12px 12px 0 0;font-family:Arial,Helvetica,sans-serif;">
+      <div style="font-size:15px;font-weight:600;color:#f3f4f6;">${safeName} — Conversion Review Snapshot</div>
+      <div style="margin-top:4px;font-size:12px;color:#9ca3af;">${safeWebsite} | ${safeCity} | ${safeCategory}</div>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:10px 14px;border-top:1px solid #262930;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#f3f4f6;">
+      <span style="display:inline-block;padding:2px 8px;border-radius:999px;background-color:#181b20;color:#9ca3af;font-size:11px;font-weight:600;margin-right:8px;">Review</span>
+      <strong>Website &amp; Funnel Walkthrough</strong><br/>
+      <span style="color:#9ca3af;font-size:12px;">Focused review covering mobile booking speed, retargeting readiness, and local search visibility.</span>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:10px 16px;border-top:1px solid #262930;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#9ca3af;">
+      Prepared for ${safeName} (${safeWebsite})
+    </td>
+  </tr>
+</table>`;
+  }
 
   const gapRows = (
     audit.missingSignals.length > 0
       ? audit.missingSignals.slice(0, 3)
       : [
           {
-            id: 'baseline',
-            label: 'Conversion Funnel Benchmark',
-            detail: 'Opportunity to tighten mobile retargeting and local schema capture.',
-            severity: 'warning' as const,
+            id: 'verified_ok',
+            label: 'Core Conversion Stack Active',
+            detail: 'Primary analytics and tracking signals verified on domain scan.',
+            severity: 'verified' as const,
           },
         ]
   )
     .map((gap) => {
-      const badgeBg = gap.severity === 'critical' ? '#3b1518' : '#33270d';
-      const badgeColor = gap.severity === 'critical' ? '#f87171' : '#fbbf24';
-      const badgeLabel = gap.severity === 'critical' ? 'Gap' : 'Check';
+      const badgeBg =
+        gap.severity === 'critical'
+          ? '#3b1518'
+          : gap.severity === 'warning'
+            ? '#33270d'
+            : '#052e16';
+      const badgeColor =
+        gap.severity === 'critical'
+          ? '#f87171'
+          : gap.severity === 'warning'
+            ? '#fbbf24'
+            : '#34d399';
+      const badgeLabel =
+        gap.severity === 'critical'
+          ? 'Gap'
+          : gap.severity === 'warning'
+            ? 'Check'
+            : 'Verified';
       return `<tr>
           <td style="padding:10px 14px;border-top:1px solid #262930;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#f3f4f6;">
             <span style="display:inline-block;padding:2px 8px;border-radius:999px;background-color:${badgeBg};color:${badgeColor};font-size:11px;font-weight:600;margin-right:8px;">${badgeLabel}</span>
@@ -588,11 +634,21 @@ export function DynamicPersonalizationPreview({
               <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)]">
                 <span>Detected conversion gaps</span>
                 <span className="font-mono text-[var(--ink-tertiary)]">
-                  {audit.hasTechScan ? 'Verified scan' : 'Baseline checks'}
+                  {audit.hasTechScan ? 'Verified scan' : 'Not scanned'}
                 </span>
               </div>
 
-              {audit.missingSignals.length === 0 ? (
+              {!audit.hasTechScan ? (
+                <div className="rounded-[12px] border border-[var(--signal-amber)]/35 bg-[var(--signal-amber)]/10 p-3 text-xs text-[var(--ink-primary)] space-y-1">
+                  <div className="flex items-center gap-1.5 font-medium text-[var(--signal-amber)]">
+                    <AlertCircle size={14} aria-hidden="true" />
+                    <span>Domain not yet scanned — run Tech Signals scan in Dossier</span>
+                  </div>
+                  <p className="text-[var(--ink-secondary)]">
+                    No live pixel or metadata telemetry is attached to this lead yet.
+                  </p>
+                </div>
+              ) : audit.missingSignals.length === 0 ? (
                 <div className="flex items-center gap-2 rounded-[12px] border border-[var(--signal-emerald)]/30 bg-[var(--signal-emerald)]/10 p-3 text-xs text-[var(--signal-emerald)]">
                   <CheckCircle2 size={14} aria-hidden="true" />
                   <span>Core tracking pixels and metadata checks are active.</span>
