@@ -172,6 +172,7 @@ export function B2BDatabaseExplorer() {
   } | null>(null);
 
   const lastUrlQueryRef = useRef(initialUrlQuery);
+  const lastUrlExcludeTechRef = useRef(searchParams.get('excludeTech') ?? '');
   const hasMountedSearchRef = useRef(false);
   const searchAbortRef = useRef<AbortController | null>(null);
 
@@ -180,6 +181,18 @@ export function B2BDatabaseExplorer() {
     if (nextUrlQuery !== lastUrlQueryRef.current) {
       lastUrlQueryRef.current = nextUrlQuery;
       setSearchQuery(nextUrlQuery);
+    }
+
+    const nextExcludeParam = searchParams.get('excludeTech') ?? '';
+    if (nextExcludeParam !== lastUrlExcludeTechRef.current) {
+      lastUrlExcludeTechRef.current = nextExcludeParam;
+      const parsed = nextExcludeParam
+        ? nextExcludeParam
+            .split(',')
+            .map((item) => item.trim().toLowerCase())
+            .filter(Boolean)
+        : [];
+      setExcludeTech(parsed);
     }
   }, [searchParams]);
 
@@ -963,6 +976,72 @@ export function B2BDatabaseExplorer() {
                 <X size={11} className="text-[var(--ink-secondary)]" />
               </button>
             )}
+            {selectedIndustry !== 'all' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedIndustry('all');
+                  setSelectedNiche('all');
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] hover:border-[var(--signal-emerald)]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
+              >
+                <span>Industry: {selectedIndustry}</span>
+                <X size={11} className="text-[var(--ink-secondary)]" />
+              </button>
+            )}
+            {selectedNiche !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedNiche('all')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] hover:border-[var(--signal-emerald)]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
+              >
+                <span>Niche: {selectedNiche}</span>
+                <X size={11} className="text-[var(--ink-secondary)]" />
+              </button>
+            )}
+            {selectedCountry !== 'all' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCountry('all');
+                  setSelectedState('all');
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] hover:border-[var(--signal-emerald)]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
+              >
+                <span>Country: {selectedCountry}</span>
+                <X size={11} className="text-[var(--ink-secondary)]" />
+              </button>
+            )}
+            {selectedState !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedState('all')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] hover:border-[var(--signal-emerald)]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
+              >
+                <span>State: {selectedState}</span>
+                <X size={11} className="text-[var(--ink-secondary)]" />
+              </button>
+            )}
+            {minScore > 0 && (
+              <button
+                type="button"
+                onClick={() => setMinScore(0)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] hover:border-[var(--signal-emerald)]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
+              >
+                <span>Min fit: {minScore}+</span>
+                <X size={11} className="text-[var(--ink-secondary)]" />
+              </button>
+            )}
+            {verifiedOnly && (
+              <button
+                type="button"
+                onClick={() => setVerifiedOnly(false)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-[var(--signal-emerald)]/15 border border-[var(--signal-emerald)]/40 text-[var(--signal-emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
+              >
+                <span>Verified Email</span>
+                <X size={11} />
+              </button>
+            )}
             {excludeTech.map((techId) => (
               <button
                 key={`active-gap-${techId}`}
@@ -1301,6 +1380,7 @@ export function B2BDatabaseExplorer() {
       <CompanyInspectorDrawer
         lead={inspectedLeadRecord}
         isOpen={!!inspectedLead}
+        escapeDisabled={isCommandOpen || Boolean(scoutTarget)}
         onClose={() => setInspectedLead(null)}
         onOpenMeetingModal={() => {
           if (!inspectedLead) return;

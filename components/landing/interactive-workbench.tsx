@@ -8,6 +8,7 @@ import type { B2BFacetCount, B2BSearchResult, GlobalLeadRecord } from '@/lib/b2b
 
 export interface InteractiveWorkbenchProps {
   initialQuery?: string;
+  searchNonce?: number;
   onQueryChange?: (q: string) => void;
 }
 
@@ -39,6 +40,7 @@ function getMissingPixels(techStack: string[]): string[] {
 
 export function InteractiveWorkbench({
   initialQuery = '',
+  searchNonce = 0,
   onQueryChange,
 }: InteractiveWorkbenchProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -55,14 +57,20 @@ export function InteractiveWorkbench({
   const [retryTick, setRetryTick] = useState(0);
 
   const lastInitialQueryRef = useRef(initialQuery);
+  const lastSearchNonceRef = useRef(searchNonce);
 
   useEffect(() => {
-    if (initialQuery !== lastInitialQueryRef.current) {
+    if (
+      initialQuery !== lastInitialQueryRef.current ||
+      searchNonce !== lastSearchNonceRef.current
+    ) {
       lastInitialQueryRef.current = initialQuery;
+      lastSearchNonceRef.current = searchNonce;
       setQuery(initialQuery);
       setDebouncedQuery(initialQuery);
+      setRetryTick((tick) => tick + 1);
     }
-  }, [initialQuery]);
+  }, [initialQuery, searchNonce]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

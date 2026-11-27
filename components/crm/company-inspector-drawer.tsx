@@ -48,6 +48,7 @@ interface CompanyInspectorDrawerProps {
   isLeadClaimed?: boolean;
   onToggleICP: (lead: LeadRecord) => Promise<void>;
   onUpdateLeadScore?: (leadId: string, newScore: number) => void;
+  escapeDisabled?: boolean;
 }
 
 type DrawerTab = 'overview' | 'verification' | 'tech' | 'icp';
@@ -394,13 +395,14 @@ export function CompanyInspectorDrawer({
   isLeadClaimed = false,
   onToggleICP,
   onUpdateLeadScore,
+  escapeDisabled = false,
 }: CompanyInspectorDrawerProps) {
   const prefersReducedMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState<DrawerTab>('overview');
 
-  // Close drawer cleanly on Escape
+  // Close drawer cleanly on Escape unless a higher-priority overlay is open
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || escapeDisabled) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -409,7 +411,7 @@ export function CompanyInspectorDrawer({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, escapeDisabled, onClose]);
 
   return (
     <AnimatePresence>
@@ -470,6 +472,7 @@ interface DossierContentProps {
   isLeadClaimed: boolean;
   onToggleICP: (lead: LeadRecord) => Promise<void>;
   onUpdateLeadScore?: (leadId: string, newScore: number) => void;
+  escapeDisabled?: boolean;
 }
 
 function DossierContent({

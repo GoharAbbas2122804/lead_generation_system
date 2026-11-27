@@ -14,7 +14,10 @@ import {
   Zap,
 } from 'lucide-react';
 import type { InboxAccountRecord } from '@/lib/store';
-import type { DnsAuditReport } from '@/lib/email/deliverability-score';
+import {
+  computeEffectiveDailyQuota,
+  type DnsAuditReport,
+} from '@/lib/email/deliverability-score';
 
 export interface CampaignPreFlightModalProps {
   isOpen: boolean;
@@ -97,7 +100,10 @@ export function CampaignPreFlightModal({
   }, [isLaunching, isOpen, onClose]);
 
   const connectedInboxes = inboxes.filter((i) => i.status === 'connected');
-  const totalDailyCapacity = connectedInboxes.reduce((sum, i) => sum + i.dailyQuota, 0);
+  const totalDailyCapacity = connectedInboxes.reduce(
+    (sum, i) => sum + computeEffectiveDailyQuota(i),
+    0
+  );
   const usedToday = connectedInboxes.reduce((sum, i) => sum + i.sentToday, 0);
   const remainingCapacity = Math.max(0, totalDailyCapacity - usedToday);
 

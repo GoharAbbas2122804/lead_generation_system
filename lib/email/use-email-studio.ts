@@ -48,7 +48,7 @@ export function useEmailStudio() {
   const [brain, setBrain] = useState<SecondBrainProfile | null>(null);
   const [selectedServiceId, setSelectedServiceId] = useState<string>('');
   const [servicePitch, setServicePitch] = useState<string>('');
-  const [autonomousBrainMode, setAutonomousBrainMode] = useState<boolean>(true);
+  const [autonomousBrainMode, setAutonomousBrainMode] = useState<boolean>(false);
   const [personalizedDrafts, setPersonalizedDrafts] = useState<Record<string, ColdEmailBrainResult>>({});
   const [isPersonalizeDrawerOpen, setIsPersonalizeDrawerOpen] = useState<boolean>(false);
   const [isBatchGenerating, setIsBatchGenerating] = useState<boolean>(false);
@@ -158,11 +158,13 @@ export function useEmailStudio() {
       }
       if (!hasLoadedSavedSequence && stored.emailTemplates.length > 0) {
         const tpl = stored.emailTemplates.find((t) => t.isDefault) || stored.emailTemplates[0];
-        setSequenceNodes((prev) =>
-          prev.map((n, idx) =>
-            n.type === 'email' && idx === 1 ? { ...n, subject: tpl.subject, body: tpl.body } : n
-          )
-        );
+        setSequenceNodes((prev) => {
+          const firstEmailId = prev.find((n) => n.type === 'email')?.id;
+          if (!firstEmailId) return prev;
+          return prev.map((n) =>
+            n.id === firstEmailId ? { ...n, subject: tpl.subject, body: tpl.body } : n
+          );
+        });
       }
     };
     void hydrate();

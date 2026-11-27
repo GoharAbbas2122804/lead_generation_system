@@ -14,8 +14,13 @@ import {
   Sparkles,
   UserCheck,
 } from 'lucide-react';
-import type { TechStackReport } from '@/lib/scraper/tech-detector';
 import type { LeadRecord } from '@/lib/store';
+import {
+  extractAuditSummary,
+  GHOST_AUDIT_CARD_TOKEN,
+  interpolateEmailVariables,
+  type LeadAuditSummary,
+} from '@/lib/email/audit-card';
 import {
   countSpintaxVariations,
   hasSpintax,
@@ -26,185 +31,14 @@ export interface DynamicPersonalizationPreviewProps {
   lead: LeadRecord | null | undefined;
   subjectTemplate: string;
   bodyTemplate: string;
-  onInsertAuditSnippet: (htmlSnippet: string) => void;
+  onInsertAuditSnippet: (snippet: string) => void;
   className?: string;
-}
-
-interface MissingSignalItem {
-  id: string;
-  label: string;
-  detail: string;
-  severity: 'critical' | 'warning';
-}
-
-interface LeadAuditSummary {
-  cms: string;
-  websiteDisplay: string;
-  detectedSignals: string[];
-  missingSignals: MissingSignalItem[];
-  hasTechScan: boolean;
-  pitchHook: string;
 }
 
 const FOCUS_RING_CLASS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]';
 
 const PRESET_VARIANT_COUNT = 3;
-
-function normalizeSignalKey(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-}
-
-function formatCmsLabel(rawCms: string | undefined): string {
-  if (!rawCms) return 'Custom';
-  const normalized = rawCms.trim().toLowerCase();
-  const map: Record<string, string> = {
-    wordpress: 'WordPress',
-    shopify: 'Shopify',
-    webflow: 'Webflow',
-    squarespace: 'Squarespace',
-    wix: 'Wix',
-    nextjs: 'Next.js',
-    'next.js': 'Next.js',
-    nuxtjs: 'Nuxt.js',
-    'nuxt.js': 'Nuxt.js',
-    ghost: 'Ghost',
-    custom: 'Custom',
-  };
-  return map[normalized] || rawCms;
-}
-
-function extractAuditSummary(lead: LeadRecord): LeadAuditSummary {
-  const customFields = (lead.customFields || {}) as Record<string, unknown>;
-  const techReport =
-    customFields.techStack && typeof customFields.techStack === 'object'
-      ? (customFields.techStack as Partial<TechStackReport>)
-      : undefined;
-  const techStackList = Array.isArray(customFields.techStackList)
-    ? customFields.techStackList.filter((item): item is string => typeof item === 'string')
-    : [];
-
-  const analyticsFromReport = Array.isArray(techReport?.analytics)
-    ? techReport.analytics.filter((item): item is string => typeof item === 'string')
-    : [];
-
-  const combinedSignals = [...analyticsFromReport, ...techStackList];
-  const normalizedSet = new Set(combinedSignals.map(normalizeSignalKey));
-
-  const hasTechScan = Boolean(techReport || techStackList.length > 0);
-
-  const cmsFromList = techStackList.find((item) =>
-    ['wordpress', 'shopify', 'webflow', 'squarespace', 'wix', 'nextjs', 'next_js', 'nuxtjs', 'ghost'].includes(
-      normalizeSignalKey(item)
-    )
-  );
-  const cms = hasTechScan ? formatCmsLabel(techReport?.cms || cmsFromList) : 'Not scanned';
-
-  const hasMetaPixel =
-    normalizedSet.has('meta_pixel') || normalizedSet.has('facebook_pixel');
-  const hasGa4 =
-    normalizedSet.has('google_analytics_4') ||
-    normalizedSet.has('ga4') ||
-    normalizedSet.has('google_tag_manager') ||
-    normalizedSet.has('gtm');
-  const hasGoogleAds =
-    normalizedSet.has('google_ads') || normalizedSet.has('google_ads_tag');
-
-  const detectedSignals: string[] = [];
-  if (hasTechScan && cms !== 'Custom' && cms !== 'Not scanned') detectedSignals.push(cms);
-  if (hasMetaPixel) detectedSignals.push('Meta Pixel');
-  if (hasGa4) detectedSignals.push('Google Analytics 4');
-  if (hasGoogleAds) detectedSignals.push('Google Ads');
-  for (const sig of analyticsFromReport) {
-    if (!detectedSignals.includes(sig)) {
-      detectedSignals.push(sig);
-    }
-  }
-
-  const missingSignals: MissingSignalItem[] = [];
-
-  // Only emit conversion gap assertions when a real tech scan or directory stack exists.
-  if (hasTechScan) {
-    if (!hasMetaPixel) {
-      missingSignals.push({
-        id: 'meta_pixel',
-        label: 'Missing Meta Pixel',
-        detail: 'High-intent site visitors leave without paid retargeting capture.',
-        severity: 'critical',
-      });
-    }
-    if (!hasGa4) {
-      missingSignals.push({
-        id: 'ga4',
-        label: 'Missing Google Analytics 4',
-        detail: 'No conversion funnel attribution or drop-off visibility.',
-        severity: 'critical',
-      });
-    }
-    if (!hasGoogleAds && techStackList.length > 0) {
-      missingSignals.push({
-        id: 'google_ads',
-        label: 'Missing Google Ads Tag',
-        detail: 'No search remarketing audience tracking detected.',
-        severity: 'warning',
-      });
-    }
-    if (techReport?.hasSchemaJsonLd === false) {
-      missingSignals.push({
-        id: 'schema_jsonld',
-        label: 'Missing Schema JSON-LD',
-        detail: 'Reduced local map-pack and rich snippet visibility.',
-        severity: 'warning',
-      });
-    }
-    if (techReport?.hasMobileViewport === false) {
-      missingSignals.push({
-        id: 'mobile_viewport',
-        label: 'Unoptimized Mobile Viewport',
-        detail: 'Mobile conversion flow lacks responsive viewport metadata.',
-        severity: 'critical',
-      });
-    }
-    if (techReport?.hasOpenGraph === false) {
-      missingSignals.push({
-        id: 'open_graph',
-        label: 'Missing OpenGraph Meta Tags',
-        detail: 'Links shared across LinkedIn and social previews lack structured cards.',
-        severity: 'warning',
-      });
-    }
-    if (techReport?.hasSsl === false) {
-      missingSignals.push({
-        id: 'ssl',
-        label: 'Missing HTTPS / SSL',
-        detail: 'Browser security warnings suppress form submissions.',
-        severity: 'critical',
-      });
-    }
-  }
-
-  const rawWebsite = (lead.website || lead.domain || '').trim();
-  const websiteDisplay = rawWebsite
-    ? rawWebsite.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
-    : 'Domain not recorded';
-
-  const primaryGap = missingSignals[0]?.label || 'Conversion Funnel Optimization';
-  const pitchHook = techReport?.opportunityPitchHook
-    ? techReport.opportunityPitchHook
-    : hasTechScan
-      ? `Audit for ${lead.businessName} flagged ${primaryGap.toLowerCase()} on ${websiteDisplay}.`
-      : lead.aiNotes?.trim() ||
-        `Personalized outreach for ${lead.businessName} in ${lead.city?.trim() || 'your area'}.`;
-
-  return {
-    cms,
-    websiteDisplay,
-    detectedSignals,
-    missingSignals,
-    hasTechScan,
-    pitchHook,
-  };
-}
 
 /**
  * Deterministic Spintax resolver for SSR-safe initial variant tabs (index 0, 1, 2).
@@ -243,142 +77,82 @@ function interpolateLeadVariables(
 ): string {
   if (!template) return '';
   const primaryMissing = audit.missingSignals[0]?.label || 'Conversion tracking';
-  const cityLabel = lead.city?.trim() || 'your area';
   const websiteLabel = lead.website?.trim() || audit.websiteDisplay;
-  const contactName = lead.contactPerson?.trim() || '';
 
   const vars: Record<string, string> = {
     businessName: lead.businessName,
     company: lead.businessName,
-    city: cityLabel,
+    city: lead.city?.trim() || '',
     state: lead.state || '',
     website: websiteLabel,
     domain: lead.domain || audit.websiteDisplay,
     category: lead.category || 'business',
-    rating: lead.rating ? String(lead.rating) : '5.0',
+    rating: lead.rating ? String(lead.rating) : '',
     reviewCount: lead.reviewCount ? String(lead.reviewCount) : '0',
-    contactPerson: contactName || 'there',
+    contactPerson: lead.contactPerson?.trim() || '',
     missingPixel: primaryMissing,
     missingSignal: primaryMissing,
     servicePitch: audit.pitchHook,
     senderName: 'Your Team',
   };
 
-  // Support {{contactPerson|there}} fallback syntax first
-  let resolved = template.replace(/\{\{\s*([a-zA-Z0-9_]+)\|([^}]+)\s*\}\}/g, (_m, key: string, fallback: string) => {
-    if (key === 'contactPerson') {
-      return contactName || fallback.trim();
-    }
-    return vars[key] || fallback.trim();
+  return interpolateEmailVariables(template, vars, {
+    city: 'your area',
+    contactPerson: 'there',
   });
-
-  for (const [key, value] of Object.entries(vars)) {
-    const regex = new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'gi');
-    resolved = resolved.replace(regex, value);
-  }
-
-  return resolved;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-/**
- * Generates an email-client-safe <table> audit block.
- * Inline hex colors are required here because Gmail, Outlook, and Apple Mail
- * strip CSS custom properties (`var(--...)`) from outbound HTML bodies.
- */
-function buildEmailSafeAuditTableHtml(lead: LeadRecord, audit: LeadAuditSummary): string {
-  const safeName = escapeHtml(lead.businessName);
-  const safeCity = escapeHtml([lead.city, lead.state].filter(Boolean).join(', ') || 'Local Market');
-  const safeWebsite = escapeHtml(audit.websiteDisplay);
-  const safeCms = escapeHtml(audit.cms);
-  const safeCategory = escapeHtml(lead.category || 'Business Profile');
-
-  if (!audit.hasTechScan) {
-    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;margin:16px 0;background-color:#121316;border:1px solid #262930;border-radius:12px;border-collapse:separate;">
-  <tr>
-    <td style="padding:14px 16px;background-color:#181b20;border-radius:12px 12px 0 0;font-family:Arial,Helvetica,sans-serif;">
-      <div style="font-size:15px;font-weight:600;color:#f3f4f6;">${safeName} — Conversion Review Snapshot</div>
-      <div style="margin-top:4px;font-size:12px;color:#9ca3af;">${safeWebsite} | ${safeCity} | ${safeCategory}</div>
-    </td>
-  </tr>
-  <tr>
-    <td style="padding:10px 14px;border-top:1px solid #262930;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#f3f4f6;">
-      <span style="display:inline-block;padding:2px 8px;border-radius:999px;background-color:#181b20;color:#9ca3af;font-size:11px;font-weight:600;margin-right:8px;">Review</span>
-      <strong>Website &amp; Funnel Walkthrough</strong><br/>
-      <span style="color:#9ca3af;font-size:12px;">Focused review covering mobile booking speed, retargeting readiness, and local search visibility.</span>
-    </td>
-  </tr>
-  <tr>
-    <td style="padding:10px 16px;border-top:1px solid #262930;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#9ca3af;">
-      Prepared for ${safeName} (${safeWebsite})
-    </td>
-  </tr>
-</table>`;
-  }
-
-  const gapRows = (
-    audit.missingSignals.length > 0
-      ? audit.missingSignals.slice(0, 3)
-      : [
-          {
-            id: 'verified_ok',
-            label: 'Core Conversion Stack Active',
-            detail: 'Primary analytics and tracking signals verified on domain scan.',
-            severity: 'verified' as const,
-          },
-        ]
-  )
-    .map((gap) => {
-      const badgeBg =
-        gap.severity === 'critical'
-          ? '#3b1518'
-          : gap.severity === 'warning'
-            ? '#33270d'
-            : '#052e16';
-      const badgeColor =
-        gap.severity === 'critical'
-          ? '#f87171'
-          : gap.severity === 'warning'
-            ? '#fbbf24'
-            : '#34d399';
-      const badgeLabel =
-        gap.severity === 'critical'
-          ? 'Gap'
-          : gap.severity === 'warning'
-            ? 'Check'
-            : 'Verified';
-      return `<tr>
-          <td style="padding:10px 14px;border-top:1px solid #262930;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#f3f4f6;">
-            <span style="display:inline-block;padding:2px 8px;border-radius:999px;background-color:${badgeBg};color:${badgeColor};font-size:11px;font-weight:600;margin-right:8px;">${badgeLabel}</span>
-            <strong>${escapeHtml(gap.label)}</strong><br/>
-            <span style="color:#9ca3af;font-size:12px;">${escapeHtml(gap.detail)}</span>
-          </td>
-        </tr>`;
-    })
-    .join('\n');
-
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;margin:16px 0;background-color:#121316;border:1px solid #262930;border-radius:12px;border-collapse:separate;">
-  <tr>
-    <td style="padding:14px 16px;background-color:#181b20;border-radius:12px 12px 0 0;font-family:Arial,Helvetica,sans-serif;">
-      <div style="font-size:15px;font-weight:600;color:#f3f4f6;">${safeName} — Site Signal Audit</div>
-      <div style="margin-top:4px;font-size:12px;color:#9ca3af;">${safeWebsite} | ${safeCity} | Stack: ${safeCms}</div>
-    </td>
-  </tr>
-  ${gapRows}
-  <tr>
-    <td style="padding:10px 16px;border-top:1px solid #262930;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#34d399;">
-      Prepared from live public domain signal telemetry
-    </td>
-  </tr>
-</table>`;
+function InlineAuditCardPreview({
+  lead,
+  audit,
+}: {
+  lead: LeadRecord;
+  audit: LeadAuditSummary;
+}) {
+  const gaps = audit.missingSignals.slice(0, 3);
+  return (
+    <div className="my-3 rounded-[14px] border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] overflow-hidden text-xs">
+      <div className="border-b border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-3.5 py-2.5">
+        <div className="font-semibold text-[var(--ink-primary)]">
+          {lead.businessName} — {audit.hasTechScan ? 'Site Signal Audit' : 'Conversion Review Snapshot'}
+        </div>
+        <div className="mt-0.5 text-[11px] font-mono text-[var(--ink-secondary)]">
+          {audit.websiteDisplay} | {[lead.city, lead.state].filter(Boolean).join(', ') || 'Local Market'}
+          {audit.hasTechScan ? ` | Stack: ${audit.cms}` : ''}
+        </div>
+      </div>
+      <div className="divide-y divide-[var(--surface-hairline)]">
+        {!audit.hasTechScan ? (
+          <div className="px-3.5 py-2.5 text-[var(--ink-secondary)]">
+            <span className="mr-2 rounded-full bg-[var(--surface-obsidian)] px-2 py-0.5 font-mono text-[10px] text-[var(--ink-primary)]">
+              Review
+            </span>
+            <strong className="text-[var(--ink-primary)]">Website &amp; Funnel Walkthrough</strong>
+          </div>
+        ) : gaps.length === 0 ? (
+          <div className="px-3.5 py-2.5 text-[var(--signal-emerald)]">
+            Core Conversion Stack Active
+          </div>
+        ) : (
+          gaps.map((gap) => (
+            <div key={gap.id} className="px-3.5 py-2">
+              <span
+                className={`mr-2 rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                  gap.severity === 'critical'
+                    ? 'bg-[var(--signal-crimson)]/15 text-[var(--signal-crimson)]'
+                    : 'bg-[var(--signal-amber)]/15 text-[var(--signal-amber)]'
+                }`}
+              >
+                {gap.severity === 'critical' ? 'Gap' : 'Check'}
+              </span>
+              <strong className="text-[var(--ink-primary)]">{gap.label}</strong>
+              <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">{gap.detail}</p>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
 }
 
 function renderHighlightedLine(
@@ -514,8 +288,7 @@ export function DynamicPersonalizationPreview({
 
   const handleInsertSnippet = () => {
     if (!lead || !audit) return;
-    const html = buildEmailSafeAuditTableHtml(lead, audit);
-    onInsertAuditSnippet(html);
+    onInsertAuditSnippet(GHOST_AUDIT_CARD_TOKEN);
     setInsertedFeedback(true);
     window.setTimeout(() => setInsertedFeedback(false), 2000);
   };
@@ -763,10 +536,17 @@ export function DynamicPersonalizationPreview({
               className="flex-1 pt-3 text-sm leading-relaxed text-[var(--ink-secondary)] whitespace-pre-wrap"
             >
               {renderedBody.trim()
-                ? renderedBody.split('\n').map((line, index) => (
-                    <Fragment key={index}>
-                      {renderHighlightedLine(line, lead, audit)}
-                      {index < renderedBody.split('\n').length - 1 ? '\n' : null}
+                ? renderedBody.split(GHOST_AUDIT_CARD_TOKEN).map((segment, segIdx, segments) => (
+                    <Fragment key={segIdx}>
+                      {segment.split('\n').map((line, index, lines) => (
+                        <Fragment key={`${segIdx}-${index}`}>
+                          {renderHighlightedLine(line, lead, audit)}
+                          {index < lines.length - 1 ? '\n' : null}
+                        </Fragment>
+                      ))}
+                      {segIdx < segments.length - 1 && (
+                        <InlineAuditCardPreview lead={lead} audit={audit} />
+                      )}
                     </Fragment>
                   ))
                 : 'Write your email body template to preview interpolated personalization.'}

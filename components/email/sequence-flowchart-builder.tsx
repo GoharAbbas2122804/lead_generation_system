@@ -133,6 +133,7 @@ function relinkSequenceNodes(rawNodes: SequenceNode[]): SequenceNode[] {
   const triggerNodes = rawNodes.filter((n) => n.type === 'trigger');
   const emailNodes = rawNodes
     .filter((n) => n.type === 'email')
+    .sort((a, b) => (a.stepNumber ?? Number.MAX_SAFE_INTEGER) - (b.stepNumber ?? Number.MAX_SAFE_INTEGER))
     .map((node, index) => ({
       ...node,
       stepNumber: index + 1,
@@ -286,7 +287,12 @@ export function SequenceFlowchartBuilder({
       updatedEmails.push(newNode);
     }
 
-    const relinked = relinkSequenceNodes([...nonEmailNodes, ...updatedEmails]);
+    const reindexedEmails = updatedEmails.map((node, idx) => ({
+      ...node,
+      stepNumber: idx + 1,
+    }));
+
+    const relinked = relinkSequenceNodes([...nonEmailNodes, ...reindexedEmails]);
     onChange(relinked);
     onSelectStep(newNode.id);
   };

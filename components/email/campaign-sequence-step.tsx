@@ -16,6 +16,7 @@ import type { LeadRecord, SequenceRecord } from '@/lib/store';
 import type { SecondBrainProfile } from '@/lib/brain-types';
 import type { ColdEmailBrainResult } from '@/lib/ai/cold-email-brain';
 import type { SequenceNode } from '@/lib/email/sequence-types';
+import { GHOST_AUDIT_CARD_TOKEN } from '@/lib/email/audit-card';
 import { countSpintaxVariations } from '@/lib/email/spintax';
 import { SequenceFlowchartBuilder } from '@/components/email/sequence-flowchart-builder';
 import { DynamicPersonalizationPreview } from '@/components/email/dynamic-personalization-preview';
@@ -103,11 +104,14 @@ export function CampaignSequenceStep({
     );
   };
 
-  const handleInsertAuditSnippet = (htmlSnippet: string) => {
+  const handleInsertAuditSnippet = (snippet: string) => {
     if (!activeStep) return;
     const currentBody = activeStep.body ?? '';
+    if (snippet === GHOST_AUDIT_CARD_TOKEN && currentBody.includes(GHOST_AUDIT_CARD_TOKEN)) {
+      return;
+    }
     const separator = currentBody.trim().length > 0 ? '\n\n' : '';
-    updateActiveStep({ body: `${currentBody}${separator}${htmlSnippet}` });
+    updateActiveStep({ body: `${currentBody}${separator}${snippet}` });
   };
 
   const activeStepVariants = activeStep

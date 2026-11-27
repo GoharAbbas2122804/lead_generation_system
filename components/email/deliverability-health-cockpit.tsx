@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -25,6 +25,7 @@ import {
   type DnsCheckItem,
   type DnsCheckStatus,
   calculateDeliverabilityScore,
+  computeEffectiveDailyQuota,
 } from '@/lib/email/deliverability-score';
 
 export interface DeliverabilityHealthCockpitProps {
@@ -125,6 +126,7 @@ export function DeliverabilityHealthCockpit({
   }, [inboxes]);
 
   const [auditDomain, setAuditDomain] = useState<string>('');
+  const hasAutoPopulatedDomainRef = useRef<boolean>(false);
   const [dkimSelector, setDkimSelector] = useState<string>('');
   const [auditingDns, setAuditingDns] = useState<boolean>(false);
   const [dnsError, setDnsError] = useState<string | null>(null);
@@ -137,7 +139,8 @@ export function DeliverabilityHealthCockpit({
   const [warmupFeedback, setWarmupFeedback] = useState<Record<string, { ok: boolean; message: string }>>({});
 
   useEffect(() => {
-    if (!auditDomain && defaultDomain) {
+    if (!hasAutoPopulatedDomainRef.current && !auditDomain && defaultDomain) {
+      hasAutoPopulatedDomainRef.current = true;
       setAuditDomain(defaultDomain);
     }
   }, [auditDomain, defaultDomain]);
@@ -148,7 +151,7 @@ export function DeliverabilityHealthCockpit({
   );
 
   const totalCapacity = useMemo(
-    () => connectedInboxes.reduce((acc, inbox) => acc + inbox.dailyQuota, 0),
+    () => connectedInboxes.reduce((acc, inbox) => acc + computeEffectiveDailyQuota(inbox), 0),
     [connectedInboxes]
   );
 
@@ -480,7 +483,10 @@ export function DeliverabilityHealthCockpit({
                 id="dns-audit-domain"
                 type="text"
                 value={auditDomain}
-                onChange={(e) => setAuditDomain(e.target.value)}
+                onChange={(e) => {
+                  hasAutoPopulatedDomainRef.current = true;
+                  setAuditDomain(e.target.value);
+                }}
                 placeholder="mail.company.io"
                 className={`w-full rounded-[12px] border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] px-3 py-2 text-xs font-mono text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] ${FOCUS_RING_CLASS}`}
               />
@@ -594,9 +600,10 @@ export function DeliverabilityHealthCockpit({
         ) : (
           <div className="space-y-2.5">
             {inboxes.map((inbox) => {
+              const effectiveQuota = computeEffectiveDailyQuota(inbox);
               const usagePct =
-                inbox.dailyQuota > 0
-                  ? Math.min(100, Math.round((inbox.sentToday / inbox.dailyQuota) * 100))
+                effectiveQuota > 0
+                  ? Math.min(100, Math.round((inbox.sentToday / effectiveQuota) * 100))
                   : 0;
               const status = testStatus[inbox.id];
               const isWarmupOpen = expandedWarmupId === inbox.id;
@@ -637,7 +644,10 @@ export function DeliverabilityHealthCockpit({
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-mono text-[var(--ink-secondary)]">
                           <span>
-                            Quota: {inbox.sentToday} / {inbox.dailyQuota} ({usagePct}%)
+                            Quota: {inbox.sentToday} / {effectiveQuota} ({usagePct}%)
+                            {inbox.warmupEnabled && effectiveQuota < inbox.dailyQuota
+                              ? ` (ramping to ${inbox.dailyQuota})`
+                              : ''}
                           </span>
                           {inbox.lastError && inbox.status === 'error' && (
                             <span className="text-[var(--signal-crimson)] truncate max-w-xs">

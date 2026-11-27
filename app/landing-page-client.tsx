@@ -52,7 +52,10 @@ const VERIFICATION_STEPS: ReadonlyArray<ProofStep> = [
 export function LandingPageClient({ isAuthenticated = false }: LandingPageClientProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [heroQueryInput, setHeroQueryInput] = useState('');
-  const [submittedHeroQuery, setSubmittedHeroQuery] = useState('');
+  const [heroSearch, setHeroSearch] = useState<{ query: string; nonce: number }>({
+    query: '',
+    nonce: 0,
+  });
 
   useEffect(() => {
     const root = document.documentElement;
@@ -109,7 +112,10 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
 
   const handleHeroSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmittedHeroQuery(heroQueryInput.trim());
+    setHeroSearch((prev) => ({
+      query: heroQueryInput.trim(),
+      nonce: prev.nonce + 1,
+    }));
   };
 
   const trimmedHeroQuery = heroQueryInput.trim();
@@ -144,23 +150,25 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
               Directory
             </a>
             <a
-              href="#sequences"
-              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              Sequences
-            </a>
-            <a
               href="#deliverability"
               className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
             >
               Deliverability
+            </a>
+            <a
+              href="#sequences"
+              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
+            >
+              Sequences
             </a>
           </nav>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Link
               href={isAuthenticated ? '/dashboard' : '/login'}
-              className="inline-flex h-[44px] items-center justify-center rounded-full border border-[var(--surface-hairline)] px-4 text-sm font-medium text-[var(--ink-primary)] transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
+              className={`${
+                isAuthenticated ? 'hidden sm:inline-flex' : 'inline-flex'
+              } h-[44px] items-center justify-center rounded-full border border-[var(--surface-hairline)] px-4 text-sm font-medium text-[var(--ink-primary)] transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]`}
             >
               {isAuthenticated ? 'Open workspace' : 'Sign in'}
             </Link>
@@ -224,7 +232,8 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
 
           <div className="mt-7">
             <InteractiveWorkbench
-              initialQuery={submittedHeroQuery}
+              initialQuery={heroSearch.query}
+              searchNonce={heroSearch.nonce}
               onQueryChange={setHeroQueryInput}
             />
           </div>
@@ -341,16 +350,16 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
               Directory
             </a>
             <a
-              href="#sequences"
-              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              Sequences
-            </a>
-            <a
               href="#deliverability"
               className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
             >
               Deliverability
+            </a>
+            <a
+              href="#sequences"
+              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
+            >
+              Sequences
             </a>
             <Link
               href={isAuthenticated ? '/dashboard' : '/login'}
