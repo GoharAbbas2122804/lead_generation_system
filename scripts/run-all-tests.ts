@@ -12,6 +12,11 @@ import { runInfrastructureSentryTests } from '../tests/unit/infrastructure-sentr
 import { runAgentUnitTests } from '../tests/unit/agents.test';
 import { runRustSearchBridgeTests } from '../tests/unit/rust-search-bridge.test';
 import { runToolsEnrichmentSmtpTests } from '../tests/unit/tools-enrichment-smtp.test';
+import { runPreviewMaskingTests } from '../tests/unit/preview-masking.test';
+import { runClaimRoutingTests } from '../tests/unit/claim-routing.test';
+import { runSequenceFlowchartTests } from '../tests/unit/sequence-flowchart.test';
+import { runDnsAuditorTests } from '../tests/unit/dns-auditor.test';
+import { runBounceFlywheelTests } from '../tests/unit/bounce-flywheel.test';
 
 async function main() {
   const startTime = Date.now();
@@ -36,6 +41,11 @@ async function main() {
     { name: 'Autonomous AI Agents (Ghost Scout & Ghost Closer)', run: runAgentUnitTests },
     { name: 'Rust RoaringBitmap Engine & Geospatial Radius Bridge', run: runRustSearchBridgeTests },
     { name: 'Tools A & D: Deep SMTP Handshake & Waterfall Enrichment', run: runToolsEnrichmentSmtpTests },
+    { name: 'Public Preview Masking & Search Auth Guard', run: runPreviewMaskingTests },
+    { name: 'PLG Claim Query Sanitization & Safe Redirects', run: runClaimRoutingTests },
+    { name: 'Sequence Flowchart Graph, CRUD & Persistent Suppression', run: runSequenceFlowchartTests },
+    { name: 'Live DNS Auditor & Deliverability Scoring', run: runDnsAuditorTests },
+    { name: 'Automated Bounce Flywheel Webhook & Svix Signature', run: runBounceFlywheelTests },
   ];
 
   for (const suite of suites) {

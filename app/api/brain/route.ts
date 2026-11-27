@@ -47,7 +47,12 @@ export async function POST(req: Request) {
       socials: { ...current.socials, ...(body.socials || {}) },
       services: body.services || current.services,
       resume: { ...current.resume, ...(body.resume || {}) },
-      customKnowledge: body.customKnowledge !== undefined ? body.customKnowledge : current.customKnowledge,
+      customKnowledge:
+        body.customKnowledge !== undefined
+          ? body.customKnowledge
+          : 'customKnowledge' in current
+            ? current.customKnowledge
+            : undefined,
     };
 
     const saved = await saveSecondBrainDb(userId, merged);

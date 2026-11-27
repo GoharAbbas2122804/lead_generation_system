@@ -1,39 +1,61 @@
 'use client';
 
-import React, { useState, useId, useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
-import Link from 'next/link';
+import {
+  buildClaimRedirectTarget,
+  getSafeRelativePath,
+  sanitizeClaimQuery,
+} from '@/lib/auth/claim';
+
+// ─── Shared Obsidian Control Classes ────────────────────────────────────────
+
+const FOCUS_RING_CLASS =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]';
+
+const AUTH_LABEL_CLASS = 'text-sm font-medium text-[var(--ink-primary)] leading-[1.4]';
+
+const AUTH_INPUT_CLASS = [
+  'flex w-full h-11 rounded-[var(--radius-inputs)] border border-[var(--surface-hairline)]',
+  'bg-[var(--surface-obsidian)] px-3.5 text-sm text-[var(--ink-primary)]',
+  'placeholder:text-[var(--ink-tertiary)] transition-colors duration-150',
+  'focus:border-[var(--signal-emerald)] disabled:cursor-not-allowed disabled:opacity-50',
+  FOCUS_RING_CLASS,
+].join(' ');
 
 // ─── Typewriter Effect ──────────────────────────────────────────────────────
 
-function Typewriter({ text, speed = 60, cursor = '|' }: { text: string; speed?: number; cursor?: string }) {
-  const [display, setDisplay] = useState('');
+function Typewriter({ text, speed = 55, cursor = '|' }: { text: string; speed?: number; cursor?: string }) {
   const [idx, setIdx] = useState(0);
 
   useEffect(() => {
-    setDisplay('');
-    setIdx(0);
-  }, [text]);
-
-  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const t = setTimeout(() => setIdx(text.length), 0);
+      return () => clearTimeout(t);
+    }
     if (idx >= text.length) return;
     const t = setTimeout(() => {
-      setDisplay((p) => p + text[idx]);
-      setIdx((p) => p + 1);
+      setIdx((prev) => prev + 1);
     }, speed);
     return () => clearTimeout(t);
   }, [idx, text, speed]);
 
+  const done = idx >= text.length;
+
   return (
     <span>
-      {display}
-      <span className="animate-pulse">{cursor}</span>
+      {text.slice(0, idx)}
+      {!done && (
+        <span className="motion-safe:animate-pulse" aria-hidden="true">
+          {cursor}
+        </span>
+      )}
     </span>
   );
 }
 
-// ─── Password Input ─────────────────────────────────────────────────────────
+// ─── Shared Auth Primitives ─────────────────────────────────────────────────
 
 function PasswordInput({
   id,
@@ -49,6 +71,7 @@ function PasswordInput({
   autoComplete?: string;
 }) {
   const [show, setShow] = useState(false);
+
   return (
     <div className="relative">
       <input
@@ -58,25 +81,108 @@ function PasswordInput({
         placeholder={placeholder}
         required={required}
         autoComplete={autoComplete}
-        className="auth-input pe-10"
+        className={`${AUTH_INPUT_CLASS} pr-11`}
       />
       <button
         type="button"
-        onClick={() => setShow((p) => !p)}
-        className="absolute inset-y-0 right-0 flex h-full w-10 items-center justify-center text-[#9593a6] hover:text-[#f3e8f4] transition-colors focus:outline-none"
+        onClick={() => setShow((prev) => !prev)}
+        className={`absolute inset-y-0 right-0 flex h-full w-11 items-center justify-center rounded-r-[var(--radius-inputs)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer ${FOCUS_RING_CLASS}`}
         aria-label={show ? 'Hide password' : 'Show password'}
+        aria-pressed={show}
       >
-        {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        {show ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
       </button>
     </div>
   );
 }
 
+function ClaimNotice({ claim, isSignUp }: { claim: string; isSignUp: boolean }) {
+  if (!claim) return null;
+
+  return (
+    <div className="rounded-[var(--radius-inputs)] border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] px-3.5 py-2.5 text-sm text-[var(--ink-secondary)] leading-relaxed">
+      {isSignUp ? 'Create a free account to unlock leads matching: ' : 'Sign in to unlock leads matching: '}
+      <span className="font-mono text-[var(--ink-primary)] break-words">{claim}</span>
+    </div>
+  );
+}
+
+function AuthErrorAlert({ error }: { error: string }) {
+  if (!error) return null;
+
+  return (
+    <div
+      role="alert"
+      className="rounded-[var(--radius-inputs)] border border-[var(--signal-crimson)]/35 bg-[var(--signal-crimson)]/10 px-3.5 py-2.5 text-sm text-[var(--signal-crimson)] text-center"
+    >
+      {error}
+    </div>
+  );
+}
+
+function AuthSubmitButton({
+  loading,
+  idleLabel,
+  loadingLabel,
+}: {
+  loading: boolean;
+  idleLabel: string;
+  loadingLabel: string;
+}) {
+  return (
+    <button
+      type="submit"
+      disabled={loading}
+      className={`mt-2 flex h-11 w-full items-center justify-center rounded-full bg-[var(--signal-emerald)] text-sm font-medium text-[var(--signal-emerald-ink)] transition-opacity duration-150 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${FOCUS_RING_CLASS}`}
+    >
+      {loading ? (
+        <span className="flex items-center justify-center gap-2">
+          <span
+            className="h-4 w-4 rounded-full border-2 border-[var(--signal-emerald-ink)]/30 border-t-[var(--signal-emerald-ink)] motion-safe:animate-spin"
+            aria-hidden="true"
+          />
+          {loadingLabel}
+        </span>
+      ) : (
+        idleLabel
+      )}
+    </button>
+  );
+}
+
+function GoogleOAuthSection() {
+  return (
+    <>
+      <div className="relative text-center text-sm">
+        <span className="absolute inset-0 top-1/2 border-t border-[var(--surface-hairline)]" />
+        <span className="relative bg-[var(--surface-void)] px-3 text-[var(--ink-secondary)]">Or continue with</span>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => {/* Google OAuth placeholder */}}
+        className={`flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-sm font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--surface-carbon)] cursor-pointer ${FOCUS_RING_CLASS}`}
+      >
+        <svg viewBox="0 0 24 24" className="w-4 h-4 text-[var(--ink-primary)]" fill="currentColor" aria-hidden="true">
+          <path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z" />
+        </svg>
+        Continue with Google
+      </button>
+    </>
+  );
+}
+
 // ─── Sign In Form ───────────────────────────────────────────────────────────
 
-function SignInForm({ onToggle }: { onToggle: () => void }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+function SignInForm({
+  onToggle,
+  cleanClaim,
+  safeFrom,
+}: {
+  onToggle: () => void;
+  cleanClaim: string;
+  safeFrom: string | null;
+}) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -98,32 +204,34 @@ function SignInForm({ onToggle }: { onToggle: () => void }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Authentication failed.');
 
-      const from = searchParams.get('from');
-      const targetUrl = from || data.redirectUrl || (data.user?.role === 'admin' ? '/admin' : '/dashboard');
-      window.location.href = targetUrl;
-    } catch (err: any) {
-      setError(err.message || 'Invalid email or password.');
+      const claimTarget = buildClaimRedirectTarget(cleanClaim);
+      const apiRedirect = getSafeRelativePath(data.redirectUrl);
+      const defaultTarget = data.user?.role === 'admin' ? '/admin' : '/dashboard';
+      window.location.href = claimTarget || safeFrom || apiRedirect || defaultTarget;
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Invalid email or password.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} autoComplete="on" className="flex flex-col gap-8">
+    <form onSubmit={handleSubmit} autoComplete="on" className="flex flex-col gap-6">
       <div className="flex flex-col items-center gap-2 text-center">
-        <h1 className="text-2xl font-bold text-[#f3e8f4]">Sign in to your account</h1>
-        <p className="text-sm text-[#9593a6] text-balance">Enter your email below to sign in</p>
+        <h1 className="font-display font-normal text-[var(--text-heading-sm)] leading-[var(--leading-heading-sm)] tracking-[-0.025em] text-[var(--ink-primary)] text-balance">
+          Sign in to your account
+        </h1>
+        <p className="text-sm text-[var(--ink-secondary)] text-balance">Enter your email below to sign in</p>
       </div>
 
-      {error && (
-        <div className="rounded-lg bg-red-500/10 border border-red-500/25 px-3 py-2 text-sm text-red-400 text-center">
-          {error}
-        </div>
-      )}
+      <ClaimNotice claim={cleanClaim} isSignUp={false} />
+      <AuthErrorAlert error={error} />
 
       <div className="grid gap-4">
         <div className="grid gap-2">
-          <label htmlFor="signin-email" className="auth-label">Email</label>
+          <label htmlFor="signin-email" className={AUTH_LABEL_CLASS}>
+            Email
+          </label>
           <input
             id="signin-email"
             name="email"
@@ -131,12 +239,14 @@ function SignInForm({ onToggle }: { onToggle: () => void }) {
             placeholder="m@example.com"
             required
             autoComplete="email"
-            className="auth-input"
+            className={AUTH_INPUT_CLASS}
           />
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="signin-password" className="auth-label">Password</label>
+          <label htmlFor="signin-password" className={AUTH_LABEL_CLASS}>
+            Password
+          </label>
           <PasswordInput
             id="signin-password"
             name="password"
@@ -146,53 +256,36 @@ function SignInForm({ onToggle }: { onToggle: () => void }) {
           />
         </div>
 
-        <button type="submit" disabled={loading} className="auth-btn-primary mt-2">
-          {loading ? (
-            <span className="flex items-center justify-center gap-2">
-              <span className="w-4 h-4 rounded-full border-2 border-[#060608]/30 border-t-[#060608] animate-spin" />
-              Signing in…
-            </span>
-          ) : 'Sign In'}
-        </button>
+        <AuthSubmitButton loading={loading} idleLabel="Sign In" loadingLabel="Signing in…" />
       </div>
 
-      <div className="text-center text-sm text-[#9593a6]">
-        Don't have an account?{' '}
+      <div className="text-center text-sm text-[var(--ink-secondary)]">
+        Don&apos;t have an account?{' '}
         <button
           type="button"
           onClick={onToggle}
-          className="text-[#f3e8f4] underline-offset-4 hover:underline font-medium transition-colors pl-1"
+          className={`ml-1 rounded-sm font-medium text-[var(--ink-primary)] underline-offset-4 hover:underline transition-colors duration-150 cursor-pointer ${FOCUS_RING_CLASS}`}
         >
           Sign up
         </button>
       </div>
 
-      <div className="relative text-center text-sm">
-        <span className="absolute inset-0 top-1/2 border-t border-[#2a2833]" />
-        <span className="relative bg-[#0c0d11] px-2 text-[#9593a6]">Or continue with</span>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => {/* Google OAuth placeholder */}}
-        className="auth-btn-outline flex items-center justify-center gap-2"
-      >
-        <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
-          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-        </svg>
-        Continue with Google
-      </button>
+      <GoogleOAuthSection />
     </form>
   );
 }
 
 // ─── Sign Up Form ───────────────────────────────────────────────────────────
 
-function SignUpForm({ onToggle }: { onToggle: () => void }) {
-  const router = useRouter();
+function SignUpForm({
+  onToggle,
+  cleanClaim,
+  safeFrom,
+}: {
+  onToggle: () => void;
+  cleanClaim: string;
+  safeFrom: string | null;
+}) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -219,31 +312,33 @@ function SignUpForm({ onToggle }: { onToggle: () => void }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Registration failed.');
 
-      const targetUrl = data.redirectUrl || '/dashboard';
-      window.location.href = targetUrl;
-    } catch (err: any) {
-      setError(err.message || 'Could not create account. Try again.');
+      const claimTarget = buildClaimRedirectTarget(cleanClaim);
+      const apiRedirect = getSafeRelativePath(data.redirectUrl);
+      window.location.href = claimTarget || safeFrom || apiRedirect || '/dashboard';
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not create account. Try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} autoComplete="on" className="flex flex-col gap-8">
+    <form onSubmit={handleSubmit} autoComplete="on" className="flex flex-col gap-6">
       <div className="flex flex-col items-center gap-2 text-center">
-        <h1 className="text-2xl font-bold text-[#f3e8f4]">Create an account</h1>
-        <p className="text-sm text-[#9593a6] text-balance">Enter your details below to sign up</p>
+        <h1 className="font-display font-normal text-[var(--text-heading-sm)] leading-[var(--leading-heading-sm)] tracking-[-0.025em] text-[var(--ink-primary)] text-balance">
+          Create an account
+        </h1>
+        <p className="text-sm text-[var(--ink-secondary)] text-balance">Enter your details below to sign up</p>
       </div>
 
-      {error && (
-        <div className="rounded-lg bg-red-500/10 border border-red-500/25 px-3 py-2 text-sm text-red-400 text-center">
-          {error}
-        </div>
-      )}
+      <ClaimNotice claim={cleanClaim} isSignUp />
+      <AuthErrorAlert error={error} />
 
       <div className="grid gap-4">
         <div className="grid gap-2">
-          <label htmlFor="signup-name" className="auth-label">Full Name</label>
+          <label htmlFor="signup-name" className={AUTH_LABEL_CLASS}>
+            Full Name
+          </label>
           <input
             id="signup-name"
             name="name"
@@ -251,12 +346,14 @@ function SignUpForm({ onToggle }: { onToggle: () => void }) {
             placeholder="John Doe"
             required
             autoComplete="name"
-            className="auth-input"
+            className={AUTH_INPUT_CLASS}
           />
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="signup-email" className="auth-label">Email</label>
+          <label htmlFor="signup-email" className={AUTH_LABEL_CLASS}>
+            Email
+          </label>
           <input
             id="signup-email"
             name="email"
@@ -264,12 +361,14 @@ function SignUpForm({ onToggle }: { onToggle: () => void }) {
             placeholder="m@example.com"
             required
             autoComplete="email"
-            className="auth-input"
+            className={AUTH_INPUT_CLASS}
           />
         </div>
 
         <div className="grid gap-2">
-          <label htmlFor="signup-password" className="auth-label">Password</label>
+          <label htmlFor="signup-password" className={AUTH_LABEL_CLASS}>
+            Password
+          </label>
           <PasswordInput
             id="signup-password"
             name="password"
@@ -277,48 +376,24 @@ function SignUpForm({ onToggle }: { onToggle: () => void }) {
             autoComplete="new-password"
             placeholder="Password"
           />
-          <p className="text-[11px] text-[#9593a6]">At least 8 characters with letters and numbers</p>
+          <p className="text-xs text-[var(--ink-secondary)]">At least 8 characters with letters and numbers</p>
         </div>
 
-        <button type="submit" disabled={loading} className="auth-btn-primary mt-2">
-          {loading ? (
-            <span className="flex items-center justify-center gap-2">
-              <span className="w-4 h-4 rounded-full border-2 border-[#060608]/30 border-t-[#060608] animate-spin" />
-              Creating account…
-            </span>
-          ) : 'Sign Up'}
-        </button>
+        <AuthSubmitButton loading={loading} idleLabel="Sign Up" loadingLabel="Creating account…" />
       </div>
 
-      <div className="text-center text-sm text-[#9593a6]">
+      <div className="text-center text-sm text-[var(--ink-secondary)]">
         Already have an account?{' '}
         <button
           type="button"
           onClick={onToggle}
-          className="text-[#f3e8f4] underline-offset-4 hover:underline font-medium transition-colors pl-1"
+          className={`ml-1 rounded-sm font-medium text-[var(--ink-primary)] underline-offset-4 hover:underline transition-colors duration-150 cursor-pointer ${FOCUS_RING_CLASS}`}
         >
           Sign in
         </button>
       </div>
 
-      <div className="relative text-center text-sm">
-        <span className="absolute inset-0 top-1/2 border-t border-[#2a2833]" />
-        <span className="relative bg-[#0c0d11] px-2 text-[#9593a6]">Or continue with</span>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => {}}
-        className="auth-btn-outline flex items-center justify-center gap-2"
-      >
-        <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
-          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-        </svg>
-        Continue with Google
-      </button>
+      <GoogleOAuthSection />
     </form>
   );
 }
@@ -341,43 +416,51 @@ const PANEL = {
 // ─── Main Auth Page ─────────────────────────────────────────────────────────
 
 function AuthContent() {
-  const [isSignIn, setIsSignIn] = useState(true);
-  const toggle = () => setIsSignIn((p) => !p);
-  const panel = isSignIn ? PANEL.signIn : PANEL.signUp;
+  const searchParams = useSearchParams();
+  const modeParam = searchParams.get('mode');
+  const cleanClaim = sanitizeClaimQuery(searchParams.get('claim'));
+  const safeFrom = getSafeRelativePath(searchParams.get('from'));
+
+  const [isSignUp, setIsSignUp] = useState(() => modeParam === 'signup');
+  const [prevModeParam, setPrevModeParam] = useState(modeParam);
+
+  if (modeParam !== prevModeParam) {
+    setPrevModeParam(modeParam);
+    setIsSignUp(modeParam === 'signup');
+  }
+
+  const toggle = () => setIsSignUp((prev) => !prev);
+  const panel = isSignUp ? PANEL.signUp : PANEL.signIn;
 
   return (
-    <div className="w-full min-h-screen md:grid md:grid-cols-2">
+    <div className="w-full min-h-screen overflow-x-clip bg-[var(--surface-void)] text-[var(--ink-primary)] md:grid md:grid-cols-2">
       {/* ── Left: Form ─────────────────────────────────────────── */}
-      <div className="flex h-screen items-center justify-center p-6 md:h-auto md:min-h-screen md:p-0 md:py-12 bg-[#0c0d11]">
-        <div className="w-full max-w-[350px]">
-          {isSignIn ? (
-            <SignInForm onToggle={toggle} />
+      <div className="flex min-h-screen items-center justify-center bg-[var(--surface-void)] p-6 md:py-12">
+        <div className="w-full max-w-[360px]">
+          {isSignUp ? (
+            <SignUpForm onToggle={toggle} cleanClaim={cleanClaim} safeFrom={safeFrom} />
           ) : (
-            <SignUpForm onToggle={toggle} />
+            <SignInForm onToggle={toggle} cleanClaim={cleanClaim} safeFrom={safeFrom} />
           )}
         </div>
       </div>
 
       {/* ── Right: Illustration Panel ─────────────────────────── */}
       <div
-        className="hidden md:block relative bg-cover bg-center transition-all duration-700 ease-in-out"
+        className="hidden md:block relative bg-[var(--surface-carbon)] bg-cover bg-center transition-opacity duration-500 ease-out"
         style={{ backgroundImage: `url(${panel.image})` }}
         key={panel.image}
       >
-        {/* Gradient vignette at bottom */}
-        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#0c0d11] to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[var(--surface-void)] to-transparent" />
 
-        {/* Typewriter quote */}
         <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center pb-8 px-6 text-center">
           <blockquote className="space-y-1">
-            <p className="text-lg font-medium text-[#f3e8f4]">
+            <p className="text-lg font-normal text-[var(--ink-primary)]">
               &ldquo;
               <Typewriter key={panel.quote} text={panel.quote} speed={55} />
               &rdquo;
             </p>
-            <cite className="block text-sm text-[#9593a6] not-italic">
-              — {panel.author}
-            </cite>
+            <cite className="block text-sm text-[var(--ink-secondary)] not-italic">{panel.author}</cite>
           </blockquote>
         </div>
       </div>
@@ -387,7 +470,7 @@ function AuthContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#0c0d11]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--surface-void)]" />}>
       <AuthContent />
     </Suspense>
   );
