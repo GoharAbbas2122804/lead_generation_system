@@ -1,34 +1,21 @@
 // lib/email/dns-auditor.ts — Live DNS Auditor (MX/SPF/DMARC/DKIM) & Deliverability Scoring Engine
 import { isIP } from 'node:net';
 import { promises as dnsPromises } from 'node:dns';
+import {
+  type DnsAuditChecks,
+  type DnsAuditReport,
+  type DnsCheckItem,
+  type DnsCheckStatus,
+  calculateDeliverabilityScore,
+  getDnsCheckPoints,
+} from './deliverability-score';
 
-export type DnsCheckStatus = 'pass' | 'warn' | 'fail';
-
-export interface DnsCheckItem {
-  status: DnsCheckStatus;
-  summary: string;
-  records: string[];
-  remediation?: string;
-}
-
-export interface DnsAuditChecks {
-  mx: DnsCheckItem;
-  spf: DnsCheckItem;
-  dmarc: DnsCheckItem;
-  dkim: DnsCheckItem;
-}
+export type { DnsAuditChecks, DnsAuditReport, DnsCheckItem, DnsCheckStatus };
+export { calculateDeliverabilityScore };
 
 export interface DnsResolver {
   resolveMx: (hostname: string) => Promise<Array<{ exchange: string; priority: number }>>;
   resolveTxt: (hostname: string) => Promise<string[][]>;
-}
-
-export interface DnsAuditReport {
-  domain: string;
-  checkedAt: string;
-  dkimSelectorUsed?: string;
-  scoreContribution: number;
-  checks: DnsAuditChecks;
 }
 
 const DNS_TIMEOUT_MS = 3000;
@@ -256,43 +243,6 @@ export function evaluateDmarcRecords(txtRecords: string[][]): DnsCheckItem {
     summary: `DMARC enforcement active (p=${policy}).`,
     records: dmarcRecords,
   };
-}
-
-function getCheckPoints(status: DnsCheckStatus): number {
-  if (status === 'pass') return 10;
-  if (status === 'warn') return 5;
-  return 0;
-}
-
-/**
- * Calculates a 0-100 deliverability health score combining:
- * - DNS authentication & routing checks (40 pts max: MX 10, SPF 10, DMARC 10, DKIM 10)
- * - Active sending quota headroom (35 pts max, 0 when totalQuota <= 0)
- * - Bounce reputation (25 pts max, drops to 0 at >= 10% bounce rate)
- */
-export function calculateDeliverabilityScore(input: {
-  dnsChecks: DnsAuditChecks;
-  totalQuota: number;
-  sentToday: number;
-  bounceRatePct: number;
-}): number {
-  const dnsScore =
-    getCheckPoints(input.dnsChecks.mx.status) +
-    getCheckPoints(input.dnsChecks.spf.status) +
-    getCheckPoints(input.dnsChecks.dmarc.status) +
-    getCheckPoints(input.dnsChecks.dkim.status);
-
-  let quotaScore = 0;
-  if (input.totalQuota > 0) {
-    const safeSent = Math.max(0, input.sentToday);
-    const headroomRatio = Math.max(0, (input.totalQuota - safeSent) / input.totalQuota);
-    quotaScore = Math.round(15 + 20 * Math.min(1, headroomRatio / 0.2));
-  }
-
-  const safeBounce = Math.max(0, input.bounceRatePct);
-  const bounceScore = Math.round(Math.max(0, 25 - safeBounce * 2.5));
-
-  return Math.max(0, Math.min(100, dnsScore + quotaScore + bounceScore));
 }
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
@@ -534,10 +484,10 @@ export async function auditDomainDns(
   };
 
   const scoreContribution =
-    getCheckPoints(checks.mx.status) +
-    getCheckPoints(checks.spf.status) +
-    getCheckPoints(checks.dmarc.status) +
-    getCheckPoints(checks.dkim.status);
+    getDnsCheckPoints(checks.mx.status) +
+    getDnsCheckPoints(checks.spf.status) +
+    getDnsCheckPoints(checks.dmarc.status) +
+    getDnsCheckPoints(checks.dkim.status);
 
   return {
     domain: normalizedDomain,
