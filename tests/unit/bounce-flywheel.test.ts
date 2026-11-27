@@ -120,10 +120,20 @@ export async function runBounceFlywheelTests(): Promise<{ passed: number; failed
     'email.complained records an activity entry on the lead'
   );
 
-  // 3. Empty/missing/invalid recipient safety (must NOT suppress 'lead' or '')
+  // 3. Empty/missing/invalid recipient safety (must NOT suppress 'lead' or '' or log bogus suppression)
+  const noEmailLead = await createLead({
+    businessName: 'Missing Recipient Co',
+    email: '',
+    isEmailVerified: true,
+    tags: ['Warm'],
+  });
   const missingResult = await processResendWebhookEvent({
     type: 'email.bounced',
     data: { to: [] },
+  });
+  const missingWithLeadResult = await processResendWebhookEvent({
+    type: 'email.bounced',
+    data: { to: [], tags: { leadId: noEmailLead.id } },
   });
   const blankResult = await processResendWebhookEvent({
     type: 'email.bounced',
@@ -133,15 +143,28 @@ export async function runBounceFlywheelTests(): Promise<{ passed: number; failed
     type: 'email.complained',
     data: { to: ['not-an-email'] },
   });
+  const missingLeadActivities = await getActivities(noEmailLead.id);
+  const noEmailLeadAfter = await getLeadById(noEmailLead.id);
 
   assert(
-    missingResult.suppressed === false && blankResult.suppressed === false && invalidResult.suppressed === false,
+    missingResult.suppressed === false &&
+      missingWithLeadResult.suppressed === false &&
+      blankResult.suppressed === false &&
+      invalidResult.suppressed === false,
     'Empty, blank, or invalid recipients do not trigger suppression'
   );
   assert(
     isEmailSuppressed('lead') === false &&
       !getSuppressedEmails().some((r) => !r.email || r.email === 'lead' || r.email === 'not-an-email'),
     'Suppression list does not contain empty string, "lead" fallback, or invalid emails'
+  );
+  assert(
+    missingLeadActivities.some((a) =>
+      a.description.includes('Bounce event received without a valid recipient address; no email suppressed.')
+    ) &&
+      !missingLeadActivities.some((a) => a.description.includes('email suppressed and marked unverified')) &&
+      noEmailLeadAfter?.isEmailVerified === true,
+    'Empty recipient with leadId logs neutral notice without bogus suppression activity or lead corruption'
   );
 
   // 4. Existing engagement events keep working properly

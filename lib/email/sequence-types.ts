@@ -83,12 +83,12 @@ const VALID_BRANCH_CONDITIONS = new Set<SequenceBranchCondition>([
   'default',
 ]);
 
-function isSequenceNodeLike(item: unknown): item is SequenceNode {
+function hasExplicitTypeField(item: unknown): item is SequenceNode {
   return (
     Boolean(item) &&
     typeof item === 'object' &&
     'type' in (item as Record<string, unknown>) &&
-    VALID_NODE_TYPES.has((item as SequenceNode).type)
+    (item as { type?: unknown }).type !== undefined
   );
 }
 
@@ -196,6 +196,10 @@ export function validateSequenceGraph(graph: SequenceGraph): { valid: boolean; e
 
     if (Array.isArray(node.branches)) {
       for (const branch of node.branches) {
+        if (!branch || typeof branch !== 'object') {
+          errors.push(`Branch entry on "${nodeLabel}" must be an object.`);
+          continue;
+        }
         if (!VALID_BRANCH_CONDITIONS.has(branch.condition)) {
           errors.push(`Branch edge "${branch.id || 'unknown'}" on "${nodeLabel}" has invalid condition "${String(branch.condition)}".`);
         }
@@ -218,6 +222,10 @@ export function validateSequenceGraph(graph: SequenceGraph): { valid: boolean; e
 
   if (Array.isArray(graph.edges)) {
     for (const edge of graph.edges) {
+      if (!edge || typeof edge !== 'object') {
+        errors.push('Sequence edge entry must be an object.');
+        continue;
+      }
       if (!nodeIds.has(edge.from)) {
         errors.push(`Edge references missing source node "${edge.from}".`);
       }
@@ -275,17 +283,19 @@ export function normalizeStepsForCampaign(
 
   if (input.length === 0) return [];
 
-  if (input.every((item) => isSequenceNodeLike(item))) {
+  if (input.every((item) => hasExplicitTypeField(item))) {
     return input.map((node) => ({
       ...node,
-      branches: Array.isArray(node.branches) ? node.branches.map((b) => ({ ...b })) : undefined,
+      branches: Array.isArray(node.branches)
+        ? node.branches.map((b) => (b && typeof b === 'object' ? { ...b } : b))
+        : undefined,
       position: node.position ? { ...node.position } : undefined,
       metadata: node.metadata ? { ...node.metadata } : undefined,
     }));
   }
 
   const converted = input.map((item, idx) =>
-    isSequenceNodeLike(item) ? { ...item } : toLegacyEmailNode(item as LegacyCampaignStepInput, idx)
+    hasExplicitTypeField(item) ? { ...item } : toLegacyEmailNode(item as LegacyCampaignStepInput, idx)
   );
 
   for (let i = 0; i < converted.length - 1; i++) {

@@ -24,6 +24,81 @@ export interface DnsAuditReport {
   checks: DnsAuditChecks;
 }
 
+export interface WarmupQuotaInput {
+  dailyQuota: number;
+  warmupEnabled?: boolean;
+  warmupStartQuota?: number;
+  warmupStepPerDay?: number;
+  warmupTargetQuota?: number;
+  connectedAt?: string | Date;
+}
+
+/**
+ * Computes the effective daily sending cap for an inbox, enforcing progressive
+ * warmup ramps when `warmupEnabled` is true.
+ */
+export function computeEffectiveDailyQuota(
+  inbox: WarmupQuotaInput,
+  now: Date = new Date()
+): number {
+  const dailyQuota = Number.isFinite(inbox.dailyQuota) ? Math.floor(inbox.dailyQuota) : 0;
+  if (dailyQuota <= 0) return 0;
+  if (!inbox.warmupEnabled) return dailyQuota;
+
+  const startQuota =
+    typeof inbox.warmupStartQuota === 'number' &&
+    Number.isFinite(inbox.warmupStartQuota) &&
+    inbox.warmupStartQuota > 0
+      ? Math.floor(inbox.warmupStartQuota)
+      : 5;
+  const stepPerDay =
+    typeof inbox.warmupStepPerDay === 'number' &&
+    Number.isFinite(inbox.warmupStepPerDay) &&
+    inbox.warmupStepPerDay >= 0
+      ? Math.floor(inbox.warmupStepPerDay)
+      : 3;
+  const targetQuota =
+    typeof inbox.warmupTargetQuota === 'number' &&
+    Number.isFinite(inbox.warmupTargetQuota) &&
+    inbox.warmupTargetQuota > 0
+      ? Math.floor(inbox.warmupTargetQuota)
+      : dailyQuota;
+
+  const connectedMs = inbox.connectedAt ? new Date(inbox.connectedAt).getTime() : now.getTime();
+  const elapsedDays = Number.isFinite(connectedMs)
+    ? Math.max(0, Math.floor((now.getTime() - connectedMs) / (24 * 60 * 60 * 1000)))
+    : 0;
+
+  const rampedQuota = startQuota + elapsedDays * stepPerDay;
+  return Math.max(1, Math.min(dailyQuota, targetQuota, rampedQuota));
+}
+
+/**
+ * Validates quota configuration fields as finite integers within [min, max].
+ */
+export function parseBoundedQuotaInt(
+  value: unknown,
+  fieldName: string,
+  min = 1,
+  max = 1000
+): { ok: true; value: number } | { ok: false; error: string } {
+  const num =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value)
+        : NaN;
+
+  if (!Number.isFinite(num) || !Number.isInteger(num) || num < min || num > max) {
+    return {
+      ok: false,
+      error: `${fieldName} must be a whole integer between ${min} and ${max}.`,
+    };
+  }
+
+  return { ok: true, value: num };
+}
+
 export function getDnsCheckPoints(status: DnsCheckStatus): number {
   if (status === 'pass') return 10;
   if (status === 'warn') return 5;

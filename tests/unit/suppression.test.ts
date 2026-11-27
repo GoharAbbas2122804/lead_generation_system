@@ -5,6 +5,9 @@ import {
   suppressEmail,
   getSuppressedEmails,
 } from '../../lib/email/suppression';
+import { createLead, getLeadById } from '../../lib/store';
+import { signAccessToken } from '../../lib/auth/jwt';
+import { POST as sendOneToOnePost } from '../../app/api/emails/send/route';
 
 export async function runSuppressionUnitTests(): Promise<{ passed: number; failed: number }> {
   let passed = 0;
@@ -62,6 +65,68 @@ export async function runSuppressionUnitTests(): Promise<{ passed: number; faile
   assert(
     allSuppressed.some((r) => r.email === testEmail.toLowerCase()),
     'Suppression list retains recorded entry'
+  );
+
+  // 5. Empty-email suppression guard (must not corrupt leads missing an email)
+  const noEmailLead = await createLead({
+    businessName: 'No Email Dental',
+    email: '',
+    isEmailVerified: true,
+    stage: 'qualified',
+    tags: ['VIP'],
+  });
+  const emptyRecord = await suppressEmail('', 'bounce');
+  const untouchedLead = await getLeadById(noEmailLead.id);
+  assert(
+    emptyRecord.email === '' &&
+      untouchedLead?.isEmailVerified === true &&
+      untouchedLead?.stage === 'qualified' &&
+      !untouchedLead?.tags.includes('bounced'),
+    'suppressEmail("", "bounce") leaves leads without an email untouched'
+  );
+
+  // 6. 1-on-1 /api/emails/send auth & suppression guard
+  const unauthSendRes = await sendOneToOnePost(
+    new Request('http://localhost/api/emails/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        toEmail: 'valid@example.com',
+        subject: 'Hello',
+        body: 'Test body',
+      }),
+    })
+  );
+  assert(
+    unauthSendRes.status === 401,
+    'POST /api/emails/send rejects unauthenticated callers with 401'
+  );
+
+  const sendToken = await signAccessToken({
+    sub: `supp_tester_${Date.now()}`,
+    email: 'sender@example.com',
+    name: 'Sender',
+    role: 'user',
+    plan: 'pro',
+  });
+  const suppressedSendRes = await sendOneToOnePost(
+    new Request('http://localhost/api/emails/send', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${sendToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        toEmail: testEmail,
+        subject: 'Hello',
+        body: 'Should be blocked',
+      }),
+    })
+  );
+  const suppressedSendJson = await suppressedSendRes.json();
+  assert(
+    suppressedSendRes.status === 400 && suppressedSendJson.suppressed === true,
+    'POST /api/emails/send blocks suppressed recipient with 400 suppressed=true'
   );
 
   return { passed, failed };

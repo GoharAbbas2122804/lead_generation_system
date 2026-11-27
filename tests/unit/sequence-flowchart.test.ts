@@ -2,6 +2,7 @@
 import { NextRequest } from 'next/server';
 import {
   SequenceBranchCondition,
+  SequenceBranchEdge,
   SequenceGraph,
   SequenceNode,
   validateSequenceGraph,
@@ -13,6 +14,7 @@ import { signAccessToken } from '../../lib/auth/jwt';
 import {
   createLead,
   getLeadById,
+  getSequenceById,
   getSequences,
   upsertSequence,
   deleteSequence,
@@ -340,6 +342,64 @@ export async function runSequenceFlowchartTests(): Promise<{ passed: number; fai
     Array.isArray(loaded) && loaded.some((r) => r.email === bounceEmail.toLowerCase()),
     'loadSuppressedEmails resolves cleanly without crashing when DB is offline'
   );
+
+  // 9. Regression guards: unsupported node type coercion, null branch entry, and userId: null ownership
+  const unsupportedNormalized = normalizeStepsForCampaign([
+    { id: 'bad_sms', type: 'sms' } as unknown as SequenceNode,
+  ]);
+  const unsupportedValidation = validateSequenceGraph({ steps: unsupportedNormalized });
+  assert(
+    unsupportedNormalized[0]?.type === ('sms' as unknown as SequenceNode['type']) &&
+      unsupportedValidation.valid === false,
+    'normalizeStepsForCampaign preserves unknown type so validateSequenceGraph rejects unsupported node types'
+  );
+
+  const badTypeApiRes = await sequencesPost(
+    new NextRequest('http://localhost/api/sequences', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        name: 'Bad Type Flow',
+        steps: [{ id: 'bad_sms', type: 'sms' }],
+      }),
+    })
+  );
+  assert(
+    badTypeApiRes.status === 400,
+    'POST /api/sequences returns 400 for unsupported node type instead of coercing to email'
+  );
+
+  const nullBranchValidation = validateSequenceGraph({
+    steps: [
+      { id: 'email_ok', type: 'email', subject: 'Hi', body: 'Hello' },
+      { id: 'branch_bad', type: 'branch', branches: [null as unknown as SequenceBranchEdge] },
+    ],
+  });
+  assert(
+    nullBranchValidation.valid === false && nullBranchValidation.errors.length > 0,
+    'validateSequenceGraph handles null entries in branches[] without throwing TypeError'
+  );
+
+  const orphanSeq = await upsertSequence({
+    name: 'Legacy Unowned Sequence',
+    steps: validNodes,
+    status: 'active',
+  });
+  assert(
+    (await getSequenceById(orphanSeq.id, testUserId)) === null &&
+      (await deleteSequence(orphanSeq.id, testUserId)) === false,
+    'getSequenceById and deleteSequence deny access to sequences with null/undefined userId when userId is specified'
+  );
+
+  const orphanGetRes = await sequenceByIdGet(
+    new NextRequest(`http://localhost/api/sequences/${orphanSeq.id}`, { headers: authHeaders }),
+    { params: Promise.resolve({ id: orphanSeq.id }) }
+  );
+  assert(
+    orphanGetRes.status === 404,
+    'GET /api/sequences/[id] returns 404 for unowned legacy sequence'
+  );
+  await deleteSequence(orphanSeq.id);
 
   return { passed, failed };
 }

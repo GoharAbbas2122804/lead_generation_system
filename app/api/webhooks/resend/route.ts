@@ -139,16 +139,27 @@ export async function processResendWebhookEvent(
       suppressed = true;
     }
 
-    const displayRecipient = recipient || 'lead';
-    await addActivity({
-      leadId,
-      type: 'note_added',
-      description:
-        reason === 'bounce'
-          ? `Hard bounce detected for ${displayRecipient} — email suppressed and marked unverified.`
-          : `Spam complaint received for ${displayRecipient} — email suppressed and marked unverified.`,
-      metadata: data as Record<string, unknown> | undefined,
-    });
+    if (suppressed) {
+      await addActivity({
+        leadId,
+        type: 'note_added',
+        description:
+          reason === 'bounce'
+            ? `Hard bounce detected for ${recipient} — email suppressed and marked unverified.`
+            : `Spam complaint received for ${recipient} — email suppressed and marked unverified.`,
+        metadata: data as Record<string, unknown> | undefined,
+      });
+    } else if (leadId) {
+      await addActivity({
+        leadId,
+        type: 'note_added',
+        description:
+          reason === 'bounce'
+            ? 'Bounce event received without a valid recipient address; no email suppressed.'
+            : 'Complaint event received without a valid recipient address; no email suppressed.',
+        metadata: data as Record<string, unknown> | undefined,
+      });
+    }
 
     return {
       received: true,

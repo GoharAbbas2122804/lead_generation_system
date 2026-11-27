@@ -67,7 +67,7 @@ export async function POST(req: Request) {
     const requestedId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : undefined;
     if (requestedId) {
       const existing = await getSequenceById(requestedId);
-      if (existing && existing.userId && existing.userId !== user.sub) {
+      if (existing && existing.userId !== user.sub) {
         return NextResponse.json({ error: 'Sequence not found.' }, { status: 404 });
       }
     }

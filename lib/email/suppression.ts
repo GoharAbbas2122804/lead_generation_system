@@ -128,6 +128,14 @@ export async function suppressEmail(
   leadId?: string
 ): Promise<SuppressionRecord> {
   const norm = normalizeEmail(email);
+  if (!norm && !leadId) {
+    return {
+      email: '',
+      reason,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
   const record: SuppressionRecord = {
     email: norm,
     reason,
@@ -173,11 +181,13 @@ export async function suppressEmail(
     const leads = await getLeads();
     const targetLead = leadId
       ? leads.find((l) => l.id === leadId)
-      : leads.find(
-          (l) =>
-            normalizeEmail(l.email) === norm ||
-            (l.emails && l.emails.some((e) => normalizeEmail(e) === norm))
-        );
+      : norm
+        ? leads.find(
+            (l) =>
+              normalizeEmail(l.email) === norm ||
+              (l.emails && l.emails.some((e) => normalizeEmail(e) === norm))
+          )
+        : undefined;
 
     if (targetLead) {
       const existingTags = targetLead.tags || [];

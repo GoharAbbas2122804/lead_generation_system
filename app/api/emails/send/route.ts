@@ -1,14 +1,28 @@
 import { NextResponse } from 'next/server';
+import { getAuthUser } from '@/lib/auth/jwt';
+import { isEmailSuppressedAsync } from '@/lib/email/suppression';
 import { sendOutreachEmail } from '@/lib/email/resend-client';
 import { updateLeadStage, addActivity } from '@/lib/store';
 
 export async function POST(req: Request) {
   try {
+    const user = await getAuthUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await req.json();
     const { leadId, toEmail, subject, body: emailBody, fromEmail, apiKey } = body;
 
     if (!toEmail || !subject || !emailBody) {
       return NextResponse.json({ error: 'Recipient email, subject, and body are required.' }, { status: 400 });
+    }
+
+    if (await isEmailSuppressedAsync(toEmail)) {
+      return NextResponse.json(
+        { error: 'Recipient email is suppressed or opted out.', suppressed: true },
+        { status: 400 }
+      );
     }
 
     const htmlContent = `
@@ -23,6 +37,7 @@ export async function POST(req: Request) {
         from: fromEmail,
         subject,
         html: htmlContent,
+        ...(leadId ? { tags: [{ name: 'leadId', value: String(leadId) }] } : {}),
       },
       apiKey
     );
@@ -37,7 +52,11 @@ export async function POST(req: Request) {
         leadId,
         type: 'email_sent',
         description: `Sent cold email "${subject}" (${result.isSimulated ? 'Simulated' : 'Resend Live'}).`,
-        metadata: { resendId: result.messageId, isSimulated: result.isSimulated },
+        metadata: {
+          userId: user.sub,
+          resendId: result.messageId,
+          isSimulated: result.isSimulated,
+        },
       });
     }
 

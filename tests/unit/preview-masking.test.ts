@@ -213,9 +213,9 @@ export async function runPreviewMaskingTests(): Promise<{ passed: number; failed
     );
 
   assert(
-    routePreview.status === 200 && previewJson.success === true,
-    'GET /api/b2b-database/search?preview=true&limit=50 returns 200',
-    `got status ${routePreview.status}`
+    routePreview.status === 200 && previewJson.success === true && previewJson.isPreview === true,
+    'GET /api/b2b-database/search?preview=true&limit=50 returns 200 with isPreview=true',
+    `got status=${routePreview.status}, isPreview=${String(previewJson.isPreview)}`
   );
   assert(
     leadsWithinClamp,
@@ -225,6 +225,19 @@ export async function runPreviewMaskingTests(): Promise<{ passed: number; failed
   assert(
     allEmailsMasked && allPhonesMasked,
     'Public preview route masks emails and phones server-side'
+  );
+
+  // 8b. Preview search clamps page parameter to 1
+  const routePreviewPage3 = await searchGetHandler(
+    new NextRequest('http://localhost/api/b2b-database/search?preview=true&page=3&limit=5')
+  );
+  const previewPage3Json = await routePreviewPage3.json();
+  assert(
+    routePreviewPage3.status === 200 &&
+      previewPage3Json.isPreview === true &&
+      previewPage3Json.page === 1,
+    'GET /api/b2b-database/search?preview=true&page=3 clamps page to 1',
+    `got page=${String(previewPage3Json.page)}, isPreview=${String(previewPage3Json.isPreview)}`
   );
 
   // 9. Route returns 200 with unmasked leads when authenticated
@@ -238,9 +251,12 @@ export async function runPreviewMaskingTests(): Promise<{ passed: number; failed
     Array.isArray(authJson.leads) &&
     authJson.leads.some((l: GlobalLeadRecord) => l.email && !l.email.includes('***@'));
   assert(
-    routeAuth.status === 200 && authJson.success === true && hasUnmaskedEmail,
-    'Authenticated GET /api/b2b-database/search returns unmasked leads',
-    `got status ${routeAuth.status}`
+    routeAuth.status === 200 &&
+      authJson.success === true &&
+      authJson.isPreview === false &&
+      hasUnmaskedEmail,
+    'Authenticated GET /api/b2b-database/search returns unmasked leads with isPreview=false',
+    `got status=${routeAuth.status}, isPreview=${String(authJson.isPreview)}`
   );
 
   return { passed, failed };

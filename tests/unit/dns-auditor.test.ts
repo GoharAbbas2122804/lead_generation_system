@@ -10,7 +10,21 @@ import {
   isValidAuditDomain,
 } from '../../lib/email/dns-auditor';
 import { signAccessToken } from '../../lib/auth/jwt';
+import {
+  computeEffectiveDailyQuota,
+  parseBoundedQuotaInt,
+} from '../../lib/email/deliverability-score';
+import { createInboxAccount, deleteInboxAccount } from '../../lib/store';
 import { POST as dnsCheckPost } from '../../app/api/email-engine/dns-check/route';
+import {
+  GET as inboxesGet,
+  POST as inboxesPost,
+} from '../../app/api/email-engine/inboxes/route';
+import {
+  POST as inboxTestPost,
+  PATCH as inboxPatch,
+  DELETE as inboxDelete,
+} from '../../app/api/email-engine/inboxes/[id]/route';
 
 export async function runDnsAuditorTests(): Promise<{ passed: number; failed: number }> {
   let passed = 0;
@@ -356,6 +370,178 @@ export async function runDnsAuditorTests(): Promise<{ passed: number; failed: nu
       typeof nxJson.scoreContribution === 'number',
     'POST /api/email-engine/dns-check returns structured 200 diagnostic payload on nonexistent domain'
   );
+
+  // 7. Warmup effective quota calculation & bounded integer validation
+  const now = new Date('2026-11-27T12:00:00Z');
+  assert(
+    computeEffectiveDailyQuota({ dailyQuota: 50, warmupEnabled: false }, now) === 50,
+    'computeEffectiveDailyQuota returns dailyQuota when warmup is disabled'
+  );
+  assert(
+    computeEffectiveDailyQuota(
+      {
+        dailyQuota: 50,
+        warmupEnabled: true,
+        warmupStartQuota: 5,
+        warmupStepPerDay: 3,
+        warmupTargetQuota: 40,
+        connectedAt: '2026-11-27T12:00:00Z',
+      },
+      now
+    ) === 5,
+    'computeEffectiveDailyQuota starts at warmupStartQuota on day 0'
+  );
+  assert(
+    computeEffectiveDailyQuota(
+      {
+        dailyQuota: 50,
+        warmupEnabled: true,
+        warmupStartQuota: 5,
+        warmupStepPerDay: 3,
+        warmupTargetQuota: 40,
+        connectedAt: '2026-11-22T12:00:00Z',
+      },
+      now
+    ) === 20,
+    'computeEffectiveDailyQuota ramps by elapsedDays * warmupStepPerDay (5 + 5*3 = 20)'
+  );
+  assert(
+    computeEffectiveDailyQuota(
+      {
+        dailyQuota: 30,
+        warmupEnabled: true,
+        warmupStartQuota: 5,
+        warmupStepPerDay: 3,
+        warmupTargetQuota: 40,
+        connectedAt: '2026-10-01T12:00:00Z',
+      },
+      now
+    ) === 30,
+    'computeEffectiveDailyQuota caps ramped quota by dailyQuota and warmupTargetQuota'
+  );
+
+  assert(
+    parseBoundedQuotaInt(30, 'dailyQuota').ok === true &&
+      parseBoundedQuotaInt('40', 'warmupTargetQuota').ok === true &&
+      parseBoundedQuotaInt(0, 'dailyQuota').ok === false &&
+      parseBoundedQuotaInt(-5, 'dailyQuota').ok === false &&
+      parseBoundedQuotaInt(NaN, 'dailyQuota').ok === false &&
+      parseBoundedQuotaInt(1.5, 'dailyQuota').ok === false &&
+      parseBoundedQuotaInt(1001, 'dailyQuota').ok === false,
+    'parseBoundedQuotaInt validates finite positive integers in [1, 1000]'
+  );
+
+  // 8. Inbox Pool Auth, Cross-Tenant Isolation (IDOR), & Validation
+  const unauthInboxGet = await inboxesGet(new NextRequest('http://localhost/api/email-engine/inboxes'));
+  const unauthInboxPost = await inboxesPost(
+    new NextRequest('http://localhost/api/email-engine/inboxes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'a@b.com', appPassword: 'secret' }),
+    })
+  );
+  const unauthInboxTest = await inboxTestPost(
+    new NextRequest('http://localhost/api/email-engine/inboxes/inbox_1', { method: 'POST' }),
+    { params: Promise.resolve({ id: 'inbox_1' }) }
+  );
+  const unauthInboxPatch = await inboxPatch(
+    new NextRequest('http://localhost/api/email-engine/inboxes/inbox_1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dailyQuota: 20 }),
+    }),
+    { params: Promise.resolve({ id: 'inbox_1' }) }
+  );
+  const unauthInboxDelete = await inboxDelete(
+    new NextRequest('http://localhost/api/email-engine/inboxes/inbox_1', { method: 'DELETE' }),
+    { params: Promise.resolve({ id: 'inbox_1' }) }
+  );
+  assert(
+    unauthInboxGet.status === 401 &&
+      unauthInboxPost.status === 401 &&
+      unauthInboxTest.status === 401 &&
+      unauthInboxPatch.status === 401 &&
+      unauthInboxDelete.status === 401,
+    'Inbox pool endpoints reject unauthenticated callers with 401'
+  );
+
+  const ownerUserId = `inbox_owner_${Date.now()}`;
+  const otherUserId = `inbox_other_${Date.now()}`;
+  const ownerToken = await signAccessToken({
+    sub: ownerUserId,
+    email: 'owner@example.com',
+    name: 'Owner',
+    role: 'user',
+    plan: 'pro',
+  });
+  const otherToken = await signAccessToken({
+    sub: otherUserId,
+    email: 'other@example.com',
+    name: 'Other',
+    role: 'user',
+    plan: 'pro',
+  });
+  const createdInbox = await createInboxAccount({
+    userId: ownerUserId,
+    email: `pool_${Date.now()}@example.com`,
+    appPassword: 'app-password',
+    dailyQuota: 25,
+  });
+
+  const crossPatch = await inboxPatch(
+    new NextRequest(`http://localhost/api/email-engine/inboxes/${createdInbox.id}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${otherToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ dailyQuota: 10 }),
+    }),
+    { params: Promise.resolve({ id: createdInbox.id }) }
+  );
+  const crossDelete = await inboxDelete(
+    new NextRequest(`http://localhost/api/email-engine/inboxes/${createdInbox.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${otherToken}` },
+    }),
+    { params: Promise.resolve({ id: createdInbox.id }) }
+  );
+  assert(
+    crossPatch.status === 404 && crossDelete.status === 404,
+    'Cross-tenant PATCH/DELETE on another user inbox returns 404'
+  );
+
+  const badQuotaPost = await inboxesPost(
+    new NextRequest('http://localhost/api/email-engine/inboxes', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${ownerToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: 'badquota@example.com',
+        appPassword: 'secret',
+        dailyQuota: -10,
+      }),
+    })
+  );
+  const badQuotaPatch = await inboxPatch(
+    new NextRequest(`http://localhost/api/email-engine/inboxes/${createdInbox.id}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${ownerToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ warmupStartQuota: 0 }),
+    }),
+    { params: Promise.resolve({ id: createdInbox.id }) }
+  );
+  assert(
+    badQuotaPost.status === 400 && badQuotaPatch.status === 400,
+    'POST and PATCH inbox endpoints reject invalid/non-positive quota values with 400'
+  );
+
+  await deleteInboxAccount(createdInbox.id, ownerUserId);
 
   return { passed, failed };
 }
