@@ -658,7 +658,15 @@ function DossierContent({
       waterfallPromise,
     ]);
 
-    const resolvedVerification = nextVerification ?? nextWaterfall?.verification ?? null;
+    const waterfallVerification =
+      nextWaterfall?.found && nextWaterfall.verification
+        ? nextWaterfall.verification
+        : null;
+    const resolvedVerification =
+      waterfallVerification &&
+      (!nextVerification || !nextVerification.isValid || waterfallVerification.isValid)
+        ? waterfallVerification
+        : (nextVerification ?? nextWaterfall?.verification ?? null);
 
     if (!resolvedDomain && targetEmail) {
       setVerificationNotice(

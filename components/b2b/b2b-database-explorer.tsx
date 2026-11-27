@@ -349,7 +349,10 @@ export function B2BDatabaseExplorer() {
     }
   };
 
-  const claimSingleLead = async (lead: GlobalLeadRecord) => {
+  const claimSingleLead = async (
+    lead: GlobalLeadRecord,
+    options?: { throwOnError?: boolean }
+  ) => {
     setClaiming(true);
     setClaimErrorMsg(null);
     try {
@@ -365,6 +368,9 @@ export function B2BDatabaseExplorer() {
       if (!res.ok || !data.success) {
         const message =
           data.error || `Failed to claim ${lead.businessName} (HTTP ${res.status})`;
+        if (options?.throwOnError) {
+          throw new Error(message);
+        }
         setClaimErrorMsg(message);
         window.setTimeout(() => setClaimErrorMsg(null), 6000);
         return;
@@ -373,6 +379,11 @@ export function B2BDatabaseExplorer() {
       setClaimSuccessMsg(`Claimed ${lead.businessName} to your CRM!`);
       window.setTimeout(() => setClaimSuccessMsg(null), 5000);
     } catch (err) {
+      if (options?.throwOnError) {
+        throw err instanceof Error
+          ? err
+          : new Error(`Failed to claim ${lead.businessName}`);
+      }
       const message =
         err instanceof Error ? err.message : `Failed to claim ${lead.businessName}`;
       console.error('Failed to claim lead:', err);
@@ -1306,7 +1317,7 @@ export function B2BDatabaseExplorer() {
         onClaimLead={async (id) => {
           const target = leads.find((item) => item.id === id) || inspectedLead;
           if (target && target.id === id) {
-            await claimSingleLead(target);
+            await claimSingleLead(target, { throwOnError: true });
           }
         }}
         isClaimingLead={claiming}
