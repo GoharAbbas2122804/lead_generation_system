@@ -1,6 +1,8 @@
 // tests/unit/b2b-search-engine.test.ts — Unit Tests for Multi-Faceted Inverted Search & Ingestion
 
+import { NextRequest } from 'next/server';
 import { globalB2BSearchEngine } from '../../lib/b2b/search-engine';
+import { GET as searchGetHandler } from '../../app/api/b2b-database/search/route';
 
 export async function runB2BSearchEngineTests(): Promise<{ passed: number; failed: number }> {
   let passed = 0;
@@ -87,5 +89,81 @@ export async function runB2BSearchEngineTests(): Promise<{ passed: number; faile
   assert(updatedEntity.emails.includes('dr.smith@manhattanelitedental.com'), 'Appended newly discovered email to entity email array');
   assert(updatedEntity.techStack.includes('hubspot'), 'Merged new HubSpot tech signal into techStack array');
 
+  console.log('  ▶ Testing Negative Tech-Gap Filtering (excludeTechStack)...');
+
+  // 11. Negative Tech-Gap Filtering alone
+  const withoutMetaPixel = globalB2BSearchEngine.search({ excludeTechStack: ['meta_pixel'] });
+  assert(
+    withoutMetaPixel.total > 0 && withoutMetaPixel.total < globalB2BSearchEngine.getTotalCount(),
+    `Finds ${withoutMetaPixel.total} leads without Meta Pixel`
+  );
+  assert(
+    withoutMetaPixel.leads.every((l) => !l.techStack.includes('meta_pixel')),
+    'All results exclude meta_pixel from techStack'
+  );
+
+  // 12. Combined positive techStack + negative excludeTechStack (conversion gap discovery)
+  const wordpressNoPixel = globalB2BSearchEngine.search({
+    techStack: ['wordpress'],
+    excludeTechStack: ['meta_pixel'],
+  });
+  assert(
+    wordpressNoPixel.total >= 2,
+    `Finds ${wordpressNoPixel.total} WordPress leads missing Meta Pixel`
+  );
+  assert(
+    wordpressNoPixel.leads.every(
+      (l) => l.techStack.includes('wordpress') && !l.techStack.includes('meta_pixel')
+    ),
+    'Combined filter returns only leads with wordpress and without meta_pixel'
+  );
+
+  // 13. Multiple excluded tags & case/whitespace normalization
+  const noPixelNoGa4 = globalB2BSearchEngine.search({
+    excludeTechStack: [' META_PIXEL ', 'ga4'],
+  });
+  assert(
+    noPixelNoGa4.total >= 2,
+    `Finds ${noPixelNoGa4.total} leads excluding both meta_pixel and ga4`
+  );
+  assert(
+    noPixelNoGa4.leads.every(
+      (l) => !l.techStack.includes('meta_pixel') && !l.techStack.includes('ga4')
+    ),
+    'Normalizes excludeTechStack tags and excludes multiple tech signals'
+  );
+
+  // 14. API route parses ?excludeTech= and bypasses Rust engine
+  const routeRes = await searchGetHandler(
+    new NextRequest(
+      'http://localhost/api/b2b-database/search?preview=true&tech=wordpress&excludeTech=meta_pixel'
+    )
+  );
+  const routeJson = await routeRes.json();
+  assert(
+    routeRes.status === 200 && routeJson.success === true,
+    'GET /api/b2b-database/search?tech=wordpress&excludeTech=meta_pixel returns 200'
+  );
+  assert(
+    routeJson.engine === 'ts-inverted-index',
+    `API route bypasses Rust engine when excludeTech is set (engine=${routeJson.engine})`
+  );
+  assert(
+    Array.isArray(routeJson.leads) &&
+      routeJson.leads.length > 0 &&
+      routeJson.leads.every(
+        (l: { techStack: string[] }) =>
+          l.techStack.includes('wordpress') && !l.techStack.includes('meta_pixel')
+      ),
+    'API route returns only WordPress leads missing meta_pixel'
+  );
+
   return { passed, failed };
+}
+
+if (process.argv[1]?.endsWith('b2b-search-engine.test.ts')) {
+  runB2BSearchEngineTests().then(({ passed, failed }) => {
+    console.log(`\nResults: ${passed} passed, ${failed} failed`);
+    if (failed > 0) process.exit(1);
+  });
 }

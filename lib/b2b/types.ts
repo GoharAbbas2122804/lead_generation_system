@@ -79,6 +79,7 @@ export interface B2BSearchFilter {
   hasWebsite?: boolean;
   hasPhone?: boolean;
   techStack?: string[];              // e.g. ['shopify'] or ['wordpress', 'meta_pixel']
+  excludeTechStack?: string[];       // Negative tech signals for conversion-gap discovery (e.g. ['meta_pixel'])
   minRating?: number;
   minReviews?: number;
   excludeClaimedByUserId?: string;   // Hide leads already in this user's CRM

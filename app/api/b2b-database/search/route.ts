@@ -10,6 +10,15 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+function parseTechListParam(value: string | null): string[] | undefined {
+  if (!value) return undefined;
+  const parsed = value
+    .split(',')
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : undefined;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -47,11 +56,9 @@ export async function GET(request: NextRequest) {
     const hasPhone = searchParams.get('hasPhone') === 'true';
     const minRating = searchParams.get('minRating') ? parseFloat(searchParams.get('minRating')!) : undefined;
 
-    // Tech stack filter (comma-separated: e.g. 'shopify,meta_pixel')
-    const techParam = searchParams.get('tech');
-    const techStack = techParam
-      ? techParam.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
-      : undefined;
+    // Tech stack filters (comma-separated: e.g. 'shopify,meta_pixel')
+    const techStack = parseTechListParam(searchParams.get('tech'));
+    const excludeTechStack = parseTechListParam(searchParams.get('excludeTech'));
 
     const sortBy = (searchParams.get('sortBy') as B2BSearchFilter['sortBy']) || 'score_desc';
     const page = searchParams.get('page') ? parseInt(searchParams.get('page')!, 10) : 1;
@@ -75,6 +82,7 @@ export async function GET(request: NextRequest) {
       hasPhone,
       minRating,
       techStack,
+      excludeTechStack,
       lat,
       lng,
       radiusMiles,
@@ -85,7 +93,10 @@ export async function GET(request: NextRequest) {
     };
 
     // Route to Rust RoaringBitmap daemon if online, fallback to TS Inverted Index
-    const rustResult = await searchViaRustEngine(filter);
+    // Bypass Rust when excludeTechStack is set since ghost-search does not support negative tech filtering
+    const rustResult = filter.excludeTechStack?.length
+      ? null
+      : await searchViaRustEngine(filter);
     const result = rustResult || globalB2BSearchEngine.search(filter);
     const leads = access.isPreview
       ? result.leads.map(projectLeadForPreview)
