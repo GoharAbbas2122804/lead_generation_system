@@ -12,6 +12,7 @@ import { runInfrastructureSentryTests } from '../tests/unit/infrastructure-sentr
 import { runAgentUnitTests } from '../tests/unit/agents.test';
 import { runRustSearchBridgeTests } from '../tests/unit/rust-search-bridge.test';
 import { runToolsEnrichmentSmtpTests } from '../tests/unit/tools-enrichment-smtp.test';
+import { runPreviewMaskingTests } from '../tests/unit/preview-masking.test';
 
 async function main() {
   const startTime = Date.now();
@@ -36,6 +37,7 @@ async function main() {
     { name: 'Autonomous AI Agents (Ghost Scout & Ghost Closer)', run: runAgentUnitTests },
     { name: 'Rust RoaringBitmap Engine & Geospatial Radius Bridge', run: runRustSearchBridgeTests },
     { name: 'Tools A & D: Deep SMTP Handshake & Waterfall Enrichment', run: runToolsEnrichmentSmtpTests },
+    { name: 'Public Preview Masking & Search Auth Guard', run: runPreviewMaskingTests },
   ];
 
   for (const suite of suites) {

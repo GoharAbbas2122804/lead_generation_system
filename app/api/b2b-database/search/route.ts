@@ -3,12 +3,36 @@ import { NextRequest, NextResponse } from 'next/server';
 import { globalB2BSearchEngine } from '@/lib/b2b/search-engine';
 import { searchViaRustEngine } from '@/lib/b2b/rust-search-client';
 import { B2BSearchFilter } from '@/lib/b2b/types';
+import {
+  projectLeadForPreview,
+  resolveSearchRequestAccess,
+} from '@/lib/b2b/preview-mask';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
+    const previewParam = searchParams.get('preview');
+    const requestedLimit = searchParams.get('limit')
+      ? parseInt(searchParams.get('limit')!, 10)
+      : 25;
+
+    const access = await resolveSearchRequestAccess(
+      request,
+      previewParam,
+      requestedLimit
+    );
+    if (!access.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'Authentication required for full B2B directory search. Pass preview=true for public preview.',
+        },
+        { status: 401 }
+      );
+    }
 
     const query = searchParams.get('q') || searchParams.get('search') || undefined;
     const nicheSlug = searchParams.get('niche') || undefined;
@@ -31,7 +55,7 @@ export async function GET(request: NextRequest) {
 
     const sortBy = (searchParams.get('sortBy') as B2BSearchFilter['sortBy']) || 'score_desc';
     const page = searchParams.get('page') ? parseInt(searchParams.get('page')!, 10) : 1;
-    const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 25;
+    const limit = access.clampedLimit;
     const excludeClaimedByUserId = searchParams.get('excludeClaimed') || undefined;
     const lat = searchParams.get('lat') ? parseFloat(searchParams.get('lat')!) : undefined;
     const lng = searchParams.get('lng') ? parseFloat(searchParams.get('lng')!) : undefined;
@@ -63,10 +87,15 @@ export async function GET(request: NextRequest) {
     // Route to Rust RoaringBitmap daemon if online, fallback to TS Inverted Index
     const rustResult = await searchViaRustEngine(filter);
     const result = rustResult || globalB2BSearchEngine.search(filter);
+    const leads = access.isPreview
+      ? result.leads.map(projectLeadForPreview)
+      : result.leads;
 
     return NextResponse.json({
       success: true,
       ...result,
+      leads,
+      isPreview: access.isPreview,
     });
   } catch (error) {
     console.error('Error during B2B lead search:', error);
