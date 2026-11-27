@@ -159,8 +159,10 @@ export function B2BDatabaseExplorer() {
   const [inspectedLead, setInspectedLead] = useState<GlobalLeadRecord | null>(null);
   const [icpOverrides, setIcpOverrides] = useState<Record<string, boolean>>({});
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
+  const [claimedLeadIds, setClaimedLeadIds] = useState<Set<string>>(new Set());
   const [claiming, setClaiming] = useState(false);
   const [claimSuccessMsg, setClaimSuccessMsg] = useState<string | null>(null);
+  const [claimErrorMsg, setClaimErrorMsg] = useState<string | null>(null);
   const [targetCrmStage, setTargetCrmStage] = useState('new');
   const [scoutTarget, setScoutTarget] = useState<{
     companyName: string;
@@ -349,17 +351,33 @@ export function B2BDatabaseExplorer() {
 
   const claimSingleLead = async (lead: GlobalLeadRecord) => {
     setClaiming(true);
+    setClaimErrorMsg(null);
     try {
       const res = await fetch('/api/b2b-database/claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ leadIds: [lead.id], targetStage: 'new' }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setClaimSuccessMsg(`Claimed ${lead.businessName} to your CRM!`);
-        window.setTimeout(() => setClaimSuccessMsg(null), 5000);
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.success) {
+        const message =
+          data.error || `Failed to claim ${lead.businessName} (HTTP ${res.status})`;
+        setClaimErrorMsg(message);
+        window.setTimeout(() => setClaimErrorMsg(null), 6000);
+        return;
       }
+      setClaimedLeadIds((prev) => new Set(prev).add(lead.id));
+      setClaimSuccessMsg(`Claimed ${lead.businessName} to your CRM!`);
+      window.setTimeout(() => setClaimSuccessMsg(null), 5000);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : `Failed to claim ${lead.businessName}`;
+      console.error('Failed to claim lead:', err);
+      setClaimErrorMsg(message);
+      window.setTimeout(() => setClaimErrorMsg(null), 6000);
     } finally {
       setClaiming(false);
     }
@@ -369,26 +387,44 @@ export function B2BDatabaseExplorer() {
     if (selectedLeadIds.size === 0) return;
     setClaiming(true);
     setClaimSuccessMsg(null);
+    setClaimErrorMsg(null);
     try {
+      const idsToClaim = Array.from(selectedLeadIds);
       const res = await fetch('/api/b2b-database/claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          leadIds: Array.from(selectedLeadIds),
+          leadIds: idsToClaim,
           targetStage: targetCrmStage,
         }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setClaimSuccessMsg(
-          `Successfully claimed ${data.claimedCount} leads into your CRM (${targetCrmStage.toUpperCase()} stage)!`
-        );
-        setSelectedLeadIds(new Set());
-        void fetchResults();
-        window.setTimeout(() => setClaimSuccessMsg(null), 6000);
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        claimedCount?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.success) {
+        const message = data.error || `Failed to claim selected leads (HTTP ${res.status})`;
+        setClaimErrorMsg(message);
+        window.setTimeout(() => setClaimErrorMsg(null), 6000);
+        return;
       }
+      setClaimedLeadIds((prev) => {
+        const next = new Set(prev);
+        for (const id of idsToClaim) next.add(id);
+        return next;
+      });
+      setClaimSuccessMsg(
+        `Successfully claimed ${data.claimedCount ?? idsToClaim.length} leads into your CRM (${targetCrmStage.toUpperCase()} stage)!`
+      );
+      setSelectedLeadIds(new Set());
+      void fetchResults();
+      window.setTimeout(() => setClaimSuccessMsg(null), 6000);
     } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to claim selected leads';
       console.error('Failed to claim leads:', err);
+      setClaimErrorMsg(message);
+      window.setTimeout(() => setClaimErrorMsg(null), 6000);
     } finally {
       setClaiming(false);
     }
@@ -616,7 +652,7 @@ export function B2BDatabaseExplorer() {
         </div>
       </div>
 
-      {/* Success Notification */}
+      {/* Success & Error Notifications */}
       <AnimatePresence>
         {claimSuccessMsg && (
           <motion.div
@@ -637,6 +673,28 @@ export function B2BDatabaseExplorer() {
               <span>Open Pipeline CRM</span>
               <ArrowRight size={12} />
             </a>
+          </motion.div>
+        )}
+        {claimErrorMsg && (
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+            className="p-3.5 rounded-2xl bg-[var(--signal-crimson)]/10 border border-[var(--signal-crimson)]/30 text-[var(--signal-crimson)] text-xs flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={15} />
+              <span>{claimErrorMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setClaimErrorMsg(null)}
+              aria-label="Dismiss claim error"
+              className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)] rounded"
+            >
+              <X size={14} />
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1245,11 +1303,18 @@ export function B2BDatabaseExplorer() {
           });
           setInspectedLead(null);
         }}
-        onOpenEditModal={() => {
-          if (inspectedLead) {
-            void claimSingleLead(inspectedLead);
+        onClaimLead={async (id) => {
+          const target = leads.find((item) => item.id === id) || inspectedLead;
+          if (target && target.id === id) {
+            await claimSingleLead(target);
           }
         }}
+        isClaimingLead={claiming}
+        isLeadClaimed={Boolean(
+          inspectedLead &&
+            (claimedLeadIds.has(inspectedLead.id) ||
+              inspectedLead.claimedByUserIds.includes('usr_default_agent'))
+        )}
         onToggleICP={async (record) => {
           setIcpOverrides((prev) => ({
             ...prev,
