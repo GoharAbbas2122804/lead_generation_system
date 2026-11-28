@@ -9,6 +9,8 @@ import { Search } from 'lucide-react';
 import { GhostLogo } from '@/components/ghost-logo';
 import { InteractiveWorkbench } from '@/components/landing/interactive-workbench';
 import { SequenceDemoPanel } from '@/components/landing/sequence-demo-panel';
+import { GhostDoodleFooter } from '@/components/landing/ghost-doodle-footer';
+import { WhyChooseGhost } from '@/components/landing/why-choose-ghost';
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
@@ -296,6 +298,9 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
           <SequenceDemoPanel />
         </section>
 
+        {/* Why Choose Ghost AI — 8-Card Interactive Bento */}
+        <WhyChooseGhost />
+
         {/* Closing Action Band */}
         <section className="reveal-up border-t border-[var(--surface-hairline)] py-16 sm:py-20">
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
@@ -326,50 +331,23 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-[var(--surface-hairline)] py-10 text-sm text-[var(--ink-secondary)]">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-[var(--ink-primary)] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              <GhostLogo size={18} />
-              <span className="font-medium">Ghost</span>
-            </Link>
-            <span className="text-[var(--ink-tertiary)]">
-              B2B intelligence and outbound
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-6">
-            <a
-              href="#directory"
-              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              Directory
-            </a>
-            <a
-              href="#deliverability"
-              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              Deliverability
-            </a>
-            <a
-              href="#sequences"
-              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              Sequences
-            </a>
-            <Link
-              href={isAuthenticated ? '/dashboard' : '/login'}
-              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              {isAuthenticated ? 'Open workspace' : 'Sign in'}
-            </Link>
-          </div>
-        </div>
-      </footer>
+      {/* Interactive Ghost AI Doodle Crew Footer */}
+      <GhostDoodleFooter
+        actions={[
+          {
+            label: isAuthenticated ? 'Open Workspace' : 'Claim Free Leads',
+            href: isAuthenticated ? '/dashboard/database' : claimHref,
+            icon: 'bolt',
+            variant: 'solid',
+          },
+          {
+            label: 'Explore Directory',
+            href: '#directory',
+            icon: 'target',
+            variant: 'outline',
+          },
+        ]}
+      />
     </div>
   );
 }
