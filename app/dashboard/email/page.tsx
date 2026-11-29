@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   Play, Send, History, Settings, Users, Brain, Sparkles, CheckCircle2,
   AlertCircle, Loader2, Mail, ArrowRight, ArrowLeft, CheckSquare, Square,
-  Search, Plus, Trash2, Eye, AtSign, Zap, Key, Sliders, FileText,
+  Search, Plus, Trash2, Eye, EyeOff, AtSign, Zap, Key, Sliders, FileText,
   Check, RefreshCw, Info, ListPlus, ChevronRight, ShieldCheck, Flame,
   Clock, CheckCheck, X
 } from 'lucide-react';
@@ -76,7 +76,9 @@ export default function EmailEnginePage() {
 
   // Campaign Execution & Progress
   const [isExecuting, setIsExecuting] = useState<boolean>(false);
+  const [isStopping, setIsStopping] = useState<boolean>(false);
   const [executionCancelled, setExecutionCancelled] = useState<boolean>(false);
+  const stopRequestedRef = useRef<boolean>(false);
   const [executionProgress, setExecutionProgress] = useState<{
     current: number;
     total: number;
@@ -92,6 +94,8 @@ export default function EmailEnginePage() {
   const [gmailTesting, setGmailTesting] = useState<boolean>(false);
   const [gmailStatusMessage, setGmailStatusMessage] = useState<string>('');
   const [gmailModalOpen, setGmailModalOpen] = useState<boolean>(false);
+  const [showAppPassword, setShowAppPassword] = useState<boolean>(false);
+  const [syncingReplies, setSyncingReplies] = useState<boolean>(false);
 
   // Single Direct Send Mode
   const [singleLeadId, setSingleLeadId] = useState<string>('');
@@ -125,11 +129,9 @@ export default function EmailEnginePage() {
     const hfToken = localStorage.getItem('HF_TOKEN') || undefined;
     const hfSpaceUrl = localStorage.getItem('HF_SPACE_URL') || undefined;
     const hfModel = localStorage.getItem('HF_MODEL') || undefined;
-    const nvidiaKey = localStorage.getItem('NVIDIA_API_KEY') || undefined;
-    const aiGatewayKey = localStorage.getItem('AI_GATEWAY_KEY') || undefined;
 
     return {
-      apiKey: hfToken || nvidiaKey || aiGatewayKey,
+      apiKey: hfToken,
       hfSpaceUrl,
       model: hfModel,
       provider: hfToken || hfSpaceUrl ? ('huggingface' as const) : undefined,
@@ -197,6 +199,8 @@ export default function EmailEnginePage() {
       setSelectedServiceId(activeSrv.id);
       setServicePitch(activeSrv.pitchHook || activeSrv.description);
     }
+
+    // Load Second Brain template defaults
     if (storedBrain.emailTemplates.length > 0) {
       setSelectedTemplateId(storedBrain.emailTemplates[0].id);
       const defaultTpl = storedBrain.emailTemplates.find((t) => t.isDefault) || storedBrain.emailTemplates[0];
@@ -204,6 +208,22 @@ export default function EmailEnginePage() {
       setBodyTemplate(defaultTpl.body);
     }
     setCampaignName(`Outreach Sequence · ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`);
+
+    // Check for Google OAuth callback params in URL
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('gmail_connected') === 'true') {
+        const returnedEmail = urlParams.get('email');
+        notify(`Google account ${returnedEmail ? `(${returnedEmail}) ` : ''}connected successfully via OAuth!`, 'success');
+        setGmailConnected(true);
+        if (returnedEmail) setGmailEmail(returnedEmail);
+        setProvider('gmail');
+        window.history.replaceState({}, '', window.location.pathname);
+      } else if (urlParams.get('gmail_error')) {
+        notify(`Google OAuth failed: ${urlParams.get('gmail_error')}`, 'error');
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    }
   }, [refreshData]);
 
   // Compute Active List Leads
@@ -423,6 +443,15 @@ export default function EmailEnginePage() {
     });
   };
 
+  // Stop Campaign Handler
+  const handleStopCampaign = () => {
+    if (!isExecuting || stopRequestedRef.current) return;
+    stopRequestedRef.current = true;
+    setIsStopping(true);
+    setExecutionCancelled(true);
+    notify('Stopping campaign… Completing current contact and dispatching summary email report.', 'success');
+  };
+
   // ── Launch Campaign & Progress Flow ─────────────────────────
   const handleLaunchCampaign = async () => {
     if (selectedLeadIds.size === 0) {
@@ -438,6 +467,8 @@ export default function EmailEnginePage() {
       return;
     }
 
+    stopRequestedRef.current = false;
+    setIsStopping(false);
     setIsExecuting(true);
     setExecutionCancelled(false);
 
@@ -449,6 +480,7 @@ export default function EmailEnginePage() {
         body: JSON.stringify({
           name: campaignName.trim() || `Outreach Sequence ${new Date().toLocaleDateString()}`,
           listId: selectedListId || null,
+          selectedLeadIds: targetIds,
           subject: subjectTemplate,
           bodyTemplate,
           provider,
@@ -474,7 +506,14 @@ export default function EmailEnginePage() {
         logs,
       });
 
+      let sentSuccessCount = 0;
+      let failedErrorCount = 0;
+
       for (let i = 0; i < targetIds.length; i++) {
+        if (stopRequestedRef.current) {
+          break;
+        }
+
         const leadId = targetIds[i];
         const lead = allLeads.find((l) => l.id === leadId);
         const leadName = lead?.businessName || `Lead #${i + 1}`;
@@ -484,57 +523,82 @@ export default function EmailEnginePage() {
           current: i,
           total: targetIds.length,
           activeLeadName: leadName,
-          statusText: `Dispatching email (${i + 1}/${targetIds.length}) to ${leadEmail}…`,
+          statusText: `Dispatching email (${i + 1}/${targetIds.length}) to ${leadEmail || 'recipient'}…`,
           logs,
         });
 
-        try {
-          const preDraft = personalizedDrafts[leadId];
-          const sendRes = await fetch('/api/email-engine/campaigns/send-lead', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              campaignId: campaign.id,
-              leadId,
-              subjectTemplate,
-              bodyTemplate,
-              servicePitch,
-              provider,
-              senderName: brain?.personal.name || 'Gohar Abbas',
-              portfolioUrl: brain?.socials.portfolio,
-              bookingUrl: brain?.socials.bookingLink,
-              useAutonomousBrain: autonomousBrainMode,
-              personalizedSubject: preDraft?.subject,
-              personalizedBody: preDraft?.body,
-              brainProfile: brain,
-              apiKey: getAiOverrideConfig().apiKey,
-              tone: brain?.personal.toneOfVoice || 'Sharp, consultative, value-first',
-            }),
-          });
+        let sendData: any = null;
+        let isSendOk = false;
+        let dispatchErrMsg = '';
 
-          const sendData = await sendRes.json();
-          if (sendRes.ok && sendData.success) {
-            logs.unshift({
-              leadName,
-              email: leadEmail,
-              status: 'sent',
-              message: sendData.isSimulated ? 'Simulated dispatch' : `Message ID: ${sendData.messageId || 'Delivered'}`,
+        // Up to 2 attempts per lead to overcome transient network or server timeouts
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const preDraft = personalizedDrafts[leadId];
+            const sendRes = await fetch('/api/email-engine/campaigns/send-lead', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                campaignId: campaign.id,
+                leadId,
+                subjectTemplate,
+                bodyTemplate,
+                servicePitch,
+                provider,
+                senderName: brain?.personal.name || 'Gohar Abbas',
+                portfolioUrl: brain?.socials.portfolio,
+                bookingUrl: brain?.socials.bookingLink,
+                useAutonomousBrain: autonomousBrainMode,
+                personalizedSubject: preDraft?.subject,
+                personalizedBody: preDraft?.body,
+                brainProfile: brain,
+                apiKey: getAiOverrideConfig().apiKey,
+                tone: brain?.personal.toneOfVoice || 'Sharp, consultative, value-first',
+              }),
             });
-          } else {
-            logs.unshift({
-              leadName,
-              email: leadEmail,
-              status: 'failed',
-              message: sendData.error || 'Dispatch error',
-            });
+
+            sendData = await sendRes.json();
+            isSendOk = sendRes.ok && Boolean(sendData.success);
+            if (isSendOk || (sendData && sendData.success === false)) {
+              // Proper response received (sent or recorded failure)
+              break;
+            }
+          } catch (netErr) {
+            dispatchErrMsg = netErr instanceof Error ? netErr.message : 'Network error';
+            if (attempt === 0 && !stopRequestedRef.current) {
+              await new Promise((r) => setTimeout(r, 2000));
+            }
           }
-        } catch (dispatchErr) {
+        }
+
+        if (isSendOk) {
+          sentSuccessCount++;
+          logs.unshift({
+            leadName,
+            email: leadEmail,
+            status: 'sent',
+            message: sendData?.isSimulated ? 'Simulated dispatch' : `Message ID: ${sendData?.messageId || 'Delivered'}`,
+          });
+        } else {
+          failedErrorCount++;
           logs.unshift({
             leadName,
             email: leadEmail,
             status: 'failed',
-            message: dispatchErr instanceof Error ? dispatchErr.message : 'Network error',
+            message: sendData?.error || dispatchErrMsg || 'Dispatch error',
           });
+        }
+
+        // If user pressed stop during the current send, exit loop cleanly now
+        if (stopRequestedRef.current) {
+          setExecutionProgress({
+            current: i + 1,
+            total: targetIds.length,
+            activeLeadName: leadName,
+            statusText: `Campaign stopped by user at contact ${i + 1}/${targetIds.length}. Generating email report…`,
+            logs: [...logs],
+          });
+          break;
         }
 
         setExecutionProgress({
@@ -546,16 +610,62 @@ export default function EmailEnginePage() {
         });
 
         if (i < targetIds.length - 1 && delaySeconds > 0) {
-          await new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000));
+          // Responsive cooldown that terminates immediately if Stop is clicked
+          const sleepStep = 500;
+          const totalSleep = delaySeconds * 1000;
+          let elapsed = 0;
+          while (elapsed < totalSleep && !stopRequestedRef.current) {
+            await new Promise((resolve) => setTimeout(resolve, sleepStep));
+            elapsed += sleepStep;
+          }
         }
       }
 
-      notify(`Campaign "${campaign.name}" completed! All target leads processed.`);
+      const wasStopped = stopRequestedRef.current;
+
+      // Dispatch Executive Summary Report Email (both when stopped by user AND when naturally completed)
+      try {
+        const reportRes = await fetch('/api/email-engine/campaigns/report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            campaignId: campaign.id,
+            reason: wasStopped ? 'stopped_by_user' : 'completed',
+            targetEmail: gmailEmail || undefined,
+            sentCount: sentSuccessCount,
+            failedCount: failedErrorCount,
+            totalLeads: targetIds.length,
+          }),
+        });
+
+        const reportData = await reportRes.json();
+        if (reportData.reportSent) {
+          notify(
+            wasStopped
+              ? `Campaign stopped. Summary email report sent to ${reportData.recipient}!`
+              : `Campaign completed! Summary email report sent to ${reportData.recipient}!`
+          );
+        } else {
+          notify(
+            wasStopped
+              ? `Campaign stopped (${sentSuccessCount} sent, ${failedErrorCount} failed).`
+              : `Campaign "${campaign.name}" completed! All target leads processed.`
+          );
+        }
+      } catch {
+        notify(
+          wasStopped
+            ? `Campaign stopped (${sentSuccessCount} sent, ${failedErrorCount} failed).`
+            : `Campaign "${campaign.name}" completed! All target leads processed.`
+        );
+      }
+
       void refreshData();
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Campaign launch failed', 'error');
     } finally {
       setIsExecuting(false);
+      setIsStopping(false);
     }
   };
 
@@ -646,6 +756,35 @@ export default function EmailEnginePage() {
       }
     } catch {
       notify('Failed to disconnect Gmail', 'error');
+    }
+  };
+
+  const handleSyncReplies = async () => {
+    setSyncingReplies(true);
+    try {
+      const res = await fetch('/api/email-engine/gmail/sync', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to sync replies');
+
+      const count = data.report?.repliesProcessed || 0;
+      const meetingMatches =
+        data.report?.matches?.filter(
+          (m: { classification?: { intent?: string } }) => m.classification?.intent === 'meeting_request'
+        ).length || 0;
+
+      if (meetingMatches > 0) {
+        notify(`🎉 Synced ${count} replies! ${meetingMatches} meeting request(s) auto-promoted to CRM!`, 'success');
+      } else if (count > 0) {
+        notify(`Inbox sync complete: ${count} inbound replies processed and classified.`, 'success');
+      } else {
+        notify('Inbox checked: No new unread prospect replies found.', 'success');
+      }
+      refreshData();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to sync inbox replies';
+      notify(msg, 'error');
+    } finally {
+      setSyncingReplies(false);
     }
   };
 
@@ -805,24 +944,51 @@ export default function EmailEnginePage() {
           </Link>
 
           {/* Gmail Status Pill */}
-          <button
-            type="button"
-            onClick={() => {
-              if (gmailConnected) {
-                setActiveTab('settings');
-              } else {
-                setGmailModalOpen(true);
-              }
-            }}
-            className={`text-xs px-3 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all cursor-pointer ${
-              gmailConnected
-                ? 'border-emerald-500/30 bg-emerald-950/20 hover:bg-emerald-900/30 text-emerald-200'
-                : 'border-amber-500/30 bg-amber-950/20 hover:bg-amber-900/30 text-amber-200'
-            }`}
-          >
-            <div className={`w-2 h-2 rounded-full ${gmailConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-            <span>{gmailConnected ? `Gmail: ${gmailEmail}` : 'Connect Gmail'}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (gmailConnected) {
+                  setActiveTab('settings');
+                } else {
+                  setGmailStatusMessage('');
+                  setGmailModalOpen(true);
+                }
+              }}
+              className={`text-xs px-3 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all cursor-pointer ${
+                gmailConnected
+                  ? 'border-emerald-500/30 bg-emerald-950/20 hover:bg-emerald-900/30 text-emerald-200'
+                  : 'border-amber-500/30 bg-amber-950/20 hover:bg-amber-900/30 text-amber-200'
+              }`}
+            >
+              <div className={`w-2 h-2 rounded-full ${gmailConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+              <span>{gmailConnected ? `Connected: ${gmailEmail}` : 'Connect Gmail'}</span>
+            </button>
+
+            {gmailConnected && (
+              <button
+                type="button"
+                onClick={handleDisconnectGmail}
+                className="text-xs px-2.5 py-1.5 rounded-xl border border-red-500/30 bg-red-950/20 hover:bg-red-900/30 text-red-300 transition-all cursor-pointer"
+                title="Disconnect Gmail account"
+              >
+                Disconnect
+              </button>
+            )}
+          </div>
+
+          {gmailConnected && (
+            <button
+              type="button"
+              disabled={syncingReplies}
+              onClick={handleSyncReplies}
+              className="text-xs px-3 py-1.5 rounded-xl border border-blue-500/30 bg-blue-950/20 hover:bg-blue-900/30 text-blue-200 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+              title="Sync unread prospect replies from your Gmail inbox"
+            >
+              <RefreshCw size={12} className={syncingReplies ? 'animate-spin' : ''} />
+              <span>{syncingReplies ? 'Syncing...' : 'Fetch Replies'}</span>
+            </button>
+          )}
 
           <span className="text-xs px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-[var(--color-moon-mist)] flex items-center gap-1.5 font-mono">
             <Users size={13} className="text-purple-400" />
@@ -1528,25 +1694,48 @@ export default function EmailEnginePage() {
                     </div>
                   </div>
 
-                  {/* Big Launch Trigger */}
-                  <button
-                    type="button"
-                    onClick={handleLaunchCampaign}
-                    disabled={isExecuting || selectedLeadIds.size === 0}
-                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-purple-900/40 transition-all disabled:opacity-50"
-                  >
-                    {isExecuting ? (
-                      <>
-                        <Loader2 size={16} className="animate-spin" />
-                        <span>Dispatching Sequence ({executionProgress?.current || 0}/{selectedLeadIds.size})…</span>
-                      </>
-                    ) : (
-                      <>
-                        <Zap size={16} className="text-yellow-300" />
-                        <span>Launch Campaign to {selectedLeadIds.size} Leads</span>
-                      </>
-                    )}
-                  </button>
+                  {/* Big Launch Trigger or Active Execution Controls */}
+                  {isExecuting ? (
+                    <div className="space-y-2">
+                      <div className="w-full py-2.5 px-4 rounded-xl bg-purple-950/40 border border-purple-500/30 text-purple-200 text-xs font-medium flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Loader2 size={14} className="animate-spin text-purple-400" />
+                          <span>Dispatching sequence ({executionProgress?.current || 0}/{selectedLeadIds.size})…</span>
+                        </div>
+                        <span className="font-mono text-purple-300 font-bold">
+                          {Math.round(((executionProgress?.current || 0) / (selectedLeadIds.size || 1)) * 100)}%
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleStopCampaign}
+                        disabled={isStopping}
+                        className="w-full py-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-rose-900/30 transition-all disabled:opacity-50"
+                      >
+                        {isStopping ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            <span>Stopping… Finishing Lead &amp; Sending Report</span>
+                          </>
+                        ) : (
+                          <>
+                            <Square size={13} className="fill-current text-white" />
+                            <span>Stop Campaign &amp; Send Mail Report</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleLaunchCampaign}
+                      disabled={selectedLeadIds.size === 0}
+                      className="w-full py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-purple-900/40 transition-all disabled:opacity-50"
+                    >
+                      <Zap size={16} className="text-yellow-300" />
+                      <span>Launch Campaign to {selectedLeadIds.size} Leads</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Right: Realistic Email Preview Card */}
@@ -1606,10 +1795,31 @@ export default function EmailEnginePage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <span className="text-xs font-mono font-bold text-purple-300">
                     {Math.round((executionProgress.current / executionProgress.total) * 100)}%
                   </span>
+                  {isExecuting && (
+                    <button
+                      type="button"
+                      onClick={handleStopCampaign}
+                      disabled={isStopping}
+                      className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
+                      title="Gracefully stop campaign and receive summary report via email"
+                    >
+                      {isStopping ? (
+                        <>
+                          <Loader2 size={13} className="animate-spin" />
+                          <span>Stopping…</span>
+                        </>
+                      ) : (
+                        <>
+                          <Square size={12} className="fill-current text-rose-300" />
+                          <span>Stop Campaign</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -2138,6 +2348,159 @@ export default function EmailEnginePage() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Connect Personal Gmail Inbox Modal */}
+      {gmailModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="surface-card w-full max-w-lg p-6 rounded-2xl bg-[#0f1115] border border-[var(--color-glass-edge)] space-y-4 shadow-2xl">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+                  <Mail size={16} className="text-amber-400" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-white">Connect Personal Gmail Inbox</h3>
+                  <p className="text-[11px] text-[var(--color-moon-mist)]">
+                    Direct SMTP &amp; IMAP integration — 100% deliverability for any user.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGmailModalOpen(false)}
+                className="text-gray-400 hover:text-white cursor-pointer p-1"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Visual 3-Step Setup Guide */}
+            <div className="p-3.5 rounded-xl bg-gradient-to-b from-blue-950/20 to-purple-950/20 border border-blue-500/20 space-y-2 text-xs">
+              <div className="flex items-center justify-between font-medium text-white text-[11px]">
+                <span className="flex items-center gap-1.5 text-blue-300">
+                  <Key size={13} />
+                  <span>30-Second Setup Guide</span>
+                </span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-normal">
+                  Universal for all Gmail accounts
+                </span>
+              </div>
+              <div className="space-y-1.5 text-[11px] text-[var(--color-moon-mist)] pl-1">
+                <div className="flex items-start gap-2">
+                  <span className="w-4 h-4 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">1</span>
+                  <span>
+                    Verify <strong>2-Step Verification</strong> is ON in your{' '}
+                    <a
+                      href="https://myaccount.google.com/security"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-400 hover:text-blue-300 underline font-medium"
+                    >
+                      Google Security Settings ↗
+                    </a>
+                  </span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="w-4 h-4 rounded-full bg-purple-500/20 text-purple-300 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">2</span>
+                  <span>
+                    Generate an App Password at{' '}
+                    <a
+                      href="https://myaccount.google.com/apppasswords"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-purple-400 hover:text-purple-300 underline font-medium"
+                    >
+                      myaccount.google.com/apppasswords ↗
+                    </a>
+                    {' '}(Name it <em>"Outreach Engine"</em>).
+                  </span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">3</span>
+                  <span>Paste your Gmail address and 16-character code below and click Verify.</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Input Form */}
+            <form onSubmit={handleConnectGmail} className="space-y-3.5">
+              <div>
+                <label className="text-xs font-medium text-[var(--color-moon-mist)] block mb-1">
+                  Your Gmail Address
+                </label>
+                <div className="relative">
+                  <input
+                    type="email"
+                    value={gmailForm.email}
+                    onChange={(e) => setGmailForm((prev) => ({ ...prev, email: e.target.value }))}
+                    placeholder="you@gmail.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs text-white focus:outline-none focus:border-blue-500/50 pl-9"
+                    required
+                  />
+                  <Mail size={14} className="absolute left-3 top-3 text-gray-500" />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-[var(--color-moon-mist)]">
+                    16-Digit Google App Password
+                  </label>
+                  <span className="text-[10px] text-gray-400">Spaces are stripped automatically</span>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showAppPassword ? 'text' : 'password'}
+                    value={gmailForm.appPassword}
+                    onChange={(e) => setGmailForm((prev) => ({ ...prev, appPassword: e.target.value }))}
+                    placeholder="xxxx xxxx xxxx xxxx"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs font-mono text-white focus:outline-none focus:border-blue-500/50 pl-9 pr-9"
+                    required
+                  />
+                  <Key size={14} className="absolute left-3 top-3 text-gray-500" />
+                  <button
+                    type="button"
+                    onClick={() => setShowAppPassword((prev) => !prev)}
+                    className="absolute right-3 top-3 text-gray-500 hover:text-gray-300 cursor-pointer"
+                  >
+                    {showAppPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 text-[10px] text-gray-400">
+                <ShieldCheck size={12} className="text-emerald-400 shrink-0" />
+                <span>Encrypted with AES-256 before storage. Never shared or exposed.</span>
+              </div>
+
+              {gmailStatusMessage && (
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300 flex items-start gap-2">
+                  <AlertCircle size={15} className="text-red-400 shrink-0 mt-0.5" />
+                  <span>{gmailStatusMessage}</span>
+                </div>
+              )}
+
+              <div className="pt-2 flex justify-end gap-2.5 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setGmailModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-white/10 text-xs text-[var(--color-moon-mist)] hover:bg-white/5 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <PearlButton
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  label={gmailTesting ? 'Verifying SMTP & IMAP Sockets...' : 'Verify & Connect Inbox'}
+                  disabled={gmailTesting}
+                />
+              </div>
+            </form>
           </div>
         </div>
       )}

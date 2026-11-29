@@ -27,6 +27,7 @@ export interface ScrapeFilters {
   // Decision maker filters (LinkedIn, Apollo)
   jobTitle?: string;
   seniority?: string;
+  apolloApiKey?: string;
   // Funded startups (Crunchbase, Wellfound)
   fundingStage?: string;
   minFunding?: string;

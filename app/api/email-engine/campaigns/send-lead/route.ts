@@ -27,6 +27,7 @@ function interpolateTemplate(template: string, vars: Record<string, string>): st
 }
 
 import { isEmailSuppressed } from '@/lib/email/suppression';
+import { injectTrackingIntoHtml } from '@/lib/email/tracking';
 
 export async function POST(req: Request) {
   try {
@@ -63,9 +64,34 @@ export async function POST(req: Request) {
 
     const recipientEmail = lead.email || (lead.emails && lead.emails[0]);
     if (!recipientEmail) {
+      await addCampaignLog({
+        campaignId,
+        leadId,
+        recipient: 'No email found',
+        subject: subjectTemplate || 'Outreach',
+        status: 'failed',
+        error: `Lead "${lead.businessName}" has no valid email address.`,
+      });
+
+      const campaign = await getCampaignById(campaignId);
+      if (campaign) {
+        const nextFailed = campaign.failedCount + 1;
+        const isDone = campaign.sentCount + nextFailed >= campaign.totalLeads;
+        await updateCampaign(campaignId, {
+          failedCount: nextFailed,
+          status: isDone ? 'completed' : 'running',
+          completedAt: isDone ? new Date().toISOString() : undefined,
+        });
+      }
+
       return NextResponse.json(
-        { error: `Lead "${lead.businessName}" has no valid email address.` },
-        { status: 400 }
+        {
+          success: false,
+          error: `Lead "${lead.businessName}" has no valid email address.`,
+          recipient: '',
+          leadName: lead.businessName,
+        },
+        { status: 200 }
       );
     }
 
@@ -141,7 +167,7 @@ export async function POST(req: Request) {
     finalSubject = parseSpintax(finalSubject);
     finalBodyText = parseSpintax(finalBodyText);
 
-    const formattedHtml = `
+    const rawHtml = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; color: #1f2937; line-height: 1.65; max-width: 600px;">
         ${finalBodyText
           .split('\n\n')
@@ -149,6 +175,13 @@ export async function POST(req: Request) {
           .join('')}
       </div>
     `;
+
+    // Embed open tracking pixel and click tracking links
+    const formattedHtml = injectTrackingIntoHtml(rawHtml, {
+      leadId,
+      campaignId,
+      recipientEmail,
+    });
 
     let dispatchSuccess = false;
     let messageId: string | undefined;
@@ -291,7 +324,7 @@ export async function POST(req: Request) {
           recipient: recipientEmail,
           leadName: lead.businessName,
         },
-        { status: 500 }
+        { status: 200 }
       );
     }
 

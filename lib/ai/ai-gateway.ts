@@ -32,6 +32,31 @@ export interface OfferedServiceRecommendation {
   deliverables?: string[];
 }
 
+export interface SourceSpecificOutreach {
+  channel: 'linkedin_dm' | 'cold_email' | 'review_defense' | 'hiring_pitch' | 'local_seo' | 'quote_conversion' | 'general';
+  channelLabel: string;
+  badge: string;
+  subject?: string;
+  hook: string;
+}
+
+export interface SourceSignalItem {
+  label: string;
+  value: string;
+  status?: 'positive' | 'warning' | 'alert' | 'neutral';
+}
+
+export interface SourceArchetypeView {
+  archetype: 'b2b_executive' | 'reputation_hub' | 'local_service' | 'hiring_intent' | 'funded_venture' | 'agency_b2b' | 'real_estate';
+  lensTitle: string;
+  lensDescription: string;
+  badgeLabel: string;
+  badgeColor: string;
+  signals: SourceSignalItem[];
+  outreachHooks: SourceSpecificOutreach[];
+  criticalBottleneck?: string;
+}
+
 export interface LeadProfileIntelligence {
   leadId?: string;
   businessName: string;
@@ -42,6 +67,7 @@ export interface LeadProfileIntelligence {
   primaryOutreachAngle: string;
   modelUsed: string;
   analyzedAt: string;
+  sourceArchetype?: SourceArchetypeView;
 }
 
 interface GatewayCallOptions {
@@ -61,14 +87,14 @@ export async function analyzeLeadWithAIGateway(
 ): Promise<LeadProfileIntelligence> {
   const customServices = options.customServices || DEFAULT_SECOND_BRAIN.services.filter((s) => s.isActive || true);
   
-  // Try Live AI Gateway / Groq / Gemini / NVIDIA / OpenAI if API key is provided
+  // Try Live AI Gateway / Groq / Gemini / NVIDIA / OpenAI via server-side environment variables
   const apiKey =
-    options.apiKey ||
-    process.env.AI_GATEWAY_API_KEY ||
     process.env.GROQ_API_KEY ||
+    process.env.AI_GATEWAY_API_KEY ||
+    process.env.NVIDIA_API_KEY ||
     process.env.GEMINI_API_KEY ||
     process.env.OPENAI_API_KEY ||
-    process.env.NVIDIA_API_KEY;
+    options.apiKey;
 
   if (apiKey && !apiKey.includes('your-nvidia-nim-api-key-here') && !apiKey.includes('your-key-here')) {
     const liveResult = await callLiveAIGateway(lead, customServices, apiKey, options);
@@ -99,6 +125,270 @@ export async function analyzeBatchLeadsWithAIGateway(
 }
 
 /**
+ * Resolve high-level source archetype to customize AI prompts and UI cards.
+ */
+export function resolveSourceArchetype(lead: LeadProfileInput): SourceArchetypeView['archetype'] {
+  const s = (lead.source || '').toLowerCase();
+  const c = (lead.category || '').toLowerCase();
+  const n = (lead.notes || '').toLowerCase();
+  const raw = `${lead.businessName} ${lead.summary || ''} ${n}`.toLowerCase();
+
+  if (s === 'linkedin' || s === 'apollo' || c.includes('executive') || c.includes('ceo') || raw.includes('linkedin.com/in') || raw.includes('decision maker')) {
+    return 'b2b_executive';
+  }
+  if (s === 'yelp' || s === 'tripadvisor' || raw.includes('yelp') || raw.includes('tripadvisor')) {
+    return 'reputation_hub';
+  }
+  if (s === 'indeed' || s === 'linkedin_jobs' || c.includes('hiring') || raw.includes('hiring trigger') || raw.includes('job opening')) {
+    return 'hiring_intent';
+  }
+  if (s === 'crunchbase' || c.includes('funded startup') || c.includes('series') || raw.includes('funding') || raw.includes('pre-seed')) {
+    return 'funded_venture';
+  }
+  if (s === 'clutch' || s === 'g2' || c.includes('b2b agency') || raw.includes('clutch')) {
+    return 'agency_b2b';
+  }
+  if (s === 'zillow' || c.includes('real estate') || raw.includes('zillow') || raw.includes('brokerage')) {
+    return 'real_estate';
+  }
+  return 'local_service';
+}
+
+interface SourcePromptConfig {
+  systemPrompt: string;
+  userPrompt: string;
+  archetype: SourceArchetypeView['archetype'];
+}
+
+function buildSourcePromptConfig(
+  lead: LeadProfileInput,
+  availableServices: BrainServiceItem[]
+): SourcePromptConfig {
+  const archetype = resolveSourceArchetype(lead);
+  const city = lead.city || (lead.address ? lead.address.split(',')[0].trim() : 'Metro');
+  const servicesCatalog = availableServices
+    .slice(0, 8)
+    .map((s, idx) => `${idx + 1}. [${s.title}] (${s.pricing}): ${s.description}. Hook: "${s.pitchHook}"`)
+    .join('\n');
+
+  // ── 1. B2B EXECUTIVE (LinkedIn / Apollo) ──
+  if (archetype === 'b2b_executive') {
+    const systemPrompt = `You are an elite B2B Enterprise Growth Strategist & Executive Outreach Specialist.
+CRITICAL INSTRUCTIONS FOR LINKEDIN/EXECUTIVE PROFILES:
+- This is a REAL DECISION-MAKER (Person), NOT a storefront or restaurant.
+- DO NOT evaluate public star ratings or Google reviews (they are completely irrelevant here).
+- Analyze their role, executive mandate, company trajectory, and B2B pressure.
+- Formulate 2-3 strategic high-ticket agency/software services (B2B pipeline growth, Next.js web application architecture, internal AI workflow automation, enterprise GTM).
+- Provide a casual, non-salesy LinkedIn connection note / InMail (under 280 characters).
+- Provide a crisp 1-sentence executive cold email opening line.
+
+Return output strictly as valid JSON with NO markdown fences:
+{
+  "intro": "2-3 sentences introducing this executive, their company's core focus, and their strategic leadership mandate.",
+  "recommendedServices": [
+    {
+      "serviceName": "Service title",
+      "category": "Web & Conversion" | "Custom Software" | "AI & Automation" | "Outreach & Growth",
+      "fitScore": 96,
+      "whyNeeded": "Specific leadership/operational reason.",
+      "pitchHook": "1-sentence executive hook.",
+      "estimatedValue": "$5,000 – $10,000"
+    }
+  ],
+  "strengths": ["Executive leadership strength 1", "Market standing 2"],
+  "opportunityGaps": ["Operational gap 1", "Scaling vulnerability 2"],
+  "primaryOutreachAngle": "Strategic conversation angle for enterprise outreach.",
+  "linkedinDm": "Casual, high-converting LinkedIn DM under 280 characters. Zero aggressive sales pitch.",
+  "coldEmailHook": "Compelling 1-sentence executive cold email opener.",
+  "criticalBottleneck": "Their single biggest operational or pipeline bottleneck."
+}`;
+
+    const userPrompt = `LEAD DOSSIER:
+Executive Name & Title: ${lead.businessName}
+Company / Sector: ${lead.category || 'Enterprise / B2B'}
+Market / Location: ${city}, ${lead.country || 'USA'}
+Direct Contact on File: Email: ${lead.email || 'N/A'} | Phone: ${lead.phone || 'N/A'} | Web/LinkedIn: ${lead.website || 'N/A'}
+Dossier Notes: ${lead.notes || lead.summary || 'None'}
+Tags: ${(lead.tags || []).join(', ') || 'B2B Executive'}
+
+OUR SERVICE PORTFOLIO:
+${servicesCatalog}`;
+
+    return { systemPrompt, userPrompt, archetype };
+  }
+
+  // ── 2. REPUTATION HUB (Yelp / TripAdvisor) ──
+  if (archetype === 'reputation_hub') {
+    const systemPrompt = `You are a Local Consumer Reputation & Quote Conversion Specialist.
+CRITICAL INSTRUCTIONS FOR YELP/TRIPADVISOR PROFILES:
+- This is a review-dependent local consumer business listed on Yelp or TripAdvisor.
+- Focus specifically on customer sentiment, review risk (unanswered 1-star reviews hurt direct bookings), Yelp's harsh review filter, and quote response delay (78% of consumers hire the first business to reply).
+- Recommend services that defend reputation and accelerate quote-to-customer conversion.
+- Provide a review-defense pitch hook and an instant-quote responder hook.
+
+Return output strictly as valid JSON with NO markdown fences:
+{
+  "intro": "2-3 sentences evaluating their public reputation standing, customer sentiment, and Yelp visibility in their city.",
+  "recommendedServices": [
+    {
+      "serviceName": "Service title",
+      "category": "Reputation & SEO" | "AI & Automation" | "Web & Conversion",
+      "fitScore": 95,
+      "whyNeeded": "Reason tied to customer reviews, Yelp quote speed, or dispute recovery.",
+      "pitchHook": "1-sentence hook to pitch the owner.",
+      "estimatedValue": "$1,200 – $2,500/mo"
+    }
+  ],
+  "strengths": ["Customer review strength 1", "Local reputation proof 2"],
+  "opportunityGaps": ["Review vulnerability or filter loss 1", "Slow quote response time 2"],
+  "primaryOutreachAngle": "Reputation protection and instant quote conversion.",
+  "reviewDefensePitch": "Pitch hook explaining how to protect their rating and defuse negative reviews.",
+  "quoteConversionHook": "Pitch hook showing how an automated 60-second SMS quote responder wins high-intent shoppers.",
+  "coldEmailHook": "Direct email opener referencing their customer feedback on Yelp.",
+  "criticalBottleneck": "Quote response latency causing lost customer bookings."
+}`;
+
+    const userPrompt = `BUSINESS REPUTATION PROFILE:
+Business: ${lead.businessName}
+Category: ${lead.category || 'Consumer Services'}
+Platform: ${lead.source?.toUpperCase() || 'YELP'}
+City: ${city}
+Public Rating: ${lead.rating ? `${lead.rating}★` : 'Active'} (${lead.reviewCount || 0} reviews)
+Website: ${lead.website || 'None'} | Phone: ${lead.phone || 'N/A'}
+Notes: ${lead.notes || lead.summary || 'None'}
+
+OUR SERVICE PORTFOLIO:
+${servicesCatalog}`;
+
+    return { systemPrompt, userPrompt, archetype };
+  }
+
+  // ── 3. HIRING INTENT (Indeed / LinkedIn Jobs) ──
+  if (archetype === 'hiring_intent') {
+    const systemPrompt = `You are an Enterprise Operational Efficiency & Engineering Sprint Consultant.
+CRITICAL INSTRUCTIONS FOR HIRING PROFILES:
+- This lead was scraped from a live job board opening (Indeed / LinkedIn Jobs).
+- The open job proves an approved budget and an urgent operational bottleneck.
+- Frame your recommendation as 'Build/Automate vs. Hire': delivering the scope in a fast milestone sprint without the 3-month recruiter delay or permanent payroll overhead.
+
+Return output strictly as valid JSON with NO markdown fences:
+{
+  "intro": "2-3 sentences on their active hiring push, budgeted role, and the technical/operational project driving it.",
+  "recommendedServices": [
+    {
+      "serviceName": "Service title",
+      "category": "Custom Software" | "AI & Automation" | "Web & Conversion",
+      "fitScore": 97,
+      "whyNeeded": "Why a turnkey milestone sprint beats hiring permanent staff.",
+      "pitchHook": "1-sentence hook referencing the job opening.",
+      "estimatedValue": "$4,000 – $8,500 milestone"
+    }
+  ],
+  "strengths": ["Approved hiring budget", "Clear operational expansion"],
+  "opportunityGaps": ["Recruitment delays delaying technical roadmap", "High permanent payroll overhead"],
+  "primaryOutreachAngle": "Eliminate hiring delay via dedicated milestone engineering sprint.",
+  "hiringPitch": "Pitch hook offering immediate milestone completion of their open role's responsibilities.",
+  "coldEmailHook": "Opening line referencing their active job vacancy and budget.",
+  "criticalBottleneck": "Months wasted searching for talent while core projects stall."
+}`;
+
+    const userPrompt = `HIRING TRIGGER PROFILE:
+Company: ${lead.businessName}
+Target Role / Trigger: ${lead.category || 'Digital Opening'}
+Location: ${city}
+Hiring Notes / Details: ${lead.notes || lead.summary || 'Active job posting'}
+Tags: ${(lead.tags || []).join(', ') || 'Active Employer'}
+
+OUR SERVICE PORTFOLIO:
+${servicesCatalog}`;
+
+    return { systemPrompt, userPrompt, archetype };
+  }
+
+  // ── 4. FUNDED VENTURE (Crunchbase) ──
+  if (archetype === 'funded_venture') {
+    const systemPrompt = `You are a Venture Capital GTM & Scale Consultant.
+CRITICAL INSTRUCTIONS FOR VENTURE PROFILES:
+- This lead is a venture-backed startup from Crunchbase with fresh institutional capital.
+- Focus on post-raise 90-day scaling priorities: converting enterprise inbound traffic, interactive product demos, and automated pipeline qualification.
+
+Return output strictly as valid JSON with NO markdown fences:
+{
+  "intro": "2-3 sentences detailing their recent funding round, lead investors, and technical scale priorities.",
+  "recommendedServices": [
+    {
+      "serviceName": "Service title",
+      "category": "Web & Conversion" | "AI & Automation" | "Custom Software",
+      "fitScore": 96,
+      "whyNeeded": "Tied to enterprise credibility, high inbound volume, or platform scale.",
+      "pitchHook": "1-sentence founder hook referencing their round.",
+      "estimatedValue": "$5,000 – $12,000 milestone"
+    }
+  ],
+  "strengths": ["Institutional capital backing", "Strong product innovation"],
+  "opportunityGaps": ["Marketing website must match tier-1 investor calibre", "Need automated enterprise inbound gating"],
+  "primaryOutreachAngle": "Congratulate on the capital round and present an enterprise demo conversion engine.",
+  "founderPitchHook": "High-conviction pitch hook referencing their lead investor and capital raise.",
+  "coldEmailHook": "Direct founder email opener celebrating their milestone and proposing demo architecture.",
+  "criticalBottleneck": "Enterprise inbound lead qualification lag following funding press."
+}`;
+
+    const userPrompt = `VENTURE PROFILE:
+Startup Name: ${lead.businessName}
+Venture Details: ${lead.category || 'Funded Startup'}
+Location: ${city}
+Venture Funding / Press Notes: ${lead.notes || lead.summary || 'Recent funding raise'}
+Tags: ${(lead.tags || []).join(', ') || 'Venture Funded'}
+
+OUR SERVICE PORTFOLIO:
+${servicesCatalog}`;
+
+    return { systemPrompt, userPrompt, archetype };
+  }
+
+  // ── 5. DEFAULT / LOCAL SERVICE (Google Maps / General) ──
+  const systemPrompt = `You are an elite Local Business Growth & Local SEO Consultant.
+CRITICAL INSTRUCTIONS FOR LOCAL BUSINESSES:
+- Analyze their local map pack visibility (Google 3-Pack), mobile booking readiness, website speed, and phone voicemail loss.
+- Pitch local search dominance, turnkey mobile booking websites, and 24/7 AI missed-call recovery.
+
+Return output strictly as valid JSON with NO markdown fences:
+{
+  "intro": "2-3 sentences on their local footprint, customer reputation, and primary digital growth opportunity in their city.",
+  "recommendedServices": [
+    {
+      "serviceName": "Service title",
+      "category": "Web & Conversion" | "Reputation & SEO" | "AI & Automation",
+      "fitScore": 95,
+      "whyNeeded": "Why local customers are bouncing or booking with competitors.",
+      "pitchHook": "1-sentence hook to the business owner.",
+      "estimatedValue": "$1,200 – $3,500"
+    }
+  ],
+  "strengths": ["Established local footprint", "Existing customer goodwill"],
+  "opportunityGaps": ["Mobile booking friction", "Vulnerability to top 3-pack competitors"],
+  "primaryOutreachAngle": "Capture mobile searchers bouncing to local competitors.",
+  "localSeoHook": "Pitch hook showing how to rank in the Google 3-Pack ahead of nearby competitors.",
+  "coldEmailHook": "Value-first cold email opener addressing uncaptured mobile appointment traffic.",
+  "criticalBottleneck": "Unanswered after-hours phone calls and unoptimized mobile booking."
+}`;
+
+  const userPrompt = `LOCAL BUSINESS PROFILE:
+Business Name: ${lead.businessName}
+Category: ${lead.category || 'Local Service'}
+Location: ${city}, ${lead.state || ''} ${lead.country || ''}
+Rating: ${lead.rating ? `${lead.rating}★ (${lead.reviewCount || 0} reviews)` : 'Active local business'}
+Website: ${lead.website || 'No website on file'}
+Phone: ${lead.phone || 'N/A'}
+Notes: ${lead.notes || lead.summary || 'None'}
+
+OUR SERVICE PORTFOLIO:
+${servicesCatalog}`;
+
+  return { systemPrompt, userPrompt, archetype };
+}
+
+/**
  * Call live AI Gateway (Groq, Gemini, NVIDIA NIM, OpenAI, OpenRouter, Vercel AI Gateway)
  */
 async function callLiveAIGateway(
@@ -110,7 +400,7 @@ async function callLiveAIGateway(
   try {
     let endpoint = options.gatewayUrl || process.env.AI_GATEWAY_URL;
     let model = options.model;
-    let authHeader = `Bearer ${apiKey}`;
+    const authHeader = `Bearer ${apiKey}`;
 
     if (!endpoint) {
       if (apiKey.startsWith('gsk_')) {
@@ -140,53 +430,8 @@ async function callLiveAIGateway(
       }
     }
 
-    const servicesCatalogPrompt = availableServices
-      .map(
-        (s, idx) =>
-          `${idx + 1}. [${s.title}] (${s.pricing}): ${s.description}. Target: ${s.targetClient}. Hook: "${s.pitchHook}"`
-      )
-      .join('\n');
-
-    const systemPrompt = `You are an elite Digital Growth Consultant, Enterprise Agency Strategist, and Technical Auditor connected to an AI Gateway.
-Your objective:
-1. Inspect the provided business lead profile, including its real data source (Crunchbase venture, Google Maps listing, Indeed job post, Zillow real estate agent, Clutch software agency, etc.).
-2. Generate an accurate, highly specific 2-3 sentence "Short Intro" describing EXACTLY who this company is, their real industry focus, funding, hiring mandate, or market reputation. NEVER use generic templates like "dedicated practice" or "serving residential and commercial clients" unless they are literally a residential trade contractor.
-3. Recommend 2 to 3 REALISTIC, SPECIFIC SERVICES we can offer to this business to solve their actual bottlenecks and generate ROI.
-4. Identify 2 authentic strengths and 2 genuine opportunity gaps/vulnerabilities.
-5. Provide 1 compelling, personalized outreach angle.
-
-CRITICAL: Return output strictly as valid JSON matching this schema with NO markdown code fences or conversational text:
-{
-  "intro": "2-3 sentences introducing the company, its focus, and market reputation.",
-  "recommendedServices": [
-    {
-      "serviceName": "Name of service",
-      "category": "Web & Conversion" | "Reputation & SEO" | "AI & Automation" | "Custom Software" | "Outreach & Growth",
-      "fitScore": 95,
-      "whyNeeded": "Specific reason derived from their profile gaps or opportunities.",
-      "pitchHook": "High-converting 1-sentence hook to pitch to the owner.",
-      "estimatedValue": "$2,500 – $5,000"
-    }
-  ],
-  "strengths": ["Strength 1", "Strength 2"],
-  "opportunityGaps": ["Gap 1", "Gap 2"],
-  "primaryOutreachAngle": "Recommended conversation starter."
-}`;
-
-    const userPrompt = `LEAD PROFILE:
-Business Name: ${lead.businessName}
-Category / Sector: ${lead.category || 'General Business'}
-Data Source: ${lead.source || 'General Prospecting'}
-Location: ${lead.city || lead.address || 'Remote'}, ${lead.state || ''} ${lead.country || ''}
-Rating: ${lead.rating ? `${lead.rating} / 5.0` : 'No rating recorded'} (${lead.reviewCount || 0} reviews)
-Website: ${lead.website ? lead.website : 'NO WEBSITE ON FILE (Critical digital gap)'}
-Phone: ${lead.phone || 'N/A'}
-Email: ${lead.email || 'N/A'}
-Scraper Notes / Trigger: ${lead.notes || lead.summary || 'None'}
-Tags: ${(lead.tags || []).join(', ') || 'None'}
-
-OUR SERVICE CATALOG:
-${servicesCatalogPrompt}`;
+    // Build tailored source-specific prompt for Groq
+    const { systemPrompt, userPrompt, archetype } = buildSourcePromptConfig(lead, availableServices);
 
     const res = await fetch(endpoint, {
       method: 'POST',
@@ -214,7 +459,7 @@ ${servicesCatalogPrompt}`;
 
     const data = await res.json();
     const rawContent = data.choices?.[0]?.message?.content?.trim() || '';
-    
+
     // Extract JSON block safely
     let parsed: any = null;
     try {
@@ -231,6 +476,9 @@ ${servicesCatalogPrompt}`;
     }
 
     if (parsed && typeof parsed.intro === 'string' && Array.isArray(parsed.recommendedServices)) {
+      // Build adaptive source archetype view for the UI
+      const sourceArchetypeView = buildAdaptiveArchetypeView(lead, archetype, parsed);
+
       return {
         leadId: lead.id,
         businessName: lead.businessName,
@@ -244,11 +492,12 @@ ${servicesCatalogPrompt}`;
           estimatedValue: String(s.estimatedValue || '$2,500 – $5,000'),
           deliverables: Array.isArray(s.deliverables) ? s.deliverables : undefined,
         })),
-        strengths: Array.isArray(parsed.strengths) ? parsed.strengths : ['Established industry footprint'],
+        strengths: Array.isArray(parsed.strengths) ? parsed.strengths : ['Established market footprint'],
         opportunityGaps: Array.isArray(parsed.opportunityGaps) ? parsed.opportunityGaps : ['Digital conversion optimization needed'],
         primaryOutreachAngle: parsed.primaryOutreachAngle || 'Value-first consultative discussion',
-        modelUsed: `AI Gateway Live (${model})`,
+        modelUsed: `Groq AI Gateway (${model})`,
         analyzedAt: new Date().toISOString(),
+        sourceArchetype: sourceArchetypeView,
       };
     }
     return null;
@@ -256,6 +505,224 @@ ${servicesCatalogPrompt}`;
     console.error('AI Gateway live request error:', err);
     return null;
   }
+}
+
+/**
+ * Construct rich source archetype signals and multi-channel outreach hooks.
+ */
+function buildAdaptiveArchetypeView(
+  lead: LeadProfileInput,
+  archetype: SourceArchetypeView['archetype'],
+  aiParsed: any
+): SourceArchetypeView {
+  const city = lead.city || (lead.address ? lead.address.split(',')[0].trim() : 'Metro');
+  const rating = lead.rating || 0;
+  const reviews = lead.reviewCount || 0;
+  const hasWebsite = Boolean(lead.website && lead.website.trim() && !lead.website.includes('example.com'));
+
+  // 1. B2B EXECUTIVE (LinkedIn / Apollo)
+  if (archetype === 'b2b_executive') {
+    const hooks: SourceSpecificOutreach[] = [];
+    if (aiParsed?.linkedinDm) {
+      hooks.push({
+        channel: 'linkedin_dm',
+        channelLabel: 'LinkedIn Connection DM',
+        badge: 'Peer-to-Peer (<280 chars)',
+        hook: aiParsed.linkedinDm,
+      });
+    } else {
+      hooks.push({
+        channel: 'linkedin_dm',
+        channelLabel: 'LinkedIn Connection DM',
+        badge: 'Peer-to-Peer',
+        hook: `Hi ${lead.businessName.split(' ')[0]}—noticed your leadership at ${lead.category || 'your firm'}. Loved your focus on growth in ${city}. Would welcome connecting with fellow operators here.`,
+      });
+    }
+
+    if (aiParsed?.coldEmailHook) {
+      hooks.push({
+        channel: 'cold_email',
+        channelLabel: 'Executive Cold Email',
+        badge: 'ROI / Strategic Opener',
+        subject: `Quick question on ${lead.businessName.split('—')[0].trim()} pipeline scale`,
+        hook: aiParsed.coldEmailHook,
+      });
+    }
+
+    return {
+      archetype: 'b2b_executive',
+      lensTitle: 'Decision-Maker Executive Dossier',
+      lensDescription: 'B2B Leadership Authority & Strategic Alignment',
+      badgeLabel: 'Executive Decision-Maker',
+      badgeColor: '#38bdf8',
+      signals: [
+        { label: 'Role Authority', value: 'High Intent Decision-Maker', status: 'positive' },
+        { label: 'Market Location', value: `${city}, ${lead.country || 'USA'}`, status: 'neutral' },
+        { label: 'Direct Channel', value: lead.email ? 'Direct Inbox Verified' : 'LinkedIn InMail Available', status: lead.email ? 'positive' : 'warning' },
+        { label: 'Target Vertical', value: lead.category || 'Enterprise / B2B', status: 'neutral' },
+      ],
+      outreachHooks: hooks,
+      criticalBottleneck: aiParsed?.criticalBottleneck || 'Leadership capacity strained by scaling pipeline & engineering velocity.',
+    };
+  }
+
+  // 2. REPUTATION HUB (Yelp / TripAdvisor)
+  if (archetype === 'reputation_hub') {
+    const hooks: SourceSpecificOutreach[] = [];
+    if (aiParsed?.quoteConversionHook) {
+      hooks.push({
+        channel: 'quote_conversion',
+        channelLabel: 'Instant Quote Win Hook',
+        badge: '60s Response Speed',
+        hook: aiParsed.quoteConversionHook,
+      });
+    } else {
+      hooks.push({
+        channel: 'quote_conversion',
+        channelLabel: 'Instant Quote Win Hook',
+        badge: '60s Response Speed',
+        hook: `78% of Yelp quote requests hire the first business that responds within 5 minutes—we can deploy an instant SMS responder for ${lead.businessName}.`,
+      });
+    }
+
+    if (aiParsed?.reviewDefensePitch) {
+      hooks.push({
+        channel: 'review_defense',
+        channelLabel: 'Yelp Review Shield Hook',
+        badge: 'Rating Protection',
+        hook: aiParsed.reviewDefensePitch,
+      });
+    }
+
+    return {
+      archetype: 'reputation_hub',
+      lensTitle: 'Customer Reputation & Quote Defense Audit',
+      lensDescription: 'Consumer Sentiment & Yelp Quote Conversion Velocity',
+      badgeLabel: lead.source?.toLowerCase() === 'tripadvisor' ? 'TripAdvisor Reputation' : 'Yelp Review Hub',
+      badgeColor: lead.source?.toLowerCase() === 'tripadvisor' ? '#34d399' : '#f87171',
+      signals: [
+        { label: 'Public Rating', value: `${rating > 0 ? `${rating}★` : 'Active'} (${reviews} reviews)`, status: rating >= 4.5 ? 'positive' : rating >= 3.8 ? 'warning' : 'alert' },
+        { label: 'Quote Speed Risk', value: 'Critical (High competitor poaching)', status: 'alert' },
+        { label: 'Local Footprint', value: city, status: 'neutral' },
+        { label: 'Direct Line', value: lead.phone || 'Phone on profile', status: 'positive' },
+      ],
+      outreachHooks: hooks,
+      criticalBottleneck: aiParsed?.criticalBottleneck || 'Yelp quote inquiries going uncalled for >15 minutes, leaking high-intent local clients to competitors.',
+    };
+  }
+
+  // 3. HIRING INTENT (Indeed / LinkedIn Jobs)
+  if (archetype === 'hiring_intent') {
+    const hooks: SourceSpecificOutreach[] = [];
+    if (aiParsed?.hiringPitch) {
+      hooks.push({
+        channel: 'hiring_pitch',
+        channelLabel: 'Build vs. Hire Sprint Pitch',
+        badge: 'Zero Payroll Delay',
+        hook: aiParsed.hiringPitch,
+      });
+    } else {
+      hooks.push({
+        channel: 'hiring_pitch',
+        channelLabel: 'Build vs. Hire Sprint Pitch',
+        badge: 'Zero Payroll Delay',
+        hook: `Saw your opening for ${lead.category || 'digital talent'}—we can complete this exact technical roadmap in a 3-week milestone sprint at half the annual recruitment cost.`,
+      });
+    }
+
+    if (aiParsed?.coldEmailHook) {
+      hooks.push({
+        channel: 'cold_email',
+        channelLabel: 'Hiring Manager Cold Email',
+        badge: 'Budget-Triggered',
+        subject: `Regarding your ${lead.category || 'open role'} mandate at ${lead.businessName}`,
+        hook: aiParsed.coldEmailHook,
+      });
+    }
+
+    return {
+      archetype: 'hiring_intent',
+      lensTitle: 'Active Hiring Demand & Roadmap Signal',
+      lensDescription: 'Approved Recruitment Budget & Operational Bottleneck',
+      badgeLabel: 'Active Hiring Signal',
+      badgeColor: '#818cf8',
+      signals: [
+        { label: 'Buying Trigger', value: 'Approved Recruitment Budget', status: 'positive' },
+        { label: 'Role Mandate', value: lead.category || 'Specialist Role', status: 'neutral' },
+        { label: 'Recruitment Friction', value: '60–90 Day Hiring Lag', status: 'warning' },
+        { label: 'Location', value: city, status: 'neutral' },
+      ],
+      outreachHooks: hooks,
+      criticalBottleneck: aiParsed?.criticalBottleneck || 'Critical roadmap delayed while waiting months for full-time technical recruitment.',
+    };
+  }
+
+  // 4. FUNDED VENTURE (Crunchbase)
+  if (archetype === 'funded_venture') {
+    const hooks: SourceSpecificOutreach[] = [];
+    if (aiParsed?.founderPitchHook) {
+      hooks.push({
+        channel: 'cold_email',
+        channelLabel: 'Venture Founder Cold Email',
+        badge: 'Post-Funding Scale',
+        subject: `Scaling enterprise demo conversion post-raise for ${lead.businessName}`,
+        hook: aiParsed.founderPitchHook,
+      });
+    }
+
+    return {
+      archetype: 'funded_venture',
+      lensTitle: 'Venture Capital & Post-Funding GTM',
+      lensDescription: 'Institutional Backing & Rapid Scale Mandate',
+      badgeLabel: 'Funded Venture',
+      badgeColor: '#2dd4bf',
+      signals: [
+        { label: 'Capital Status', value: 'Fresh Institutional Funding', status: 'positive' },
+        { label: 'Growth Phase', value: 'High Velocity Scale (90-day mandate)', status: 'positive' },
+        { label: 'Inbound Gating', value: 'Automated Demo Funnel Needed', status: 'warning' },
+        { label: 'HQ Hub', value: city, status: 'neutral' },
+      ],
+      outreachHooks: hooks,
+      criticalBottleneck: aiParsed?.criticalBottleneck || 'Inbound press surge requires automated enterprise demo qualification layer.',
+    };
+  }
+
+  // 5. DEFAULT LOCAL SERVICE (Google Maps)
+  const hooks: SourceSpecificOutreach[] = [];
+  if (aiParsed?.localSeoHook) {
+    hooks.push({
+      channel: 'local_seo',
+      channelLabel: 'Google 3-Pack Dominance Hook',
+      badge: 'Local Search Lead',
+      hook: aiParsed.localSeoHook,
+    });
+  }
+
+  if (aiParsed?.coldEmailHook) {
+    hooks.push({
+      channel: 'cold_email',
+      channelLabel: 'Local Business Cold Email',
+      badge: 'Booking & Voicemail Recovery',
+      subject: `Missed appointments & mobile booking for ${lead.businessName}`,
+      hook: aiParsed.coldEmailHook,
+    });
+  }
+
+  return {
+    archetype: 'local_service',
+    lensTitle: 'Local Map Pack & Conversion Audit',
+    lensDescription: 'Google Maps 3-Pack Ranking & Missed-Call Lead Recovery',
+    badgeLabel: 'Local Business',
+    badgeColor: '#34d399',
+    signals: [
+      { label: 'Google Maps Presence', value: rating > 0 ? `${rating}★ (${reviews} reviews)` : 'Active local listing', status: rating >= 4.5 ? 'positive' : 'warning' },
+      { label: 'Mobile Booking Portal', value: hasWebsite ? 'Website active (conversion audit)' : 'No website (critical gap)', status: hasWebsite ? 'positive' : 'alert' },
+      { label: 'After-Hours Loss', value: 'Missed Calls Uncaptured', status: 'warning' },
+      { label: 'Service Territory', value: city, status: 'neutral' },
+    ],
+    outreachHooks: hooks,
+    criticalBottleneck: aiParsed?.criticalBottleneck || 'High bounce rate of mobile Google Maps searchers due to missing instant appointment booking.',
+  };
 }
 
 /**
@@ -290,6 +757,227 @@ export function generateDeterministicLeadProfile(
   const rating = lead.rating || 0;
   const reviews = lead.reviewCount || 0;
   const hasWebsite = Boolean(lead.website && lead.website.trim() && !lead.website.includes('example.com'));
+
+  // ─────────────────────────────────────────────────────────────
+  // 0. LINKEDIN & APOLLO B2B DECISION-MAKERS
+  // ─────────────────────────────────────────────────────────────
+  if (
+    source === 'linkedin' ||
+    source === 'apollo' ||
+    category.toLowerCase().includes('executive') ||
+    category.toLowerCase().includes('ceo') ||
+    category.toLowerCase().includes('decision maker') ||
+    rawText.toLowerCase().includes('linkedin verified executive') ||
+    rawText.toLowerCase().includes('linkedin.com/in/')
+  ) {
+    let title = 'Executive Leader';
+    let company = name;
+    if (name.includes('—')) {
+      const parts = name.split('—');
+      company = parts[0].trim();
+      title = parts[1].trim();
+    } else if (category && category.toLowerCase() !== 'executive') {
+      title = category;
+    }
+
+    const intro = `${name} is an enterprise decision-maker leading strategic operations and growth for ${company} in ${city}. Operating at executive scale, their organizational priorities focus on accelerating customer acquisition velocity, eliminating engineering bottlenecks, and deploying high-ROI AI workflow automation.`;
+
+    const recommendedServices: OfferedServiceRecommendation[] = [
+      {
+        serviceName: 'Enterprise B2B Inbound Pipeline & Demo Engine',
+        category: 'Web & Conversion',
+        fitScore: 97,
+        whyNeeded: `As a key decision-maker at ${company}, driving qualified enterprise pipeline without adding sales headcount is the highest leverage growth priority.`,
+        pitchHook: `We engineer sub-second Next.js enterprise portals with self-qualifying demo funnels that convert enterprise visitors into booked executive discovery calls.`,
+        estimatedValue: '$5,000 – $9,500 milestone',
+        deliverables: [
+          'High-performance Next.js 16 interactive marketing portal',
+          'Self-service enterprise demo qualification layer',
+          'Automated calendar sync to executive account team',
+        ],
+      },
+      {
+        serviceName: 'Autonomous AI Workflow & CRM Integration',
+        category: 'AI & Automation',
+        fitScore: 94,
+        whyNeeded: `Eliminating manual administrative overhead across lead enrichment, contract generation, and multi-channel customer communications.`,
+        pitchHook: `We can deploy autonomous AI agent workflows that qualify leads and sync firmographic data directly into your CRM in real time.`,
+        estimatedValue: '$2,500/mo retainer',
+        deliverables: [
+          'AI-powered lead enrichment pipeline',
+          'Bi-directional synchronization with HubSpot/Salesforce',
+          'Automated executive report generation',
+        ],
+      },
+      {
+        serviceName: 'Outbound Executive Prospecting & Account-Based Growth',
+        category: 'Outreach & Growth',
+        fitScore: 91,
+        whyNeeded: `Scale predictable pipeline by connecting directly with Fortune 500 decision-makers using personalized, deliverability-guaranteed outreach.`,
+        pitchHook: `Our cold outbound engine places 15+ qualified meetings on your calendar monthly with zero domain reputation risk.`,
+        estimatedValue: '$3,500 setup + performance fee',
+        deliverables: [
+          'Verified decision-maker contact list building',
+          'Multi-inbox deliverability infrastructure',
+          'Automated AI-personalized sequencing',
+        ],
+      },
+    ];
+
+    const sourceArchetype: SourceArchetypeView = {
+      archetype: 'b2b_executive',
+      lensTitle: 'Decision-Maker Executive Dossier',
+      lensDescription: 'B2B Leadership Authority & Strategic Alignment',
+      badgeLabel: 'Executive Decision-Maker',
+      badgeColor: '#38bdf8',
+      signals: [
+        { label: 'Role Authority', value: title || 'Executive Decision-Maker', status: 'positive' },
+        { label: 'Market Location', value: `${city}, ${lead.country || 'USA'}`, status: 'neutral' },
+        { label: 'Direct Channel', value: lead.email ? 'Direct Email Verified' : 'LinkedIn InMail Available', status: lead.email ? 'positive' : 'warning' },
+        { label: 'Platform Source', value: 'LinkedIn Executive X-Ray', status: 'positive' },
+      ],
+      outreachHooks: [
+        {
+          channel: 'linkedin_dm',
+          channelLabel: 'LinkedIn Connection DM',
+          badge: 'Peer-to-Peer (<280 chars)',
+          hook: `Hi ${name.split(' ')[0]}—noticed your leadership at ${company} in ${city}. Loved your team's focus on growth. Would welcome connecting with fellow operators here.`,
+        },
+        {
+          channel: 'cold_email',
+          channelLabel: 'Executive Cold Email',
+          badge: 'ROI / Strategic Opener',
+          subject: `Quick thought on ${company} pipeline scaling`,
+          hook: `Saw ${company}'s current initiatives in ${city}—we engineer automated enterprise demo funnels that put 15+ qualified enterprise calls on your calendar monthly.`,
+        },
+      ],
+      criticalBottleneck: 'Leadership capacity strained by scaling pipeline & engineering velocity without adding headcount.',
+    };
+
+    return {
+      leadId: lead.id,
+      businessName: name,
+      intro,
+      recommendedServices,
+      strengths: [
+        `Executive authority with direct budget allocation mandate.`,
+        `Established market presence in ${city}.`,
+      ],
+      opportunityGaps: [
+        'High sales cycle friction requiring automated demo qualification.',
+        'Manual internal operations that can be automated with AI workflows.',
+      ],
+      primaryOutreachAngle: `Reach out peer-to-peer on LinkedIn referencing ${company}'s growth, or via executive email highlighting automated demo pipeline ROI.`,
+      modelUsed: 'AI Gateway (B2B Executive Intelligence)',
+      analyzedAt: new Date().toISOString(),
+      sourceArchetype,
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // 0.5. YELP & TRIPADVISOR REPUTATION HUBS
+  // ─────────────────────────────────────────────────────────────
+  if (
+    source === 'yelp' ||
+    source === 'tripadvisor' ||
+    rawText.toLowerCase().includes('yelp') ||
+    rawText.toLowerCase().includes('tripadvisor')
+  ) {
+    const isTripAdvisor = source === 'tripadvisor' || rawText.toLowerCase().includes('tripadvisor');
+    const platformName = isTripAdvisor ? 'TripAdvisor' : 'Yelp';
+
+    const intro = `${name} is an active local consumer destination in ${city} holding a ${rating > 0 ? `${rating}★ reputation across ${reviews} customer reviews` : 'public listing'} on ${platformName}. With consumer purchasing decisions heavily dictated by review recency and quick quote responses, uncaptured leads on ${platformName} represent thousands of dollars in lost weekly customer bookings.`;
+
+    const recommendedServices: OfferedServiceRecommendation[] = [
+      {
+        serviceName: '60-Second Instant Quote & SMS Auto-Responder',
+        category: 'AI & Automation',
+        fitScore: 98,
+        whyNeeded: `Over 75% of consumers on ${platformName} hire the very first vendor who responds to their quote request. An automated 60-second SMS responder captures prospects before competitors even see the alert.`,
+        pitchHook: `When a customer hits "Request a Quote" on ${platformName}, our automated AI responds within 60 seconds via SMS to lock in their booking before your competitors reply.`,
+        estimatedValue: '$850 setup + $350/mo',
+        deliverables: [
+          'Instant web & SMS quote webhook auto-responder',
+          'Conversational AI scheduling assistant',
+          'Staff instant alert via push notification',
+        ],
+      },
+      {
+        serviceName: 'Yelp Review Shield & Negative Review Deflection Funnel',
+        category: 'Reputation & SEO',
+        fitScore: 94,
+        whyNeeded: `A single unaddressed 1-star review on ${platformName} can decrease revenue by 5%–9%. Automated post-service sentiment screening ensures happy customers post publicly while complaints are privately resolved.`,
+        pitchHook: `We install an automated review protection flow for ${name} that captures customer feedback privately before an unhappy client ever vents on ${platformName}.`,
+        estimatedValue: '$1,200/mo retainer',
+        deliverables: [
+          'Post-checkout sentiment survey via SMS/Email',
+          'Private manager escalation for feedback under 4 stars',
+          'Direct 5-star review link routing for delighted clients',
+        ],
+      },
+      {
+        serviceName: 'Mobile Fast-Pass Booking & Conversion Portal',
+        category: 'Web & Conversion',
+        fitScore: 90,
+        whyNeeded: `High-intent shoppers visiting their profile need an instant, mobile-friendly landing page with direct checkout or appointment booking.`,
+        pitchHook: `Stop sending high-intent ${platformName} traffic to dead-end social links—we build a custom 1-click mobile booking portal that doubles direct client conversions.`,
+        estimatedValue: '$2,500 turnkey sprint',
+        deliverables: [
+          'Mobile-first responsive landing page',
+          'Direct appointment scheduling with calendar sync',
+          'Google Analytics & Meta pixel conversion tracking',
+        ],
+      },
+    ];
+
+    const sourceArchetype: SourceArchetypeView = {
+      archetype: 'reputation_hub',
+      lensTitle: 'Customer Reputation & Quote Defense Audit',
+      lensDescription: 'Consumer Sentiment & Yelp Quote Conversion Velocity',
+      badgeLabel: isTripAdvisor ? 'TripAdvisor Reputation' : 'Yelp Review Hub',
+      badgeColor: isTripAdvisor ? '#34d399' : '#f87171',
+      signals: [
+        { label: 'Platform Reputation', value: `${rating > 0 ? `${rating}★` : 'Active'} (${reviews} reviews)`, status: rating >= 4.4 ? 'positive' : 'warning' },
+        { label: 'Quote Speed Risk', value: 'High (Leads leak to competitors)', status: 'alert' },
+        { label: 'Local Territory', value: city, status: 'neutral' },
+        { label: 'Phone Contact', value: lead.phone || 'Phone on profile', status: 'positive' },
+      ],
+      outreachHooks: [
+        {
+          channel: 'quote_conversion',
+          channelLabel: 'Instant Quote Win Hook',
+          badge: '60s Response Speed',
+          hook: `78% of ${platformName} quote requests hire the first business that responds within 5 minutes—we can deploy an automated 60-second SMS responder for ${name}.`,
+        },
+        {
+          channel: 'review_defense',
+          channelLabel: `${platformName} Review Shield Hook`,
+          badge: 'Rating Protection',
+          hook: `A single bad review on ${platformName} costs an estimated 7% in customer revenue—our automated sentiment funnel filters negative feedback before it goes public.`,
+        },
+      ],
+      criticalBottleneck: `${platformName} quote inquiries and reviews going unaddressed for hours, leaking high-intent local clients to faster competitors.`,
+    };
+
+    return {
+      leadId: lead.id,
+      businessName: name,
+      intro,
+      recommendedServices,
+      strengths: [
+        `Active consumer social proof on ${platformName} (${rating}★ across ${reviews} reviews).`,
+        `Established service presence in ${city}.`,
+      ],
+      opportunityGaps: [
+        `Lagging quote request response times losing immediate customer bookings.`,
+        `Vulnerability to harsh platform review filters and undefended negative reviews.`,
+      ],
+      primaryOutreachAngle: `Pitch the 60-second instant quote SMS responder and review shield referencing their current ${platformName} listing.`,
+      modelUsed: `AI Gateway (${platformName} Reputation Engine)`,
+      analyzedAt: new Date().toISOString(),
+      sourceArchetype,
+    };
+  }
 
   // ─────────────────────────────────────────────────────────────
   // 1. CRUNCHBASE VENTURE PROFILES
@@ -399,6 +1087,10 @@ export function generateDeterministicLeadProfile(
       primaryOutreachAngle: `Congratulate on the ${round} round from ${investor} and pitch a tailored enterprise demo conversion engine.`,
       modelUsed: 'AI Gateway (Grounded Venture Intelligence)',
       analyzedAt: new Date().toISOString(),
+      sourceArchetype: buildAdaptiveArchetypeView(lead, 'funded_venture', {
+        founderPitchHook: `Congratulations on the ${funding} ${round} led by ${investor}—we engineer sub-second Next.js web applications that convert enterprise visitors into booked platform demos.`,
+        criticalBottleneck: 'Inbound press volume requires automated enterprise demo qualification.',
+      }),
     };
   }
 
@@ -488,6 +1180,11 @@ export function generateDeterministicLeadProfile(
       primaryOutreachAngle: `Reference the ${role} job listing and offer immediate milestone delivery to eliminate hiring delay.`,
       modelUsed: 'AI Gateway (Grounded Hiring Intent Engine)',
       analyzedAt: new Date().toISOString(),
+      sourceArchetype: buildAdaptiveArchetypeView(lead, 'hiring_intent', {
+        hiringPitch: `Saw your opening for a ${role} with an allocated ${budget} budget—we can solve your exact mandate in a dedicated 3-week milestone sprint.`,
+        coldEmailHook: `Regarding your ${role} recruitment at ${name}—we can complete this scope in a 3-week milestone sprint.`,
+        criticalBottleneck: `Prolonged recruitment cycles delaying technical roadmap for ${role}.`,
+      }),
     };
   }
 
@@ -587,6 +1284,29 @@ export function generateDeterministicLeadProfile(
       primaryOutreachAngle: `Compliment their active listing portfolio and showcase an interactive luxury listing demo.`,
       modelUsed: 'AI Gateway (Grounded Real Estate Intelligence)',
       analyzedAt: new Date().toISOString(),
+      sourceArchetype: {
+        archetype: 'real_estate',
+        lensTitle: 'Luxury Real Estate Production Intelligence',
+        lensDescription: 'High-Ticket Listing Portfolio & Affluent Buyer Capture',
+        badgeLabel: 'Luxury Real Estate',
+        badgeColor: '#f59e0b',
+        signals: [
+          { label: 'Active MLS Portfolio', value: `${listingsCount} Active Listings (${priceRange})`, status: 'positive' },
+          { label: 'Affiliated Brokerage', value: brokerage, status: 'neutral' },
+          { label: 'Market Velocity', value: city, status: 'neutral' },
+          { label: 'Speed-to-Lead', value: 'High Risk (Affluent inquiries bounce)', status: 'alert' },
+        ],
+        outreachHooks: [
+          {
+            channel: 'cold_email',
+            channelLabel: 'Luxury Portfolio Pitch',
+            badge: 'Exclusive Listing 3D Showcases',
+            subject: `Interactive luxury showcase for your ${city} listings`,
+            hook: `For your ${listingsCount} portfolio at ${brokerage}, we build bespoke single-property 3D showcases that convert affluent buyers 3x faster than MLS links.`,
+          },
+        ],
+        criticalBottleneck: 'Generic MLS sub-pages diminishing luxury brand prestige and losing high-intent buyer inquiries.',
+      },
     };
   }
 
@@ -671,6 +1391,29 @@ export function generateDeterministicLeadProfile(
       primaryOutreachAngle: `Pitch predictable qualified enterprise meetings tailored to their ${minProject} minimum contract size.`,
       modelUsed: 'AI Gateway (Grounded Agency Intelligence)',
       analyzedAt: new Date().toISOString(),
+      sourceArchetype: {
+        archetype: 'agency_b2b',
+        lensTitle: 'B2B Agency Growth & Pipeline Audit',
+        lensDescription: 'High-Ticket Contract & Portfolio Expansion',
+        badgeLabel: 'B2B Agency',
+        badgeColor: '#60a5fa',
+        signals: [
+          { label: 'Contract Scale', value: `${minProject} Min Engagement`, status: 'positive' },
+          { label: 'Billing Tier', value: rate, status: 'neutral' },
+          { label: 'Verified Proof', value: `${rating}★ (${reviews} Clutch Endorsements)`, status: 'positive' },
+          { label: 'Core Specialization', value: focus.slice(0, 32), status: 'neutral' },
+        ],
+        outreachHooks: [
+          {
+            channel: 'cold_email',
+            channelLabel: 'Agency Outbound Pipeline Pitch',
+            badge: 'B2B Client Acquisition',
+            subject: `Outbound pipeline for ${name} (${minProject} deal size)`,
+            hook: `With your ${minProject} average project size and ${rating}★ Clutch rating, our automated B2B outbound engine can put 15 qualified discovery calls on your calendar monthly.`,
+          },
+        ],
+        criticalBottleneck: 'Vulnerability to pipeline seasonality without predictable enterprise outbound deal flow.',
+      },
     };
   }
 
@@ -824,5 +1567,34 @@ export function generateDeterministicLeadProfile(
     primaryOutreachAngle: `Highlight uncaptured mobile booking traffic and demonstrate a 2-minute booking funnel solution.`,
     modelUsed: 'AI Gateway (Grounded Local Service Intelligence)',
     analyzedAt: new Date().toISOString(),
+    sourceArchetype: {
+      archetype: 'local_service',
+      lensTitle: 'Local Map Pack & Conversion Audit',
+      lensDescription: 'Google Maps 3-Pack Ranking & Missed-Call Lead Recovery',
+      badgeLabel: 'Local Business',
+      badgeColor: '#34d399',
+      signals: [
+        { label: 'Google Maps Presence', value: rating > 0 ? `${rating}★ (${reviews} reviews)` : 'Active local listing', status: rating >= 4.5 ? 'positive' : 'warning' },
+        { label: 'Mobile Booking Portal', value: hasWebsite ? 'Website active (conversion audit)' : 'No website (critical gap)', status: hasWebsite ? 'positive' : 'alert' },
+        { label: 'After-Hours Loss', value: 'Missed Calls Uncaptured', status: 'warning' },
+        { label: 'Service Territory', value: city, status: 'neutral' },
+      ],
+      outreachHooks: [
+        {
+          channel: 'local_seo',
+          channelLabel: 'Google 3-Pack Dominance Hook',
+          badge: 'Local Search Lead',
+          hook: `Your closest competitor in ${city} is capturing the lion's share of local map inquiries—our automated review flow can safely double your 5-star count in 60 days.`,
+        },
+        {
+          channel: 'cold_email',
+          channelLabel: 'Local Business Cold Email',
+          badge: 'Booking & Voicemail Recovery',
+          subject: `Missed appointments & mobile booking for ${name}`,
+          hook: `We reviewed ${name}'s current digital presence in ${city} and identified 3 bottlenecks where mobile searchers bounce before calling or booking.`,
+        },
+      ],
+      criticalBottleneck: 'Unanswered after-hours phone calls and missing direct mobile appointment booking.',
+    },
   };
 }

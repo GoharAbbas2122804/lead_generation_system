@@ -2,6 +2,7 @@
 
 import { db, isDbConfigured } from './db';
 import { BusinessListing, type ScrapeFilters } from './scraper';
+import { encryptSecret, decryptSecret } from './email/crypto';
 
 async function withDbTimeout<T>(promise: Promise<T>, ms = 15000): Promise<T> {
   if (!isDbConfigured) {
@@ -1974,7 +1975,7 @@ export async function getGmailConnection(userId?: string): Promise<GmailAccountR
           id: account.id,
           userId: account.userId || undefined,
           email: account.email,
-          appPassword: account.appPassword,
+          appPassword: decryptSecret(account.appPassword),
           status: account.status as GmailAccountRecord['status'],
           lastError: account.lastError || undefined,
           connectedAt: account.connectedAt.toISOString(),
@@ -1985,7 +1986,11 @@ export async function getGmailConnection(userId?: string): Promise<GmailAccountR
       // Fallback to memory
     }
   }
-  return inMemoryGmailAccount;
+  if (!inMemoryGmailAccount) return null;
+  return {
+    ...inMemoryGmailAccount,
+    appPassword: decryptSecret(inMemoryGmailAccount.appPassword),
+  };
 }
 
 export async function saveGmailConnection(data: {
@@ -1995,11 +2000,14 @@ export async function saveGmailConnection(data: {
 }): Promise<GmailAccountRecord> {
   const now = new Date().toISOString();
   const id = `gmail_${Date.now()}`;
+  const cleanEmail = data.email.trim();
+  const encryptedPassword = encryptSecret(data.appPassword.trim());
+
   const account: GmailAccountRecord = {
     id,
     userId: data.userId,
-    email: data.email.trim(),
-    appPassword: data.appPassword.trim(),
+    email: cleanEmail,
+    appPassword: encryptedPassword,
     status: 'connected',
     connectedAt: now,
     updatedAt: now,
@@ -2013,16 +2021,16 @@ export async function saveGmailConnection(data: {
         db.gmailAccount.upsert({
           where: { userId: data.userId || 'default_user' },
           update: {
-            email: data.email.trim(),
-            appPassword: data.appPassword.trim(),
+            email: cleanEmail,
+            appPassword: encryptedPassword,
             status: 'connected',
             lastError: null,
           },
           create: {
             id,
             userId: data.userId,
-            email: data.email.trim(),
-            appPassword: data.appPassword.trim(),
+            email: cleanEmail,
+            appPassword: encryptedPassword,
             status: 'connected',
           },
         }),
@@ -2033,7 +2041,10 @@ export async function saveGmailConnection(data: {
     }
   }
 
-  return account;
+  return {
+    ...account,
+    appPassword: data.appPassword.trim(),
+  };
 }
 
 export async function disconnectGmail(userId?: string): Promise<boolean> {

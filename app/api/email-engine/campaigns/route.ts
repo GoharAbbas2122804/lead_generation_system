@@ -37,7 +37,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Campaign title is required.' }, { status: 400 });
     }
 
-    if (!Array.isArray(selectedLeadIds) || selectedLeadIds.length === 0) {
+    const totalCount = Array.isArray(selectedLeadIds) && selectedLeadIds.length > 0
+      ? selectedLeadIds.length
+      : Number(body.totalLeads) || 0;
+
+    if (totalCount <= 0) {
       return NextResponse.json(
         { error: 'Please select at least one lead from the list to launch this campaign.' },
         { status: 400 }
@@ -77,7 +81,7 @@ export async function POST(req: Request) {
       notes: notes?.trim(),
       provider,
       senderEmail,
-      totalLeads: selectedLeadIds.length,
+      totalLeads: totalCount,
       sentCount: 0,
       failedCount: 0,
       delaySeconds: Number(delaySeconds) || 5,
@@ -89,7 +93,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       campaign,
-      message: `Campaign "${campaign.name}" initialized with ${selectedLeadIds.length} target leads. Ready for dispatch sequence.`,
+      message: `Campaign "${campaign.name}" initialized with ${totalCount} target leads. Ready for dispatch sequence.`,
     });
   } catch (error) {
     return NextResponse.json(

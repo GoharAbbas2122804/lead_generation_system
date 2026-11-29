@@ -164,7 +164,6 @@ export default function SecondBrainPage() {
           senderName: brain.personal.name,
           senderRole: `${brain.personal.role} at ${brain.personal.company}`,
           portfolioUrl: brain.socials.portfolio,
-          apiKey: localStorage.getItem('NVIDIA_API_KEY') || undefined,
         }),
       });
 

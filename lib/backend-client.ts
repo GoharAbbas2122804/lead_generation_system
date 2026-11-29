@@ -182,3 +182,139 @@ export async function executeScrapeWithBackend(
     throw err;
   }
 }
+
+// -----------------------------------------------------------------------------
+// LinkedIn In-App Integration Helpers (Connecting to Scraper Backend Port 4000)
+// -----------------------------------------------------------------------------
+
+export interface LinkedInStatus {
+  connected: boolean;
+  email?: string;
+  name?: string;
+  status: 'connected' | 'disconnected' | 'expired';
+  connectedAt?: string;
+  maskedCookie?: string;
+}
+
+export async function getLinkedInStatus(): Promise<LinkedInStatus> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/integrations/linkedin/status`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+    });
+    if (res.ok) {
+      return (await res.json()) as LinkedInStatus;
+    }
+  } catch {}
+  return { connected: false, status: 'disconnected' };
+}
+
+export async function loginLinkedIn(credentials: { email: string; password: string }): Promise<{
+  success: boolean;
+  requires2FA?: boolean;
+  challengeId?: string;
+  challengeMessage?: string;
+  cookie?: string;
+  name?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/integrations/linkedin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials),
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to reach scraper backend.' };
+  }
+}
+
+export async function launchInteractiveLinkedIn(): Promise<{
+  success: boolean;
+  cookie?: string;
+  name?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/integrations/linkedin/interactive`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to launch desktop browser.' };
+  }
+}
+
+export async function verifyLinkedIn2FA(data: { challengeId: string; pin: string }): Promise<{
+  success: boolean;
+  cookie?: string;
+  name?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/integrations/linkedin/verify-2fa`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to verify PIN code.' };
+  }
+}
+
+export async function saveLinkedInCookie(data: { cookie: string; email?: string }): Promise<{
+  success: boolean;
+  valid?: boolean;
+  message?: string;
+  name?: string;
+  headline?: string;
+  latencyMs?: number;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/integrations/linkedin/cookie`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to save cookie.' };
+  }
+}
+
+export async function testLinkedInConnection(cookie?: string): Promise<{
+  success: boolean;
+  valid: boolean;
+  name?: string;
+  headline?: string;
+  latencyMs?: number;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/integrations/linkedin/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cookie }),
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, valid: false, error: err.message || 'Validation request failed.' };
+  }
+}
+
+export async function disconnectLinkedIn(): Promise<{ success: boolean; message?: string }> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/integrations/linkedin/disconnect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false };
+  }
+}

@@ -14,12 +14,14 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
-  Key,
-  Sliders,
   ShieldCheck,
+  MessageSquare,
+  AlertTriangle,
+  Layers,
+  Compass,
 } from 'lucide-react';
 import type { LeadRecord } from '@/lib/store';
-import { generateDeterministicLeadProfile, type LeadProfileIntelligence, type OfferedServiceRecommendation } from '@/lib/ai/ai-gateway';
+import { generateDeterministicLeadProfile, type LeadProfileIntelligence, type OfferedServiceRecommendation, type SourceArchetypeView } from '@/lib/ai/ai-gateway';
 
 interface AIGatewayCardProps {
   lead: LeadRecord;
@@ -32,29 +34,9 @@ export function AIGatewayCard({ lead, onUpdateLead, compact = false }: AIGateway
   const [error, setError] = useState<string | null>(null);
   const [copiedIntro, setCopiedIntro] = useState(false);
   const [copiedHookIdx, setCopiedHookIdx] = useState<number | null>(null);
+  const [copiedOutreachIdx, setCopiedOutreachIdx] = useState<number | null>(null);
+  const [selectedOutreachTab, setSelectedOutreachTab] = useState<number>(0);
   const [expandedServices, setExpandedServices] = useState<Record<number, boolean>>({});
-  const [keySettingsOpen, setKeySettingsOpen] = useState(false);
-  const [activeKey, setActiveKey] = useState<string>('');
-  const [keyInput, setKeyInput] = useState<string>('');
-  const [keySaveSuccess, setKeySaveSuccess] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('AI_GATEWAY_KEY') || localStorage.getItem('NVIDIA_API_KEY') || '';
-      setActiveKey(stored);
-      setKeyInput(stored);
-    }
-  }, []);
-
-  const detectProviderName = (key: string): string => {
-    if (!key) return 'Grounded AI Engine';
-    if (key.startsWith('gsk_')) return 'Groq (Llama 3.3 70B)';
-    if (key.startsWith('AIzaSy')) return 'Gemini (1.5 Flash)';
-    if (key.startsWith('sk-or-')) return 'OpenRouter (Llama 3.3)';
-    if (key.startsWith('sk-')) return 'OpenAI (GPT-4o-mini)';
-    if (key.startsWith('nvapi-')) return 'NVIDIA NIM (Nemotron-70B)';
-    return 'Custom AI Gateway';
-  };
 
   // Construct high-quality intelligence profile with instant deterministic matching
   const getInitialIntel = (): LeadProfileIntelligence => {
@@ -81,8 +63,9 @@ export function AIGatewayCard({ lead, onUpdateLead, compact = false }: AIGateway
       strengths: fallback.strengths,
       opportunityGaps: fallback.opportunityGaps,
       primaryOutreachAngle: fallback.primaryOutreachAngle,
-      modelUsed: (lead.summary && !isCorrupt) ? 'AI Gateway Synced' : 'AI Gateway Grounded',
+      modelUsed: (lead.summary && !isCorrupt) ? 'AI Gateway Synced' : fallback.modelUsed,
       analyzedAt: lead.updatedAt || new Date().toISOString(),
+      sourceArchetype: fallback.sourceArchetype,
     };
   };
 
@@ -90,44 +73,14 @@ export function AIGatewayCard({ lead, onUpdateLead, compact = false }: AIGateway
 
   useEffect(() => {
     setIntelligence(getInitialIntel());
+    setSelectedOutreachTab(0);
   }, [lead.id, lead.summary, lead.offeredServices]);
 
-  const handleSaveApiKey = () => {
-    const trimmed = keyInput.trim();
-    if (typeof window !== 'undefined') {
-      if (trimmed) {
-        localStorage.setItem('AI_GATEWAY_KEY', trimmed);
-        setActiveKey(trimmed);
-      } else {
-        localStorage.removeItem('AI_GATEWAY_KEY');
-        setActiveKey('');
-      }
-    }
-    setKeySaveSuccess(true);
-    setTimeout(() => {
-      setKeySaveSuccess(false);
-      setKeySettingsOpen(false);
-    }, 1500);
-
-    // Immediately trigger real-time AI profiling with this new key
-    if (trimmed) {
-      setTimeout(() => {
-        handleProfileLeadWithKey(trimmed);
-      }, 200);
-    }
-  };
-
-  const handleProfileLeadWithKey = async (overrideKey?: string) => {
+  const handleProfileLead = async () => {
     setLoading(true);
     setError(null);
 
     try {
-      const storedKey =
-        overrideKey ||
-        (typeof window !== 'undefined'
-          ? localStorage.getItem('AI_GATEWAY_KEY') || localStorage.getItem('NVIDIA_API_KEY') || undefined
-          : undefined);
-
       const res = await fetch('/api/ai/lead-profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -135,7 +88,6 @@ export function AIGatewayCard({ lead, onUpdateLead, compact = false }: AIGateway
           action: 'profile_single',
           leadId: lead.id,
           lead,
-          apiKey: storedKey,
           saveToLead: true,
         }),
       });
@@ -154,17 +106,18 @@ export function AIGatewayCard({ lead, onUpdateLead, compact = false }: AIGateway
     }
   };
 
-  const handleProfileLead = () => handleProfileLeadWithKey();
-
-  const copyToClipboard = (text: string, type: 'intro' | 'hook', index?: number) => {
+  const copyToClipboard = (text: string, type: 'intro' | 'hook' | 'outreach', index?: number) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(text);
       if (type === 'intro') {
         setCopiedIntro(true);
         setTimeout(() => setCopiedIntro(false), 2000);
-      } else if (index !== undefined) {
+      } else if (type === 'hook' && index !== undefined) {
         setCopiedHookIdx(index);
         setTimeout(() => setCopiedHookIdx(null), 2000);
+      } else if (type === 'outreach' && index !== undefined) {
+        setCopiedOutreachIdx(index);
+        setTimeout(() => setCopiedOutreachIdx(null), 2000);
       }
     }
   };
@@ -172,6 +125,8 @@ export function AIGatewayCard({ lead, onUpdateLead, compact = false }: AIGateway
   const toggleExpand = (idx: number) => {
     setExpandedServices((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
+
+  const archetype = intelligence?.sourceArchetype;
 
   return (
     <div
@@ -225,10 +180,25 @@ export function AIGatewayCard({ lead, onUpdateLead, compact = false }: AIGateway
             <Sparkles size={15} color="#fff" />
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <strong style={{ fontSize: '13px', color: '#fff', letterSpacing: '-0.01em' }}>
-                AI Gateway Intelligence
+                {archetype?.lensTitle || 'AI Gateway Intelligence'}
               </strong>
+              {archetype?.badgeLabel && (
+                <span
+                  style={{
+                    fontSize: '10px',
+                    padding: '1px 7px',
+                    borderRadius: '999px',
+                    background: `${archetype.badgeColor}22`,
+                    color: archetype.badgeColor,
+                    border: `1px solid ${archetype.badgeColor}44`,
+                    fontWeight: 600,
+                  }}
+                >
+                  {archetype.badgeLabel}
+                </span>
+              )}
               <span
                 style={{
                   fontSize: '10px',
@@ -244,53 +214,12 @@ export function AIGatewayCard({ lead, onUpdateLead, compact = false }: AIGateway
               </span>
             </div>
             <p style={{ fontSize: '11px', color: '#94a3b8', margin: 0 }}>
-              Profile analysis &amp; service matchmaking
+              {archetype?.lensDescription || 'Profile analysis & service matchmaking'}
             </p>
           </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button
-            type="button"
-            onClick={() => setKeySettingsOpen(!keySettingsOpen)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '11px',
-              fontWeight: 500,
-              padding: '6px 12px',
-              borderRadius: '999px',
-              border: activeKey ? '1px solid rgba(52, 211, 153, 0.4)' : '1px solid rgba(255, 255, 255, 0.15)',
-              background: activeKey ? 'rgba(52, 211, 153, 0.1)' : 'rgba(255, 255, 255, 0.05)',
-              color: activeKey ? '#34d399' : '#cbd5e1',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-            }}
-            title="Configure Live AI Gateway Provider Key"
-          >
-            {activeKey ? (
-              <>
-                <span
-                  style={{
-                    width: '6px',
-                    height: '6px',
-                    borderRadius: '50%',
-                    background: '#34d399',
-                    boxShadow: '0 0 6px #34d399',
-                  }}
-                />
-                <span>Live: {detectProviderName(activeKey).split(' ')[0]}</span>
-                <Sliders size={11} style={{ opacity: 0.7 }} />
-              </>
-            ) : (
-              <>
-                <Key size={12} color="#c4b5fd" />
-                <span>Connect Live AI Key</span>
-              </>
-            )}
-          </button>
-
           <button
             type="button"
             onClick={handleProfileLead}
@@ -325,109 +254,6 @@ export function AIGatewayCard({ lead, onUpdateLead, compact = false }: AIGateway
           </button>
         </div>
       </div>
-
-      {/* Key Settings Drawer */}
-      {keySettingsOpen && (
-        <div
-          style={{
-            background: 'rgba(15, 23, 42, 0.85)',
-            border: '1px solid rgba(155, 135, 255, 0.3)',
-            borderRadius: '12px',
-            padding: '14px',
-            marginBottom: '16px',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Key size={14} color="#9b87ff" />
-              <strong style={{ fontSize: '12px', color: '#fff' }}>Connect Live AI Gateway Provider</strong>
-            </div>
-            <span style={{ fontSize: '11px', color: '#94a3b8' }}>
-              Active: <span style={{ color: activeKey ? '#34d399' : '#f59e0b', fontWeight: 600 }}>{detectProviderName(activeKey)}</span>
-            </span>
-          </div>
-
-          <p style={{ fontSize: '11px', color: '#94a3b8', margin: '0 0 10px', lineHeight: '1.4' }}>
-            Paste any API key below. The AI Gateway automatically routes to your provider (Groq <code style={{ color: '#c4b5fd' }}>gsk_</code>, Gemini <code style={{ color: '#c4b5fd' }}>AIzaSy</code>, OpenAI <code style={{ color: '#c4b5fd' }}>sk-</code>, or NVIDIA <code style={{ color: '#c4b5fd' }}>nvapi-</code>) for 100% authentic live LLM profiling.
-          </p>
-
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
-            <input
-              type="password"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="Paste gsk_..., AIzaSy..., sk-..., or nvapi-... key"
-              style={{
-                flex: 1,
-                background: 'rgba(0, 0, 0, 0.4)',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                borderRadius: '8px',
-                padding: '7px 10px',
-                fontSize: '12px',
-                color: '#fff',
-                fontFamily: 'monospace',
-                outline: 'none',
-              }}
-            />
-            <button
-              type="button"
-              onClick={handleSaveApiKey}
-              style={{
-                background: '#9b87ff',
-                color: '#0f172a',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '7px 14px',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
-            >
-              {keySaveSuccess ? <Check size={13} /> : <Zap size={13} fill="currentColor" />}
-              <span>{keySaveSuccess ? 'Saved!' : 'Save & Run'}</span>
-            </button>
-            {activeKey && (
-              <button
-                type="button"
-                onClick={() => {
-                  setKeyInput('');
-                  if (typeof window !== 'undefined') localStorage.removeItem('AI_GATEWAY_KEY');
-                  setActiveKey('');
-                }}
-                style={{
-                  background: 'rgba(239, 68, 68, 0.15)',
-                  color: '#f87171',
-                  border: '1px solid rgba(239, 68, 68, 0.3)',
-                  borderRadius: '8px',
-                  padding: '7px 10px',
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                }}
-                title="Disconnect Key"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', gap: '12px', fontSize: '10px', color: '#64748b' }}>
-            <span>Free keys:</span>
-            <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" style={{ color: '#93c5fd', textDecoration: 'underline' }}>
-              Groq (Fast Llama 3.3)
-            </a>
-            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{ color: '#93c5fd', textDecoration: 'underline' }}>
-              Google Gemini (Free)
-            </a>
-            <a href="https://build.nvidia.com" target="_blank" rel="noreferrer" style={{ color: '#93c5fd', textDecoration: 'underline' }}>
-              NVIDIA NIM
-            </a>
-          </div>
-        </div>
-      )}
 
       {error && (
         <div
@@ -485,6 +311,208 @@ export function AIGatewayCard({ lead, onUpdateLead, compact = false }: AIGateway
 
       {intelligence ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Archetype Signals Matrix */}
+          {archetype?.signals && archetype.signals.length > 0 && (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                gap: '8px',
+              }}
+            >
+              {archetype.signals.map((sig, sIdx) => {
+                const dotColor =
+                  sig.status === 'positive'
+                    ? '#34d399'
+                    : sig.status === 'alert'
+                    ? '#f87171'
+                    : sig.status === 'warning'
+                    ? '#facc15'
+                    : '#94a3b8';
+                return (
+                  <div
+                    key={sIdx}
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.02)',
+                      border: '1px solid rgba(255, 255, 255, 0.06)',
+                      borderRadius: '8px',
+                      padding: '8px 10px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '2px' }}>
+                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: dotColor }} />
+                      <span style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        {sig.label}
+                      </span>
+                    </div>
+                    <strong style={{ fontSize: '12px', color: '#f1f5f9', fontWeight: 600 }}>{sig.value}</strong>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Critical Acquisition Bottleneck */}
+          {archetype?.criticalBottleneck && (
+            <div
+              style={{
+                background: 'rgba(234, 179, 8, 0.06)',
+                border: '1px solid rgba(234, 179, 8, 0.22)',
+                borderRadius: '8px',
+                padding: '9px 12px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '8px',
+              }}
+            >
+              <AlertTriangle size={14} color="#eab308" style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <strong style={{ fontSize: '10px', color: '#fef08a', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '2px' }}>
+                  Target Conversion Bottleneck
+                </strong>
+                <p style={{ margin: 0, fontSize: '12px', color: '#fef9c3', lineHeight: '1.45' }}>
+                  {archetype.criticalBottleneck}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Source-Tailored Outreach Hooks */}
+          {archetype?.outreachHooks && archetype.outreachHooks.length > 0 && (
+            <div
+              style={{
+                background: 'rgba(255, 255, 255, 0.02)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                borderRadius: '10px',
+                padding: '12px 14px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: '10px',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <MessageSquare size={14} color="#38bdf8" />
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      color: '#cbd5e1',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Source-Tailored Outreach Channels
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  {archetype.outreachHooks.map((h, hIdx) => (
+                    <button
+                      key={hIdx}
+                      type="button"
+                      onClick={() => setSelectedOutreachTab(hIdx)}
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        padding: '3px 10px',
+                        borderRadius: '999px',
+                        border: selectedOutreachTab === hIdx ? '1px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.1)',
+                        background: selectedOutreachTab === hIdx ? 'rgba(56, 189, 248, 0.15)' : 'transparent',
+                        color: selectedOutreachTab === hIdx ? '#7dd3fc' : '#94a3b8',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      {h.channelLabel}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {(() => {
+                const activeHook = archetype.outreachHooks[selectedOutreachTab] || archetype.outreachHooks[0];
+                if (!activeHook) return null;
+                return (
+                  <div
+                    style={{
+                      background: 'rgba(0, 0, 0, 0.35)',
+                      border: '1px solid rgba(56, 189, 248, 0.25)',
+                      borderRadius: '8px',
+                      padding: '12px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            padding: '1px 7px',
+                            borderRadius: '4px',
+                            background: 'rgba(56, 189, 248, 0.15)',
+                            color: '#7dd3fc',
+                            fontWeight: 600,
+                          }}
+                        >
+                          {activeHook.badge}
+                        </span>
+                        {activeHook.subject && (
+                          <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+                            Subject: <strong style={{ color: '#f1f5f9' }}>{activeHook.subject}</strong>
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(activeHook.hook, 'outreach', selectedOutreachTab)}
+                        style={{
+                          background: 'none',
+                          border: '1px solid rgba(255, 255, 255, 0.15)',
+                          color: copiedOutreachIdx === selectedOutreachTab ? '#34d399' : '#cbd5e1',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '11px',
+                          padding: '3px 8px',
+                          borderRadius: '5px',
+                        }}
+                      >
+                        {copiedOutreachIdx === selectedOutreachTab ? <Check size={12} /> : <Copy size={12} />}
+                        <span>{copiedOutreachIdx === selectedOutreachTab ? 'Copied' : 'Copy Hook'}</span>
+                      </button>
+                    </div>
+                    <p style={{ fontSize: '12px', color: '#e2e8f0', lineHeight: '1.5', margin: '0 0 10px 0', fontStyle: 'italic' }}>
+                      &ldquo;{activeHook.hook}&rdquo;
+                    </p>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: '#64748b' }}>
+                      <span>Length: {activeHook.hook.length} characters</span>
+                      <a
+                        href={`/dashboard/email?to=${encodeURIComponent(lead.email || '')}&subject=${encodeURIComponent(activeHook.subject || '')}&body=${encodeURIComponent(activeHook.hook)}`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          color: '#38bdf8',
+                          textDecoration: 'none',
+                          fontWeight: 500,
+                        }}
+                      >
+                        <Send size={11} />
+                        <span>Open in Email Engine</span>
+                      </a>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
           {/* 1. Short Business Intro */}
           <div
             style={{

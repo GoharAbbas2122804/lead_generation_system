@@ -1,7 +1,7 @@
 // app/api/email-engine/gmail/route.ts — Gmail Account Integration API
 import { NextResponse } from 'next/server';
 import { getGmailConnection, saveGmailConnection, disconnectGmail } from '@/lib/store';
-import { testGmailCredentials } from '@/lib/email/gmail-client';
+import { testGmailFullConnection } from '@/lib/email/gmail-client';
 import { getAuthUser } from '@/lib/auth/jwt';
 
 export async function GET(req: Request) {
@@ -18,7 +18,10 @@ export async function GET(req: Request) {
     }
 
     // Mask the password for frontend security
-    const maskedPassword = account.appPassword
+    const isOAuth = account.appPassword.startsWith('oauth:');
+    const maskedPassword = isOAuth
+      ? 'Google OAuth 2.0 (Active)'
+      : account.appPassword
       ? `${account.appPassword.slice(0, 3)}•••••••••${account.appPassword.slice(-3)}`
       : '••••••••••••••••';
 
@@ -29,6 +32,7 @@ export async function GET(req: Request) {
         id: account.id,
         email: account.email,
         status: account.status,
+        authMethod: isOAuth ? 'oauth' : 'smtp',
         maskedPassword,
         connectedAt: account.connectedAt,
       },
@@ -62,16 +66,16 @@ export async function POST(req: Request) {
       );
     }
 
-    // Verify SMTP connection against Google's servers
-    const verifyResult = await testGmailCredentials({
+    // Verify SMTP connection (required for sending) and test IMAP
+    const verifyResult = await testGmailFullConnection({
       user: email.trim(),
       pass: appPassword.trim(),
     });
 
-    if (!verifyResult.success) {
+    if (!verifyResult.smtpOk) {
       return NextResponse.json(
         {
-          error: verifyResult.error || 'Authentication with Google SMTP failed. Verify your Gmail address and App Password.',
+          error: verifyResult.error || 'Authentication with Gmail SMTP failed. Ensure 2-Step Verification is ON and use a valid 16-character App Password.',
         },
         { status: 400 }
       );

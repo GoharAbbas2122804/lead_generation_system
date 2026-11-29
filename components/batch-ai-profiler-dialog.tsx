@@ -11,7 +11,6 @@ import {
   Building2,
   RefreshCw,
   AlertCircle,
-  Key,
 } from 'lucide-react';
 import type { LeadRecord } from '@/lib/store';
 import type { LeadProfileIntelligence } from '@/lib/ai/ai-gateway';
@@ -36,24 +35,6 @@ export function BatchAiProfilerDialog({
     Array<{ leadId: string; name: string; intro: string; topService: string; fitScore: number }>
   >([]);
   const [error, setError] = useState<string | null>(null);
-  const [activeKey, setActiveKey] = useState<string>('');
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('AI_GATEWAY_KEY') || localStorage.getItem('NVIDIA_API_KEY') || '';
-      setActiveKey(stored);
-    }
-  }, [isOpen]);
-
-  const detectProviderName = (key: string): string => {
-    if (!key) return 'Grounded AI Engine';
-    if (key.startsWith('gsk_')) return 'Groq (Llama 3.3 70B)';
-    if (key.startsWith('AIzaSy')) return 'Google Gemini (1.5 Flash)';
-    if (key.startsWith('sk-or-')) return 'OpenRouter (Llama 3.3)';
-    if (key.startsWith('sk-')) return 'OpenAI (GPT-4o-mini)';
-    if (key.startsWith('nvapi-')) return 'NVIDIA NIM (Nemotron-70B)';
-    return 'Custom AI Gateway';
-  };
 
   if (!isOpen) return null;
 
@@ -67,11 +48,6 @@ export function BatchAiProfilerDialog({
     setError(null);
     setCompletedList([]);
     setCurrentIndex(0);
-
-    const storedKey =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('AI_GATEWAY_KEY') || localStorage.getItem('NVIDIA_API_KEY') || undefined
-        : undefined;
 
     try {
       // Process leads sequentially to provide real-time UI updates
@@ -87,7 +63,6 @@ export function BatchAiProfilerDialog({
               action: 'profile_single',
               leadId: lead.id,
               lead,
-              apiKey: storedKey,
               saveToLead: true,
             }),
           });
@@ -221,38 +196,6 @@ export function BatchAiProfilerDialog({
                 gap: '12px',
               }}
             >
-              {/* Provider Connection Indicator */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '9px 12px',
-                  borderRadius: '8px',
-                  background: activeKey ? 'rgba(52, 211, 153, 0.08)' : 'rgba(155, 135, 255, 0.08)',
-                  border: `1px solid ${activeKey ? 'rgba(52, 211, 153, 0.25)' : 'rgba(155, 135, 255, 0.2)'}`,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Key size={13} color={activeKey ? '#34d399' : '#9b87ff'} />
-                  <span style={{ fontSize: '12px', color: '#e2e8f0' }}>
-                    Engine: <strong style={{ color: activeKey ? '#34d399' : '#c4b5fd' }}>{detectProviderName(activeKey)}</strong>
-                  </span>
-                </div>
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontFamily: 'monospace',
-                    padding: '2px 7px',
-                    borderRadius: '999px',
-                    background: activeKey ? 'rgba(52, 211, 153, 0.15)' : 'rgba(255, 255, 255, 0.06)',
-                    color: activeKey ? '#34d399' : '#94a3b8',
-                  }}
-                >
-                  {activeKey ? '● Live LLM' : 'Grounded'}
-                </span>
-              </div>
-
               <span style={{ fontSize: '12px', fontWeight: 600, color: '#e2e8f0' }}>Select Leads Scope</span>
               
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>

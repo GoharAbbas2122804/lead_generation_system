@@ -1,11 +1,10 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { CheckCircle2, Database, Globe2, KeyRound, Loader2, Save, ShieldCheck, Sparkles } from 'lucide-react';
+import { CheckCircle2, Database, Globe2, KeyRound, Loader2, Save, ShieldCheck, Sparkles, XCircle, ExternalLink } from 'lucide-react';
+import { LinkedInAccountCard } from '@/components/integrations/linkedin-account-card';
 
 export default function SettingsPage() {
-  const [nvidiaKey, setNvidiaKey] = useState('');
-  const [aiGatewayKey, setAiGatewayKey] = useState('');
   const [hfToken, setHfToken] = useState('');
   const [hfSpaceUrl, setHfSpaceUrl] = useState('');
   const [hfModel, setHfModel] = useState('meta-llama/Llama-3.1-8B-Instruct');
@@ -13,6 +12,8 @@ export default function SettingsPage() {
   const [senderEmail, setSenderEmail] = useState('outreach@resend.dev');
   const [hunterKey, setHunterKey] = useState('');
   const [apolloKey, setApolloKey] = useState('');
+  const [apolloTesting, setApolloTesting] = useState(false);
+  const [apolloStatus, setApolloStatus] = useState<{ valid: boolean; message: string; latencyMs?: number } | null>(null);
   const [serpKey, setSerpKey] = useState('');
   const [proxyList, setProxyList] = useState('');
   const [dbStatus, setDbStatus] = useState<'checking' | 'connected' | 'fallback'>('checking');
@@ -22,8 +23,6 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setNvidiaKey(localStorage.getItem('NVIDIA_API_KEY') || '');
-      setAiGatewayKey(localStorage.getItem('AI_GATEWAY_KEY') || '');
       setHfToken(localStorage.getItem('HF_TOKEN') || '');
       setHfSpaceUrl(localStorage.getItem('HF_SPACE_URL') || '');
       setHfModel(localStorage.getItem('HF_MODEL') || 'meta-llama/Llama-3.1-8B-Instruct');
@@ -50,13 +49,48 @@ export default function SettingsPage() {
     };
   }, []);
 
+  const testApolloKey = async () => {
+    if (!apolloKey.trim()) {
+      setApolloStatus({ valid: false, message: 'Please enter an Apollo.io API key first.' });
+      return;
+    }
+    setApolloTesting(true);
+    setApolloStatus(null);
+    try {
+      const res = await fetch('/api/integrations/apollo/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: apolloKey.trim() }),
+      });
+      const data = await res.json();
+      if (data.valid) {
+        setApolloStatus({
+          valid: true,
+          message: data.message || 'Connected to Apollo.io successfully.',
+          latencyMs: data.latencyMs,
+        });
+      } else {
+        setApolloStatus({
+          valid: false,
+          message: data.error || 'Invalid Apollo API key or unauthorized.',
+          latencyMs: data.latencyMs,
+        });
+      }
+    } catch (err: unknown) {
+      setApolloStatus({
+        valid: false,
+        message: err instanceof Error ? err.message : 'Network test failed.',
+      });
+    } finally {
+      setApolloTesting(false);
+    }
+  };
+
   const saveSettings = (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
     setSaved(false);
     try {
-      localStorage.setItem('NVIDIA_API_KEY', nvidiaKey.trim());
-      localStorage.setItem('AI_GATEWAY_KEY', aiGatewayKey.trim());
       localStorage.setItem('HF_TOKEN', hfToken.trim());
       localStorage.setItem('HF_SPACE_URL', hfSpaceUrl.trim());
       localStorage.setItem('HF_MODEL', hfModel.trim());
@@ -108,7 +142,11 @@ export default function SettingsPage() {
       </section>
 
       <section className="settings-layout" data-scroll-reveal>
-        <form className="surface-card settings-form space-y-4" onSubmit={saveSettings}>
+        <div className="space-y-4">
+          {/* LinkedIn Executive Account Integration */}
+          <LinkedInAccountCard />
+
+          <form className="surface-card settings-form space-y-4" onSubmit={saveSettings}>
           <div className="card-heading">
             <div>
               <p className="eyebrow">Delivery & AI Brain Controls</p>
@@ -193,30 +231,12 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div>
-            <label className="field-label" htmlFor="aiGatewayKey">
-              AI Gateway Key
-            </label>
-            <input
-              id="aiGatewayKey"
-              type="password"
-              value={aiGatewayKey}
-              onChange={(event) => setAiGatewayKey(event.target.value)}
-              placeholder="vck_… or custom gateway token"
-            />
-          </div>
-
-          <div>
-            <label className="field-label" htmlFor="nvidiaKey">
-              NVIDIA NIM key
-            </label>
-            <input
-              id="nvidiaKey"
-              type="password"
-              value={nvidiaKey}
-              onChange={(event) => setNvidiaKey(event.target.value)}
-              placeholder="nvapi-…"
-            />
+          <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-500/30 flex items-start gap-2.5">
+            <ShieldCheck size={16} className="text-emerald-400 mt-0.5 shrink-0" />
+            <div className="text-xs text-slate-300">
+              <strong className="text-white block mb-0.5">Server-Side Environment Security</strong>
+              Core AI Keys (Groq, NVIDIA NIM, Gemini, OpenAI) are strictly managed via your secure backend <code>.env</code> file. No keys are exposed to the client or browser storage.
+            </div>
           </div>
 
           <div>
@@ -259,17 +279,69 @@ export default function SettingsPage() {
                 placeholder="Hunter domain search key"
               />
             </div>
-            <div>
-              <label className="field-label" htmlFor="apolloKey">
-                Apollo.io API key
-              </label>
-              <input
-                id="apolloKey"
-                type="password"
-                value={apolloKey}
-                onChange={(event) => setApolloKey(event.target.value)}
-                placeholder="Apollo people enrichment key"
-              />
+            <div className="p-3 rounded-xl bg-purple-950/20 border border-purple-500/20 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="field-label text-xs font-semibold text-white flex items-center gap-1.5" htmlFor="apolloKey">
+                  <span>Apollo.io API Key</span>
+                  <span className="text-[10px] text-purple-300 font-normal">(Verified Contacts & Live Enrichment)</span>
+                </label>
+                <a
+                  href="https://app.apollo.io/#/settings/integrations/api_keys"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] text-purple-400 hover:text-purple-300 flex items-center gap-1"
+                >
+                  <span>Get API Key</span>
+                  <ExternalLink size={11} />
+                </a>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  id="apolloKey"
+                  type="password"
+                  value={apolloKey}
+                  onChange={(event) => {
+                    setApolloKey(event.target.value);
+                    setApolloStatus(null);
+                  }}
+                  placeholder="Paste your Apollo API key (api_key)"
+                  className="flex-1 text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={testApolloKey}
+                  disabled={apolloTesting || !apolloKey.trim()}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-600/80 hover:bg-purple-600 text-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                >
+                  {apolloTesting ? (
+                    <>
+                      <Loader2 size={13} className="animate-spin" />
+                      <span>Verifying...</span>
+                    </>
+                  ) : (
+                    <span>Test Connection</span>
+                  )}
+                </button>
+              </div>
+              {apolloStatus && (
+                <div
+                  className={`text-[11px] p-2 rounded-lg flex items-center gap-2 ${
+                    apolloStatus.valid
+                      ? 'bg-emerald-950/40 text-emerald-300 border border-emerald-500/30'
+                      : 'bg-red-950/40 text-red-300 border border-red-500/30'
+                  }`}
+                >
+                  {apolloStatus.valid ? (
+                    <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+                  ) : (
+                    <XCircle size={14} className="text-red-400 shrink-0" />
+                  )}
+                  <span>{apolloStatus.message}</span>
+                  {apolloStatus.latencyMs !== undefined && (
+                    <span className="ml-auto text-[10px] opacity-70">{apolloStatus.latencyMs}ms</span>
+                  )}
+                </div>
+              )}
             </div>
             <div>
               <label className="field-label" htmlFor="serpKey">
@@ -311,6 +383,7 @@ export default function SettingsPage() {
             </button>
           </div>
         </form>
+        </div>
 
         <div className="settings-side">
           <section className="surface-card health-card">

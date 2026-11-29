@@ -87,6 +87,7 @@ export async function POST(req: Request) {
       fundingStage: optionalText(rawFilters.fundingStage),
       hiringRole: optionalText(rawFilters.hiringRole),
       propertyType: optionalText(rawFilters.propertyType),
+      apolloApiKey: optionalText(rawFilters.apolloApiKey) || optionalText(rawFilters.apiKey) || process.env.APOLLO_API_KEY,
     };
 
     if (!location || !businessType) {
@@ -201,13 +202,17 @@ export async function POST(req: Request) {
 
         if (controller.signal.aborted) return;
 
-        // Save newly scraped leads to database
+        // Save newly scraped leads to database with automatic deduplication
         const savedLeads = await addScrapedLeads(job.id, results, dataSource);
+        const duplicatesFiltered = Math.max(0, results.length - savedLeads.length);
+        const progressMsg = duplicatesFiltered > 0
+          ? `Completed via Obscura Backend: ${savedLeads.length} unique leads saved (${duplicatesFiltered} duplicate records filtered out by CRM deduplication).`
+          : `Completed via Obscura Backend: ${savedLeads.length} fresh leads extracted and stored in database.`;
 
         await updateScrapeJobProgress(job.id, {
           status: 'completed',
           resultsCount: savedLeads.length,
-          progressMessage: `Completed via Obscura Backend: ${savedLeads.length} fresh leads extracted and stored in database.`,
+          progressMessage: progressMsg,
           completedAt: new Date().toISOString(),
         });
       } catch (error) {
