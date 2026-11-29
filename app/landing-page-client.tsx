@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { Search } from 'lucide-react';
-import { GhostLogo } from '@/components/ghost-logo';
+import { GhostCoreHero } from '@/components/landing/ghost-core-hero';
 import { InteractiveWorkbench } from '@/components/landing/interactive-workbench';
 import { SequenceDemoPanel } from '@/components/landing/sequence-demo-panel';
 import { GhostDoodleFooter } from '@/components/landing/ghost-doodle-footer';
@@ -125,75 +125,40 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
     ? `/signup?claim=${encodeURIComponent(trimmedHeroQuery)}`
     : '/signup';
 
+  const landingThemeVars = {
+    '--surface-void': '#f8f7f3',
+    '--surface-carbon': '#ffffff',
+    '--surface-obsidian': '#f2efe9',
+    '--surface-hairline': 'rgba(23, 23, 23, 0.09)',
+    '--ink-primary': '#171717',
+    '--ink-secondary': '#5c5852',
+    '--ink-tertiary': '#74716c',
+    '--signal-emerald': '#ff7a2f',
+    '--signal-emerald-ink': '#ffffff',
+    '--signal-amber': '#d97706',
+    '--signal-crimson': '#dc2626',
+    '--font-body': "var(--font-onest), 'Onest', ui-sans-serif, system-ui, sans-serif",
+  } as CSSProperties;
+
   return (
     <div
       ref={containerRef}
+      style={landingThemeVars}
       className="min-h-screen w-full overflow-x-clip bg-[var(--surface-void)] font-body text-[var(--ink-primary)] antialiased selection:bg-[var(--signal-emerald)] selection:text-[var(--signal-emerald-ink)]"
     >
-      {/* Masthead */}
-      <header className="sticky top-0 z-40 h-16 w-full border-b border-[var(--surface-hairline)] bg-[var(--surface-void)]">
-        <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6">
-          <Link
-            href="/"
-            className="inline-flex shrink-0 items-center gap-2.5 rounded-full py-1 text-[var(--ink-primary)] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
-          >
-            <GhostLogo size={22} />
-            <span className="text-base font-medium tracking-tight">Ghost</span>
-          </Link>
-
-          <nav
-            aria-label="Primary"
-            className="hidden md:flex items-center gap-7 text-sm text-[var(--ink-secondary)]"
-          >
-            <a
-              href="#directory"
-              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              Directory
-            </a>
-            <a
-              href="#deliverability"
-              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              Deliverability
-            </a>
-            <a
-              href="#sequences"
-              className="transition-opacity duration-150 hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              Sequences
-            </a>
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <Link
-              href={isAuthenticated ? '/dashboard' : '/login'}
-              className={`${
-                isAuthenticated ? 'hidden sm:inline-flex' : 'inline-flex'
-              } h-[44px] items-center justify-center rounded-full border border-[var(--surface-hairline)] px-4 text-sm font-medium text-[var(--ink-primary)] transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]`}
-            >
-              {isAuthenticated ? 'Open workspace' : 'Sign in'}
-            </Link>
-            <Link
-              href={isAuthenticated ? '/dashboard/database' : '/signup'}
-              className="inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--signal-emerald)] px-4 sm:px-5 text-sm font-medium text-[var(--signal-emerald-ink)] transition-[transform,opacity] duration-150 hover:opacity-95 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
-            >
-              {isAuthenticated ? 'Search directory' : 'Start free'}
-            </Link>
-          </div>
-        </div>
-      </header>
+      {/* Warm Paper Isometric Core Hero & Sticky Navbar */}
+      <GhostCoreHero isAuthenticated={isAuthenticated} />
 
       <main className="mx-auto w-full max-w-[1200px] px-4 sm:px-6">
-        {/* Hero Stage (1280x800 above-the-fold) */}
-        <section id="directory" className="scroll-mt-20 pt-8 pb-14 sm:pt-10 sm:pb-20">
+        {/* Live B2B Directory Workbench */}
+        <section id="directory" className="scroll-mt-24 border-t border-[var(--surface-hairline)] pt-14 pb-14 sm:pt-20 sm:pb-20">
           <div className="space-y-4">
-            <h1 className="font-display text-[36px] font-normal leading-[1.08] tracking-[-0.025em] text-[var(--ink-primary)] [text-wrap:balance] sm:text-[48px] lg:text-[54px]">
-              Find verified buyers. Land in primary.
-            </h1>
+            <h2 className="font-display text-[30px] font-normal leading-[1.12] tracking-[-0.025em] text-[var(--ink-primary)] [text-wrap:balance] sm:text-[40px]">
+              Query the live 1M+ B2B directory.
+            </h2>
 
             <p className="max-w-[58ch] text-base leading-[1.5] text-[var(--ink-secondary)] sm:text-[17px]">
-              Query live B2B accounts, verify recipient inboxes over SMTP, and dispatch personalized sequences.
+              Search verified accounts, inspect stack gaps, and test live SMTP deliverability before launching a sequence.
             </p>
 
             <form
@@ -333,6 +298,7 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
 
       {/* Interactive Ghost AI Doodle Crew Footer */}
       <GhostDoodleFooter
+        preset="auto"
         actions={[
           {
             label: isAuthenticated ? 'Open Workspace' : 'Claim Free Leads',

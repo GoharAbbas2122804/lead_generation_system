@@ -229,7 +229,7 @@ export function BentoCard({
       ref={cardRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[rgba(243,244,246,0.08)] bg-[#121316] p-6 sm:p-7 transition-shadow duration-300 hover:border-[rgba(52,211,153,0.35)] hover:shadow-[0_12px_36px_rgba(0,0,0,0.6),0_0_24px_rgba(52,211,153,0.12)] ${span} ${className}`}
+      className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[rgba(23,23,23,0.08)] bg-white p-6 sm:p-7 shadow-[0_1px_2px_rgba(60,50,40,0.04),0_14px_34px_-18px_rgba(90,78,62,0.22)] transition-shadow duration-300 hover:border-[rgba(255,122,47,0.35)] hover:shadow-[0_12px_36px_rgba(60,50,40,0.1),0_0_24px_rgba(255,122,47,0.12)] ${span} ${className}`}
       style={{ transformStyle: "preserve-3d" }}
     >
       {/* Interactive Cursor Spotlight Glow */}
@@ -237,12 +237,12 @@ export function BentoCard({
         className="pointer-events-none absolute -inset-px rounded-2xl transition-opacity duration-300"
         style={{
           opacity: coords.opacity,
-          background: `radial-gradient(360px circle at ${coords.x}px ${coords.y}px, ${glowColor}, transparent 75%)`,
+          background: `radial-gradient(360px circle at ${coords.x}px ${coords.y}px, rgba(255, 122, 47, 0.12), transparent 75%)`,
         }}
       />
 
       {/* Surface Subtle Grid Highlight */}
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:24px_24px]" />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(23,23,23,0.025)_1px,transparent_1px),linear-gradient(to_bottom,rgba(23,23,23,0.025)_1px,transparent_1px)] bg-[size:24px_24px]" />
 
       <div className="relative z-10 flex h-full flex-col justify-between gap-6">
         {children}
@@ -301,12 +301,11 @@ export function WhyChooseGhost() {
   return (
     <section
       ref={sectionRef}
-      id="why-choose-us"
-      className="relative w-full overflow-hidden bg-[#0a0c0f] py-20 md:py-28 lg:py-32"
+      id="why-ghost"
+      className="relative w-full overflow-hidden border-t border-[rgba(23,23,23,0.08)] bg-[#f8f7f3] py-20 md:py-28 lg:py-32"
     >
       {/* Background Ambient Radial Gradients */}
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(52,211,153,0.1)_0%,rgba(0,0,0,0)_70%)] blur-3xl" />
-      <div className="pointer-events-none absolute bottom-0 right-0 h-[400px] w-[500px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.06)_0%,rgba(0,0,0,0)_70%)] blur-3xl" />
+      <div className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,122,47,0.08)_0%,rgba(248,247,243,0)_70%)] blur-3xl" />
 
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
@@ -315,21 +314,21 @@ export function WhyChooseGhost() {
           className="mx-auto mb-14 flex max-w-3xl flex-col items-center gap-4 text-center md:mb-20"
         >
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(52,211,153,0.25)] bg-[rgba(52,211,153,0.08)] px-4 py-1.5 text-xs font-semibold tracking-wider text-[#34d399] uppercase">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(255,122,47,0.28)] bg-[rgba(255,122,47,0.08)] px-4 py-1.5 text-xs font-semibold tracking-wider text-[#ff7a2f] uppercase">
             <Sparkles className="size-3.5" />
             <span>Why Growth Teams Choose Ghost</span>
           </div>
 
           {/* Headline */}
-          <h2 className="text-3xl font-bold tracking-tight text-[#f3f4f6] sm:text-4xl md:text-5xl lg:text-[46px] lg:leading-[1.15]">
+          <h2 className="text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl md:text-5xl lg:text-[46px] lg:leading-[1.15]">
             Engineered to Replace Stale Databases with{" "}
-            <span className="bg-gradient-to-r from-[#34d399] via-[#6ee7b7] to-[#38bdf8] bg-clip-text text-transparent">
+            <span className="text-[#ff7a2f]">
               Autonomous Intelligence
             </span>
           </h2>
 
           {/* Subtext */}
-          <p className="max-w-2xl text-base leading-relaxed text-[#9ca3af] sm:text-lg">
+          <p className="max-w-2xl text-base leading-relaxed text-[#5c5852] sm:text-lg">
             Stop paying thousands for recycled Apollo lists, blocked scrapers, and
             domain-burning cold emails. Deploy self-healing phantom agents that
             hunt, enrich, and convert B2B buyers while you sleep.
@@ -585,33 +584,33 @@ export function WhyChooseGhost() {
         </div>
 
         {/* Bottom Proof Strip & CTA */}
-        <div className="mt-14 flex flex-col items-center justify-between gap-6 rounded-2xl border border-[rgba(243,244,246,0.08)] bg-[#121316] p-6 sm:flex-row sm:p-8">
+        <div className="mt-14 flex flex-col items-center justify-between gap-6 rounded-2xl border border-[rgba(23,23,23,0.08)] bg-white p-6 shadow-[0_1px_2px_rgba(60,50,40,0.04),0_14px_34px_-18px_rgba(90,78,62,0.22)] sm:flex-row sm:p-8">
           <div className="flex flex-col gap-1 text-center sm:text-left">
             <div className="flex items-center justify-center gap-2 sm:justify-start">
-              <CheckCircle2 className="size-4 text-[#34d399]" />
-              <span className="font-mono text-xs font-semibold text-[#34d399] uppercase">
+              <CheckCircle2 className="size-4 text-[#ff7a2f]" />
+              <span className="font-mono text-xs font-semibold text-[#ff7a2f] uppercase">
                 Zero Setup Friction
               </span>
             </div>
-            <h4 className="text-base font-semibold text-white sm:text-lg">
+            <h4 className="text-base font-semibold text-[#171717] sm:text-lg">
               Ready to replace Apollo, ZoomInfo & Clay with autonomous scraping?
             </h4>
-            <p className="text-xs text-[#9ca3af] sm:text-sm">
+            <p className="text-xs text-[#5c5852] sm:text-sm">
               Deploy your first lead hunting cluster in under 60 seconds. No credit card required.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <a
-              href="/auth/sign-up"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#34d399] px-6 text-sm font-semibold text-[#052e16] shadow-[0_4px_16px_rgba(52,211,153,0.3)] transition-all duration-200 hover:bg-[#6ee7b7] hover:shadow-[0_6px_24px_rgba(52,211,153,0.5)] active:scale-[0.98]"
+              href="/signup"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#ff7a2f] px-6 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(255,122,47,0.28)] transition-all duration-200 hover:bg-[#ea6a22] hover:shadow-[0_6px_24px_rgba(255,122,47,0.4)] active:scale-[0.98]"
             >
               <span>Start Free (100 Leads)</span>
               <ArrowUpRight className="size-4" />
             </a>
             <a
               href="/dashboard/database"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[rgba(243,244,246,0.14)] bg-[rgba(255,255,255,0.04)] px-5 text-sm font-medium text-[#f3f4f6] transition-colors hover:border-[#34d399] hover:bg-[rgba(255,255,255,0.08)]"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-5 text-sm font-medium text-[#171717] transition-colors hover:border-[#ff7a2f] hover:bg-white"
             >
               Search Directory
             </a>
