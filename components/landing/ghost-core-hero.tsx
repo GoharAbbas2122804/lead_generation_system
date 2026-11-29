@@ -19,6 +19,7 @@ import {
   useInView,
   useMotionValue,
   useReducedMotion,
+  useScroll,
   useSpring,
   useTransform
 } from 'framer-motion'
@@ -785,13 +786,13 @@ const METRICS = [
 ] as const
 
 const MOTION = {
-  floatDistance: 10,
-  floatSeconds: 6.5,
-  tiltDegrees: 3.5,
-  ringParallax: 12,
-  backdropParallax: 5,
-  orbitSeconds: [70, 95],
-  orbitOpenOpacity: 0.15
+  floatDistance: 12,
+  floatSeconds: 6.2,
+  tiltDegrees: 4.5,
+  ringParallax: 18,
+  backdropParallax: 8,
+  orbitSeconds: [64, 88],
+  orbitOpenOpacity: 0.18
 }
 
 const ARTBOARD = 1000
@@ -855,8 +856,8 @@ const EXPLODE = {
 }
 
 const STAGE_CARDS = {
-  left: { edge: -2, width: 31 },
-  right: { edge: 0, width: 29 },
+  left: { edge: 0, width: 27 },
+  right: { edge: 1, width: 27 },
   restInset: 10,
   outward: 2,
   beadSeconds: 1.6
@@ -961,26 +962,60 @@ const PlateNumber = ({ slab, n, main = false }: { slab: SlabType; n: number; mai
 }
 
 const AiEmphasis = ({ progress }: { progress: MotionValue<number> }) => {
-  const on = useTransform(progress, v => clamp((v - 0.5) / 0.4))
-  const rim = useTransform(on, v => v * 0.9)
-  const halo = useTransform(on, v => v * 0.55)
-  const spill = useTransform(halo, v => v * 0.35)
+  const on = useTransform(progress, v => clamp((v - 0.45) / 0.4))
+  const rim = useTransform(on, v => v * 0.95)
+  const halo = useTransform(on, v => v * 0.65)
+  const spill = useTransform(halo, v => v * 0.48)
 
   return (
     <g transform={`translate(${CX} ${MID.top}) matrix(${FACE_MATRIX.top} 0 0)`}>
-      <m.circle r='86' fill={ORANGE} filter='url(#n3-blur-spill)' style={{ opacity: spill }} />
-      <m.circle r='56' fill='none' stroke={ORANGE} strokeWidth='1.4' style={{ opacity: rim }} />
-      <m.circle r='38' fill='none' stroke={ORANGE} strokeWidth='1' strokeDasharray='3 6' style={{ opacity: halo }} />
-      <m.circle r='9' fill={ORANGE} style={{ opacity: rim }} />
+      <m.circle r='105' fill={ORANGE} filter='url(#n3-blur-spill)' style={{ opacity: spill }} />
+      <m.circle r='62' fill='none' stroke={ORANGE} strokeWidth='1.6' style={{ opacity: rim }} />
+      <m.circle r='42' fill='none' stroke='#FFB07C' strokeWidth='1.1' strokeDasharray='4 6' style={{ opacity: halo }} />
+      <m.circle r='10' fill={ORANGE} style={{ opacity: rim }} />
     </g>
+  )
+}
+
+const EnergyBeam = ({ progress }: { progress: MotionValue<number> }) => {
+  const beamOpacity = useTransform(progress, [0.25, 0.85], [0, 0.85])
+  const topY = TARGET_TOPS[4] + 24
+  const bottomY = TARGET_TOPS[0] - 8
+
+  return (
+    <m.g style={{ opacity: beamOpacity }} aria-hidden>
+      <line
+        x1={CX}
+        y1={topY}
+        x2={CX}
+        y2={bottomY}
+        stroke={ORANGE}
+        strokeWidth='10'
+        strokeLinecap='round'
+        filter='url(#n3-blur-glow)'
+        opacity='0.45'
+      />
+      <line
+        x1={CX}
+        y1={topY}
+        x2={CX}
+        y2={bottomY}
+        stroke='#FFB07C'
+        strokeWidth='2'
+        strokeDasharray='5 7'
+        strokeLinecap='round'
+        opacity='0.9'
+      />
+    </m.g>
   )
 }
 
 const GhostExplodedCore = ({
   progress,
+  hovered,
   ...props
-}: SVGProps<SVGSVGElement> & { progress: MotionValue<number> }) => {
-  const strongGlow = useTransform(progress, v => clamp((v - 0.4) / 0.5) * 0.6)
+}: SVGProps<SVGSVGElement> & { progress: MotionValue<number>; hovered: number | null }) => {
+  const strongGlow = useTransform(progress, v => clamp((v - 0.35) / 0.5) * 0.72)
   const seam = { half: MID.half - 2, radius: MID.radius - 2, top: MID.top + MID.depth - 1, depth: SEAM_GAP + 1 }
 
   const inlay = (slab: (typeof PLATE_SLABS)[number]) => (
@@ -990,13 +1025,27 @@ const GhostExplodedCore = ({
     </>
   )
 
+  const hoverRim = (index: number) =>
+    hovered === index ? (
+      <path
+        d={topPath(PLATE_SLABS[index], 1)}
+        fill='none'
+        stroke={ORANGE}
+        strokeWidth='2.2'
+        filter='url(#n3-blur-sm)'
+        opacity='0.85'
+      />
+    ) : null
+
   return (
     <svg viewBox='0 0 1000 1000' aria-hidden {...props}>
       <CoreDefs />
+      <EnergyBeam progress={progress} />
 
       <Plate index={0} progress={progress}>
         <SlabBody slab={PLATE_SLABS[0]} />
         <SlabTop slab={PLATE_SLABS[0]} groove={10} />
+        {hoverRim(0)}
         <PlateNumber slab={PLATE_SLABS[0]} n={1} />
         <FaceMark slab={BASE} side='right' u={0.5} v={0.62} w={4.5} h={4.5} fill='url(#n3-slot)' />
         <FaceMark slab={BASE} side='right' u={0.58} v={0.62} w={4.5} h={4.5} fill='url(#n3-slot)' />
@@ -1008,6 +1057,7 @@ const GhostExplodedCore = ({
       <Plate index={1} progress={progress}>
         <SlabBody slab={PLATE_SLABS[1]} />
         <SlabTop slab={PLATE_SLABS[1]} groove={10} />
+        {hoverRim(1)}
         <PlateNumber slab={PLATE_SLABS[1]} n={2} />
         <PanelLine slab={BASE} side='left' v={0.3} />
         <PanelLine slab={BASE} side='right' v={0.3} />
@@ -1015,13 +1065,14 @@ const GhostExplodedCore = ({
 
       <Plate index={AI_PLATE} progress={progress}>
         <g className='n3-seam-pulse'>
-          <path d={topPath(MID, 4, CX, BASE.top - MID.top)} fill={ORANGE} opacity='0.24' filter='url(#n3-blur-spill)' />
-          <path d={bodyPath(seam)} fill={ORANGE} opacity='0.6' filter='url(#n3-blur-glow)' />
+          <path d={topPath(MID, 4, CX, BASE.top - MID.top)} fill={ORANGE} opacity='0.28' filter='url(#n3-blur-spill)' />
+          <path d={bodyPath(seam)} fill={ORANGE} opacity='0.65' filter='url(#n3-blur-glow)' />
         </g>
         <m.path d={bodyPath(seam)} fill={ORANGE} filter='url(#n3-blur-glow)' style={{ opacity: strongGlow }} />
         <path d={bodyPath(seam)} fill='url(#n3-seam)' />
         <SlabBody slab={MID} />
         <SlabTop slab={MID} groove={11} />
+        {hoverRim(2)}
         <PlateNumber slab={MID} n={3} main />
         <PanelLine slab={MID} side='left' v={0.78} />
         <PanelLine slab={MID} side='right' v={0.78} />
@@ -1044,6 +1095,7 @@ const GhostExplodedCore = ({
       <Plate index={3} progress={progress}>
         <SlabBody slab={PLATE_SLABS[3]} />
         <SlabTop slab={PLATE_SLABS[3]} />
+        {hoverRim(3)}
         {inlay(PLATE_SLABS[3])}
         <PlateNumber slab={PLATE_SLABS[3]} n={4} />
       </Plate>
@@ -1051,6 +1103,7 @@ const GhostExplodedCore = ({
       <Plate index={4} progress={progress}>
         <SlabBody slab={PLATE_SLABS[4]} />
         <SlabTop slab={PLATE_SLABS[4]} />
+        {hoverRim(4)}
         {inlay(CAP)}
         <CoreLogo x={CX} y={CAP.top} />
       </Plate>
@@ -1447,40 +1500,26 @@ const AppLogos = ({ stage, tiles, className }: { stage: Stage; tiles: boolean; c
 const StageCardBody = ({ index }: { index: number }) => {
   const stage = STAGES[index]
   const main = isMain(stage)
-  const Icon = 'icon' in stage ? STAGE_ICONS[stage.icon] : null
 
   return (
-    <div className='grid grid-cols-[1.35em_minmax(0,1fr)_auto] items-start gap-x-[0.5em]'>
-      <span className='text-(color:--color-n3-grey) col-start-1 row-start-1 flex h-[1.64em] items-center text-[0.8em] font-medium tabular-nums'>
-        {String(index + 1).padStart(2, '0')}
-      </span>
-      <div
-        className={cn(
-          'col-start-2 row-start-1 flex flex-wrap items-baseline justify-between gap-x-[0.6em]',
-          main && 'col-span-2'
-        )}
-      >
-        <p className='text-(color:--color-n3-ink) text-[1.05em] leading-[1.25] font-semibold tracking-[-0.015em] md:whitespace-nowrap'>
-          {stage.title}
-        </p>
+    <div className='flex flex-col gap-[0.55em]'>
+      <div className='flex items-center justify-between gap-[0.5em]'>
+        <div className='flex items-center gap-[0.45em] min-w-0'>
+          <span className='text-(color:--color-n3-grey) text-[0.78em] font-medium tabular-nums'>
+            {String(index + 1).padStart(2, '0')}
+          </span>
+          <p className='text-(color:--color-n3-ink) truncate text-[1em] leading-[1.2] font-semibold tracking-[-0.015em]'>
+            {stage.title}
+          </p>
+        </div>
         {main && (
-          <span className='text-(color:--color-n3-accent) shrink-0 text-[0.72em] font-semibold tracking-[0.12em] uppercase'>
-            Main layer
+          <span className='text-(color:--color-n3-accent) shrink-0 text-[0.68em] font-semibold tracking-[0.1em] uppercase'>
+            Core
           </span>
         )}
       </div>
 
-      {Icon && (
-        <span className='col-start-1 row-start-2 mt-[0.4em] flex h-[1.276em] items-center'>
-          <Icon className='text-(color:--color-n3-accent) size-[1.25em]' strokeWidth={1.7} aria-hidden />
-        </span>
-      )}
-      <div className={cn('col-start-2 row-start-2 mt-[0.4em]', main && 'col-span-2')}>
-        <p className='text-(color:--color-n3-grey) text-[0.88em] leading-[1.45]'>{stage.items.join(' · ')}</p>
-        {main && <AppLogos stage={stage} tiles className='mt-[0.75em] justify-end' />}
-      </div>
-
-      {!main && <AppLogos stage={stage} tiles={false} className='col-start-3 row-span-2 row-start-1 self-center' />}
+      <AppLogos stage={stage} tiles className='justify-start' />
     </div>
   )
 }
@@ -1861,7 +1900,7 @@ const CoreVisual = () => {
                 <GhostCoreObject className='absolute inset-0 size-full overflow-visible' />
               </m.div>
               <m.div style={{ opacity: explodedOpacity }} className='absolute inset-0'>
-                <GhostExplodedCore progress={progress} className='absolute inset-0 size-full overflow-visible' />
+                <GhostExplodedCore progress={progress} hovered={hovered} className='absolute inset-0 size-full overflow-visible' />
               </m.div>
               <StageConnectors progress={progress} active={open && !reduce} hovered={hovered} />
             </Tilted>
@@ -2229,6 +2268,18 @@ export interface GhostCoreHeroProps {
 }
 
 export function GhostCoreHero({ isAuthenticated = false }: GhostCoreHeroProps) {
+  const heroRef = useRef<HTMLElement>(null)
+  const reduce = useReducedMotion() ?? false
+
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start']
+  })
+
+  const copyY = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : 48])
+  const visualY = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -56])
+  const visualScale = useTransform(scrollYProgress, [0, 1], [1, reduce ? 1 : 0.96])
+
   return (
     <>
       <style>{BLOCK_CSS}</style>
@@ -2237,13 +2288,19 @@ export function GhostCoreHero({ isAuthenticated = false }: GhostCoreHeroProps) {
         className='n3-root n3-bg font-(family-name:--font-n3-sans) text-(color:--color-n3-ink) w-full antialiased'
       >
         <Navbar isAuthenticated={isAuthenticated} />
-        <section id='top' aria-labelledby='n3-title' className='n3-hero relative isolate overflow-x-clip'>
-          <HeroFloor />
-          <div className='n3-frame mx-auto grid max-w-360 items-center gap-6 pt-6 pb-12 lg:min-h-[inherit] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12 lg:py-10 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] xl:gap-20'>
-            <HeroCopy isAuthenticated={isAuthenticated} />
-            <CoreVisual />
-          </div>
-        </section>
+        <LazyMotion features={domAnimation}>
+          <section ref={heroRef} id='top' aria-labelledby='n3-title' className='n3-hero relative isolate overflow-x-clip'>
+            <HeroFloor />
+            <div className='n3-frame mx-auto grid max-w-360 items-center gap-6 pt-6 pb-12 lg:min-h-[inherit] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12 lg:py-10 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] xl:gap-20'>
+              <m.div style={{ y: copyY }}>
+                <HeroCopy isAuthenticated={isAuthenticated} />
+              </m.div>
+              <m.div style={{ y: visualY, scale: visualScale }}>
+                <CoreVisual />
+              </m.div>
+            </div>
+          </section>
+        </LazyMotion>
       </div>
     </>
   )

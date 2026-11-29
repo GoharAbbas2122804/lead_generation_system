@@ -98,6 +98,28 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
         });
       });
 
+      const parallaxTargets = scope
+        ? gsap.utils.toArray<HTMLElement>('[data-parallax]', scope)
+        : [];
+
+      parallaxTargets.forEach((el) => {
+        const speed = Number(el.dataset.parallax || 24);
+        gsap.fromTo(
+          el,
+          { y: speed },
+          {
+            y: -speed,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: el,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.6,
+            },
+          }
+        );
+      });
+
       ScrollTrigger.refresh();
 
       return () => {
@@ -197,7 +219,7 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
             </form>
           </div>
 
-          <div className="mt-7">
+          <div className="mt-7" data-parallax="18">
             <InteractiveWorkbench
               initialQuery={heroSearch.query}
               searchNonce={heroSearch.nonce}
@@ -260,7 +282,9 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
             </p>
           </div>
 
-          <SequenceDemoPanel />
+          <div data-parallax="22">
+            <SequenceDemoPanel />
+          </div>
         </section>
 
         {/* Why Choose Ghost AI — 8-Card Interactive Bento */}
