@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { COOKIE_NAME } from '@/lib/auth/jwt';
+import { COOKIE_NAME, verifyToken } from '@/lib/auth/jwt';
 import { LandingPageClient } from './landing-page-client';
 
 export const metadata = {
@@ -10,7 +10,7 @@ export const metadata = {
 export default async function HomePage() {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
-  const isAuthenticated = Boolean(token);
+  const isAuthenticated = Boolean(token && (await verifyToken(token)));
 
   return <LandingPageClient isAuthenticated={isAuthenticated} />;
 }

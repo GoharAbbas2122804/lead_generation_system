@@ -274,9 +274,13 @@ model InboxAccount {
   smtpSecure  Boolean   @default(true)
   appPassword String
   displayName String?
-  dailyQuota  Int       @default(30)
-  sentToday   Int       @default(0)
-  status      String    @default("connected") // connected, error, paused
+  dailyQuota        Int       @default(30)
+  sentToday         Int       @default(0)
+  warmupEnabled     Boolean   @default(false)
+  warmupStartQuota  Int       @default(5)
+  warmupStepPerDay  Int       @default(3)
+  warmupTargetQuota Int       @default(40)
+  status            String    @default("connected") // connected, error, paused
   lastError   String?
   lastSentAt  DateTime?
   connectedAt DateTime  @default(now())
@@ -284,6 +288,16 @@ model InboxAccount {
 
   @@unique([userId, email])
   @@index([userId])
+}
+
+model SuppressedEmail {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  reason    String   @default("unsubscribe") // unsubscribe, bounce, complaint, manual
+  leadId    String?
+  createdAt DateTime @default(now())
+
+  @@index([leadId])
 }
 
 model SecondBrain {

@@ -2,32 +2,42 @@
 @import "../node_modules/locomotive-scroll/dist/locomotive-scroll.css";
 
 /* ─────────────────────────────────────────────────────────────
-   DESIGN TOKENS — Steep: Pure Black & White Editorial Minimalism
+   DESIGN TOKENS — Approach A: Obsidian Command-Center
    ───────────────────────────────────────────────────────────── */
 :root {
-  /* Colors — Achromatic Pure Black & White Palette */
-  --color-ink-black: #17191c;
-  --color-paper-white: #ffffff;
-  --color-mist-gray: #f2f2f3;
-  --color-fog-white: #fafafb;
-  --color-slate-gray: #777b86;
-  --color-ash-gray: #979799;
-  --color-smoke-gray: #a3a6af;
+  /* Surfaces */
+  --surface-void: #0a0c0f;
+  --surface-carbon: #121316;
+  --surface-obsidian: #181b20;
+  --surface-hairline: rgba(243, 244, 246, 0.08);
 
-  /* Typography — Font Families */
-  --font-serif-display: var(--font-serif), ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-  --font-sans-body: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono-code: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Ink */
+  --ink-primary: #f3f4f6;
+  --ink-secondary: #9ca3af;
+  --ink-tertiary: #6b7280;
 
-  --font-body: var(--font-sans-body);
-  --font-display: var(--font-serif-display);
-  --font-mono: var(--font-mono-code);
+  /* Signals (Strict 5% Viewport Budget) */
+  --signal-emerald: #34d399;
+  --signal-emerald-ink: #052e16;
+  --signal-amber: #fbbf24;
+  --signal-crimson: #f87171;
+
+  /* Typography — Font Families (aligned with next/font in app/layout.tsx) */
+  --font-display: var(--font-serif), ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-body: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --font-serif-display: var(--font-display);
+  --font-sans-body: var(--font-body);
+  --font-mono-code: var(--font-mono);
+  --font-inter-variable: var(--font-body);
+  --font-berkeley-mono: var(--font-mono);
 
   /* Typography — Scale */
   --text-caption: 14px;
   --leading-caption: 1.5;
   --text-body: 16px;
-  --leading-body: 1.45;
+  --leading-body: 1.5;
   --text-body-lg: 18px;
   --leading-body-lg: 1.4;
   --text-subheading: 22px;
@@ -67,11 +77,13 @@
   --spacing-128: 128px;
   --spacing-160: 160px;
 
-  /* Layout */
+  /* Layout & Control Heights */
   --page-max-width: 1200px;
   --section-gap: 80px;
   --card-padding: 24px;
   --element-gap: 8px;
+  --control-height-marketing: 44px;
+  --control-height-app: 36px;
 
   /* Border Radius */
   --radius-sm: 4px;
@@ -89,80 +101,15 @@
   --radius-smallcards: 16px;
   --radius-elevatedcards: 20px;
   --radius-badges: 9999px;
+  --radius-pills: 9999px;
+  --radius-modals: 20px;
 
-  /* Shadows — Soft, minimal, barely-there */
-  --shadow-subtle: 0px 0px 0px 1px rgba(0, 0, 0, 0.06), 0px 4px 20px rgba(0, 0, 0, 0.04);
-  --shadow-subtle-2: 0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 8px 30px rgba(0, 0, 0, 0.06);
-  --shadow-subtle-3: 0px 0px 0px 1px rgba(0, 0, 0, 0.05), 0px 20px 25px -5px rgba(0, 0, 0, 0.08), 0px 8px 10px -6px rgba(0, 0, 0, 0.04);
+  /* Shadows — Hairline-anchored obsidian depth */
+  --shadow-subtle: 0px 0px 0px 1px var(--surface-hairline), 0px 4px 20px rgba(0, 0, 0, 0.28);
+  --shadow-subtle-2: 0px 0px 0px 1px var(--surface-hairline), 0px 8px 30px rgba(0, 0, 0, 0.36);
+  --shadow-subtle-3: 0px 0px 0px 1px var(--surface-hairline), 0px 20px 25px -5px rgba(0, 0, 0, 0.45), 0px 8px 10px -6px rgba(0, 0, 0, 0.3);
 
-  /* Surfaces */
-  --surface-canvas: var(--color-paper-white);
-  --surface-card-mist: var(--color-mist-gray);
-  --surface-section-fog: var(--color-fog-white);
-  --surface-elevated-white: var(--color-paper-white);
-
-  /* Backward Compatibility Aliases — Pure Monochrome (NO Yellow, NO Blue, NO Purple) */
-  --color-void: #0d0e10;
-  --color-carbon: #141618;
-  --color-obsidian: #1c1e22;
-  --color-graphite: #2b2e34;
-  --color-smoke: #3d414a;
-  --color-ash: var(--color-ash-gray);
-  --color-fog: var(--color-slate-gray);
-  --color-mist: var(--color-mist-gray);
-  --color-bone: #e5e5e6;
-  --color-paper: var(--color-paper-white);
-  --color-acid-lime: var(--color-paper-white);
-  --color-pulse-green: #ffffff;
-  --color-coral-red: #ffffff;
-  --color-signal-teal: #ffffff;
-  --color-iris-violet: #ffffff;
-  --color-lavender: #ffffff;
-
-  --color-midnight-canvas: #0d0e10;
-  --color-steel-plate: #1c1e22;
-  --color-fog-veil: var(--color-slate-gray);
-  --color-moon-mist: #d4d6db;
-  --color-frost-glow: var(--color-paper-white);
-  --color-ice-highlight: var(--color-paper-white);
-  --gradient-ice-highlight: none;
-  --color-pure-white: #ffffff;
-  --color-pearl-accent: var(--color-paper-white);
-  --color-void-violet: var(--color-ink-black);
-  --color-blueprint-blue: #ffffff;
-  --color-ember-glow: #ffffff;
-  --color-signal-blue: #ffffff;
-  --color-deep-teal: #ffffff;
-  --color-gridline-blue: rgba(255, 255, 255, 0.05);
-  --color-glass-edge: rgba(255, 255, 255, 0.1);
-  --color-luminous-fill: rgba(255, 255, 255, 0.04);
-
-  --mint: #ffffff;
-  --amber: #d4d6db;
-  --danger: #ffffff;
-
-  --background: var(--color-paper-white);
-  --foreground: var(--color-ink-black);
-  --surface: var(--color-mist-gray);
-  --surface-2: var(--color-fog-white);
-  --surface-3: #e8e9eb;
-  --line: rgba(0, 0, 0, 0.08);
-  --muted: var(--color-slate-gray);
-  --primary: var(--color-ink-black);
-  --primary-strong: #000000;
-
-  --card: #111216;
-  --card-foreground: #f3e8f4;
-  --popover: #15161c;
-  --popover-foreground: #f3e8f4;
-  --border: rgba(255, 255, 255, 0.08);
-  --ring: #3bf08c;
-
-  --elevation-card: 0px 0px 0px 1px rgba(0, 0, 0, 0.06), 0px 4px 16px rgba(0, 0, 0, 0.03);
-  --elevation-modal: 0px 0px 0px 1px rgba(0, 0, 0, 0.1), 0px 24px 60px rgba(0, 0, 0, 0.15);
-}
-
-@theme {
+  /* Legacy Surface & Palette Aliases (Preserved for untouched dashboard routes) */
   --color-ink-black: #17191c;
   --color-paper-white: #ffffff;
   --color-mist-gray: #f2f2f3;
@@ -170,14 +117,125 @@
   --color-slate-gray: #777b86;
   --color-ash-gray: #979799;
   --color-smoke-gray: #a3a6af;
-  --color-card: var(--card, #111216);
-  --color-card-foreground: var(--card-foreground, #f3e8f4);
-  --color-popover: var(--popover, #15161c);
-  --color-popover-foreground: var(--popover-foreground, #f3e8f4);
-  --color-border: var(--border, rgba(255, 255, 255, 0.08));
-  --color-muted: var(--muted, #1c1d24);
-  --color-muted-foreground: var(--muted-foreground, #8a8999);
-  --color-ring: var(--ring, #3bf08c);
+
+  --surface-canvas: var(--color-paper-white);
+  --surface-card-mist: var(--color-mist-gray);
+  --surface-section-fog: var(--color-fog-white);
+  --surface-elevated-white: var(--color-paper-white);
+
+  --color-void: var(--surface-void);
+  --color-carbon: var(--surface-carbon);
+  --color-obsidian: var(--surface-obsidian);
+  --color-graphite: #2b2e34;
+  --color-smoke: #3d414a;
+  --color-ash: var(--ink-tertiary);
+  --color-fog: var(--ink-secondary);
+  --color-mist: var(--ink-primary);
+  --color-bone: var(--ink-primary);
+  --color-slate: var(--ink-secondary);
+  --color-paper: var(--ink-primary);
+  --color-signal: var(--signal-emerald);
+  --color-signal-ink: var(--signal-emerald-ink);
+  --color-acid-lime: var(--color-paper-white);
+  --color-pulse-green: #ffffff;
+  --color-coral-red: #ffffff;
+  --color-signal-teal: #ffffff;
+  --color-iris-violet: #ffffff;
+  --color-lavender: #ffffff;
+
+  --color-midnight-canvas: var(--surface-void);
+  --color-steel-plate: var(--surface-obsidian);
+  --color-fog-veil: var(--ink-secondary);
+  --color-moon-mist: #d4d6db;
+  --color-frost-glow: var(--ink-primary);
+  --color-ice-highlight: var(--ink-primary);
+  --gradient-ice-highlight: none;
+  --color-pure-white: #ffffff;
+  --color-pearl-accent: var(--ink-primary);
+  --color-void-violet: var(--color-ink-black);
+  --color-blueprint-blue: #ffffff;
+  --color-ember-glow: #ffffff;
+  --color-signal-blue: #ffffff;
+  --color-deep-teal: #ffffff;
+  --color-gridline-blue: rgba(255, 255, 255, 0.05);
+  --color-glass-edge: var(--surface-hairline);
+  --color-luminous-fill: rgba(255, 255, 255, 0.04);
+
+  --mint: var(--signal-emerald);
+  --amber: var(--signal-amber);
+  --danger: var(--signal-crimson);
+
+  --background: var(--surface-void);
+  --foreground: var(--ink-primary);
+  --surface: var(--surface-carbon);
+  --surface-2: var(--surface-obsidian);
+  --surface-3: #2b2e34;
+  --line: var(--surface-hairline);
+  --muted: var(--surface-obsidian);
+  --muted-foreground: var(--ink-secondary);
+  --primary: var(--signal-emerald);
+  --primary-strong: var(--signal-emerald-ink);
+
+  --card: var(--surface-carbon);
+  --card-foreground: var(--ink-primary);
+  --popover: var(--surface-obsidian);
+  --popover-foreground: var(--ink-primary);
+  --border: var(--surface-hairline);
+  --ring: var(--signal-emerald);
+
+  --elevation-card: 0px 0px 0px 1px var(--surface-hairline), 0px 4px 16px rgba(0, 0, 0, 0.24);
+  --elevation-modal: 0px 0px 0px 1px var(--surface-hairline), 0px 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+@theme inline {
+  /* Obsidian Command-Center Tokens */
+  --color-surface-void: var(--surface-void);
+  --color-surface-carbon: var(--surface-carbon);
+  --color-surface-obsidian: var(--surface-obsidian);
+  --color-surface-hairline: var(--surface-hairline);
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-tertiary: var(--ink-tertiary);
+  --color-signal-emerald: var(--signal-emerald);
+  --color-signal-emerald-ink: var(--signal-emerald-ink);
+  --color-signal-amber: var(--signal-amber);
+  --color-signal-crimson: var(--signal-crimson);
+
+  /* Typography */
+  --font-display: var(--font-serif), ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-body: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --radius-cards: var(--radius-cards);
+  --radius-inputs: var(--radius-inputs);
+  --radius-buttons: var(--radius-buttons);
+  --radius-elevatedcards: var(--radius-elevatedcards);
+  --radius-images: var(--radius-images);
+
+  /* Legacy Theme Mappings */
+  --color-void: var(--surface-void);
+  --color-carbon: var(--surface-carbon);
+  --color-obsidian: var(--surface-obsidian);
+  --color-bone: var(--ink-primary);
+  --color-slate: var(--ink-secondary);
+  --color-signal: var(--signal-emerald);
+  --color-signal-ink: var(--signal-emerald-ink);
+  --color-ink-black: #17191c;
+  --color-paper-white: #ffffff;
+  --color-mist-gray: #f2f2f3;
+  --color-fog-white: #fafafb;
+  --color-slate-gray: #777b86;
+  --color-ash-gray: #979799;
+  --color-smoke-gray: #a3a6af;
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-ring: var(--ring);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -203,14 +261,20 @@ html.lenis, html.lenis body {
    BASE
    ───────────────────────────────────────────────────────────── */
 * { box-sizing: border-box; }
-html { min-width: 320px; background: var(--color-void); color-scheme: dark; scroll-behavior: smooth; }
+html {
+  min-width: 320px;
+  overflow-x: clip;
+  background: var(--surface-void);
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
 body {
   margin: 0;
   min-height: 100vh;
-  overflow-x: hidden;
-  background: var(--color-void);
-  color: var(--color-mist);
-  font-family: var(--font-inter), var(--font-inter-variable), sans-serif;
+  overflow-x: clip;
+  background: var(--surface-void);
+  color: var(--ink-primary);
+  font-family: var(--font-body);
   font-size: 15px;
   line-height: 1.6;
   letter-spacing: -0.011em;
@@ -218,21 +282,61 @@ body {
 button, input, select, textarea { font: inherit; }
 button, a, select { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 1px solid var(--color-mist);
+  outline: 2px solid var(--signal-emerald);
   outline-offset: 2px;
 }
 select {
   color-scheme: dark;
 }
 select option, select optgroup {
-  background-color: var(--color-carbon) !important;
-  color: var(--color-mist) !important;
+  background-color: var(--surface-carbon) !important;
+  color: var(--ink-primary) !important;
 }
 a { color: inherit; text-decoration: none; }
 
 /* Font utility classes */
-.font-display { font-family: var(--font-inter-variable); }
-.font-mono    { font-family: var(--font-berkeley-mono); }
+.font-display { font-family: var(--font-display); }
+.font-body    { font-family: var(--font-body); }
+.font-mono    { font-family: var(--font-mono); }
+
+/* ─────────────────────────────────────────────────────────────
+   PROGRESSIVE REVEAL & REDUCED MOTION
+   ───────────────────────────────────────────────────────────── */
+.reveal-up {
+  opacity: 1;
+  transform: none;
+}
+
+.js-ready .reveal-up {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.js-ready .reveal-up.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .js-ready .reveal-up {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* ─────────────────────────────────────────────────────────────
    APP SHELL + PAGE CANVAS

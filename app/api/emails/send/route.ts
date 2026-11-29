@@ -1,19 +1,30 @@
 import { NextResponse } from 'next/server';
+import { getAuthUser } from '@/lib/auth/jwt';
+import { isEmailSuppressedAsync } from '@/lib/email/suppression';
 import { sendOutreachEmail } from '@/lib/email/resend-client';
 import { sendGmailMessage } from '@/lib/email/gmail-client';
 import { updateLeadStage, addActivity, getGmailConnection } from '@/lib/store';
-import { getAuthUser } from '@/lib/auth/jwt';
 
 export async function POST(req: Request) {
   try {
-    const authUser = await getAuthUser(req).catch(() => null);
-    const userId = authUser?.sub || 'default_user';
+    const user = await getAuthUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const userId = user.sub;
 
     const body = await req.json();
     const { leadId, toEmail, subject, body: emailBody, fromEmail, apiKey, provider } = body;
 
     if (!toEmail || !subject || !emailBody) {
       return NextResponse.json({ error: 'Recipient email, subject, and body are required.' }, { status: 400 });
+    }
+
+    if (await isEmailSuppressedAsync(toEmail)) {
+      return NextResponse.json(
+        { error: 'Recipient email is suppressed or opted out.', suppressed: true },
+        { status: 400 }
+      );
     }
 
     const htmlContent = `
@@ -50,6 +61,7 @@ export async function POST(req: Request) {
           from: fromEmail,
           subject,
           html: htmlContent,
+          ...(leadId ? { tags: [{ name: 'leadId', value: String(leadId) }] } : {}),
         },
         apiKey
       );
@@ -64,8 +76,14 @@ export async function POST(req: Request) {
       await addActivity({
         leadId,
         type: 'email_sent',
-        description: `Sent email "${subject}" to ${toEmail} (${useGmail ? 'Gmail Live' : 'Resend'}).`,
-        metadata: { messageId: result.messageId, isSimulated: result.isSimulated, provider: useGmail ? 'gmail' : 'resend' },
+        description: `Sent email "${subject}" to ${toEmail} (${useGmail ? 'Gmail Live' : result.isSimulated ? 'Simulated' : 'Resend Live'}).`,
+        metadata: {
+          userId: user.sub,
+          messageId: result.messageId,
+          resendId: result.messageId,
+          isSimulated: result.isSimulated,
+          provider: useGmail ? 'gmail' : 'resend',
+        },
       });
     }
 

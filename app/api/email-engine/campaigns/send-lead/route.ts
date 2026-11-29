@@ -10,25 +10,49 @@ import {
   getGmailConnection,
   getInboxAccounts,
   updateInboxAccount,
+  type LeadRecord,
 } from '@/lib/store';
 import { sendGmailMessage, sendEmailViaInbox } from '@/lib/email/gmail-client';
 import { sendOutreachEmail } from '@/lib/email/resend-client';
 import { getAuthUser } from '@/lib/auth/jwt';
 import { generatePersonalizedColdEmail } from '@/lib/ai/cold-email-brain';
 import { parseSpintax } from '@/lib/email/spintax';
+import { isEmailSuppressedAsync } from '@/lib/email/suppression';
+import { computeEffectiveDailyQuota } from '@/lib/email/deliverability-score';
+import {
+  buildEmailSafeAuditTableHtml,
+  GHOST_AUDIT_CARD_TOKEN,
+  interpolateEmailVariables,
+} from '@/lib/email/audit-card';
 
-function interpolateTemplate(template: string, vars: Record<string, string>): string {
-  let result = template;
-  for (const [key, val] of Object.entries(vars)) {
-    const regex = new RegExp(`{{\\s*${key}\\s*}}`, 'gi');
-    result = result.replace(regex, val || '');
-  }
-  return result;
+function formatEmailBodyHtml(bodyText: string, lead: LeadRecord): string {
+  const auditCardHtml = bodyText.includes(GHOST_AUDIT_CARD_TOKEN)
+    ? buildEmailSafeAuditTableHtml(lead)
+    : '';
+  const segments = bodyText.split(GHOST_AUDIT_CARD_TOKEN);
+  const blocks: string[] = [];
+
+  segments.forEach((segment, idx) => {
+    const paragraphs = segment
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    for (const p of paragraphs) {
+      blocks.push(`<p style="margin: 0 0 16px 0;">${p.replace(/\n/g, '<br/>')}</p>`);
+    }
+    if (idx < segments.length - 1 && auditCardHtml) {
+      blocks.push(auditCardHtml);
+    }
+  });
+
+  return `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; color: #1f2937; line-height: 1.65; max-width: 600px;">
+        ${blocks.join('')}
+      </div>
+    `;
 }
 
-import { isEmailSuppressed } from '@/lib/email/suppression';
 import { injectTrackingIntoHtml } from '@/lib/email/tracking';
-
 export async function POST(req: Request) {
   try {
     const user = await getAuthUser(req);
@@ -95,7 +119,10 @@ export async function POST(req: Request) {
       );
     }
 
-    if (isEmailSuppressed(recipientEmail) || (lead.tags && lead.tags.includes('unsubscribed'))) {
+    const isTaggedSuppressed = Boolean(
+      lead.tags?.some((t) => t === 'unsubscribed' || t === 'bounced' || t === 'suppressed')
+    );
+    if ((await isEmailSuppressedAsync(recipientEmail)) || isTaggedSuppressed) {
       return NextResponse.json(
         { error: `Lead "${lead.businessName}" (${recipientEmail}) is unsubscribed or suppressed from cold outreach.`, suppressed: true },
         { status: 400 }
@@ -145,36 +172,41 @@ export async function POST(req: Request) {
       const vars: Record<string, string> = {
         businessName: lead.businessName,
         company: lead.businessName,
-        contactPerson: lead.contactPerson || lead.businessName,
+        contactPerson: lead.contactPerson?.trim() || '',
         category: lead.category || 'business',
-        city: lead.city || 'your area',
+        city: lead.city?.trim() || '',
         state: lead.state || '',
         phone: lead.phone || '',
         website: lead.website || '',
-        rating: lead.rating ? String(lead.rating) : '5.0',
+        rating: lead.rating ? String(lead.rating) : '',
         reviewCount: lead.reviewCount ? String(lead.reviewCount) : '0',
         servicePitch: servicePitch.trim(),
         senderName: senderName.trim(),
         portfolio: portfolioUrl.trim(),
         bookingLink: bookingUrl.trim(),
       };
+      const bareDefaults: Record<string, string> = {
+        city: 'your area',
+        contactPerson: lead.businessName,
+      };
 
-      finalSubject = interpolateTemplate(subjectTemplate || 'Connecting regarding {{businessName}}', vars);
-      finalBodyText = interpolateTemplate(bodyTemplate || 'Hi {{businessName}},\n\nReaching out regarding your digital presence.', vars);
+      finalSubject = interpolateEmailVariables(
+        subjectTemplate || 'Connecting regarding {{businessName}}',
+        vars,
+        bareDefaults
+      );
+      finalBodyText = interpolateEmailVariables(
+        bodyTemplate || 'Hi {{businessName}},\n\nReaching out regarding your digital presence.',
+        vars,
+        bareDefaults
+      );
     }
 
     // Apply recursive nested Spintax parsing to generate unique copy per recipient
     finalSubject = parseSpintax(finalSubject);
     finalBodyText = parseSpintax(finalBodyText);
 
-    const rawHtml = `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; color: #1f2937; line-height: 1.65; max-width: 600px;">
-        ${finalBodyText
-          .split('\n\n')
-          .map((p) => `<p style="margin: 0 0 16px 0;">${p.replace(/\n/g, '<br/>')}</p>`)
-          .join('')}
-      </div>
-    `;
+    const rawHtml = formatEmailBodyHtml(finalBodyText, lead);
 
     // Embed open tracking pixel and click tracking links
     const formattedHtml = injectTrackingIntoHtml(rawHtml, {
@@ -190,11 +222,11 @@ export async function POST(req: Request) {
     let senderUsed = senderName;
 
     if (provider === 'gmail' || provider === 'inbox_pool') {
-      // 1. Check Multi-Inbox Pool first for an active account under daily quota
+      // 1. Check Multi-Inbox Pool first for an active account under effective daily quota
       const userId = user?.sub || 'default_user';
       const pooledInboxes = await getInboxAccounts(userId);
       const eligibleInboxes = pooledInboxes.filter(
-        (inbox) => inbox.status === 'connected' && inbox.sentToday < inbox.dailyQuota
+        (inbox) => inbox.status === 'connected' && inbox.sentToday < computeEffectiveDailyQuota(inbox)
       );
 
       // Sort by least recently sent to balance rotation
@@ -228,7 +260,7 @@ export async function POST(req: Request) {
 
         if (dispatchSuccess) {
           // Increment quota and timestamp
-          await updateInboxAccount(selectedInbox.id, {
+          await updateInboxAccount(selectedInbox.id, selectedInbox.userId || userId, {
             sentToday: selectedInbox.sentToday + 1,
             lastSentAt: new Date().toISOString(),
           });
@@ -264,6 +296,10 @@ export async function POST(req: Request) {
         to: recipientEmail,
         subject: finalSubject,
         html: formattedHtml,
+        tags: [
+          { name: 'leadId', value: lead.id },
+          ...(campaignId ? [{ name: 'campaignId', value: String(campaignId) }] : []),
+        ],
       });
 
       dispatchSuccess = result.success;

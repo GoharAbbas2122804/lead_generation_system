@@ -314,6 +314,31 @@ class GlobalLeadSearchEngine {
       }
     }
 
+    // 5b. Negative Tech-Gap Filtering (exclude leads containing any excluded tech signal)
+    if (filter.excludeTechStack && filter.excludeTechStack.length > 0) {
+      const excludedTags = filter.excludeTechStack
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean);
+      if (excludedTags.length > 0) {
+        const excludedIds = new Set<string>();
+        for (const tag of excludedTags) {
+          const tagSet = this.techIndex.get(tag);
+          if (tagSet) {
+            for (const id of tagSet) excludedIds.add(id);
+          }
+        }
+        if (excludedIds.size > 0) {
+          if (candidateIds === null) {
+            candidateIds = new Set([...this.leads.keys()].filter((id) => !excludedIds.has(id)));
+          } else {
+            for (const id of excludedIds) {
+              candidateIds.delete(id);
+            }
+          }
+        }
+      }
+    }
+
     // 6. Email Verification Filtering
     if (filter.isEmailVerified) {
       if (candidateIds === null) {
@@ -339,7 +364,7 @@ class GlobalLeadSearchEngine {
 
     // If no indexed filters were supplied, start with all leads
     const baseIds: Iterable<string> = candidateIds !== null ? candidateIds : this.leads.keys();
-    let results: GlobalLeadRecord[] = [];
+    const results: GlobalLeadRecord[] = [];
 
     // 8. Scalar & Predicate Filtering (Score, Rating, Text search)
     const queryLower = filter.query ? filter.query.toLowerCase().trim() : null;
