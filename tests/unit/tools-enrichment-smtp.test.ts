@@ -9,6 +9,7 @@ function startMockSmtpServer(mode: 'deliverable' | 'catch_all' | 'undeliverable'
 }> {
   return new Promise((resolve) => {
     const server = net.createServer((socket) => {
+      socket.on('error', () => {}); // Gracefully handle client socket teardown / ECONNRESET
       socket.write('220 mock.smtp.local ESMTP Ready\r\n');
       let buf = '';
       socket.on('data', (chunk) => {
