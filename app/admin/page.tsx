@@ -71,7 +71,7 @@ interface BatchTaskItem {
   maxResults: number;
 }
 
-export const ADMIN_SOURCE_CONFIG: Record<DataSourceType | 'all', { label: string; badge: string; color: string }> = {
+const ADMIN_SOURCE_CONFIG: Record<DataSourceType | 'all', { label: string; badge: string; color: string }> = {
   google: { label: 'Google Maps Pro', badge: 'Google Maps', color: 'bg-[#36a495]/15 text-[#36a495] border-[#36a495]/30' },
   yelp: { label: 'Yelp Directory', badge: 'Yelp', color: 'bg-[#ff7e8d]/15 text-[#ff7e8d] border-[#ff7e8d]/30' },
   yellowpages: { label: 'YellowPages Commercial', badge: 'YellowPages', color: 'bg-[#f5bb65]/15 text-[#f5bb65] border-[#f5bb65]/30' },
