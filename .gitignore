@@ -33,6 +33,12 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# local sensitive data & connection state
+data/gmail-connection.json
+data/inbox-accounts.json
+data/campaigns.json
+data/campaign-logs.json
+
 # vercel
 .vercel
 

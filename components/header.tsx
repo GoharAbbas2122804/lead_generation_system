@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Bell, PanelLeft, Shield, LogOut, User } from 'lucide-react';
 import { useSidebar } from './sidebar-context';
+import { NotificationsPopover } from '@/components/crm/notifications-popover';
 
 const PAGE_NAMES: Record<string, string> = {
   '/dashboard':                'Overview',
@@ -81,11 +82,8 @@ export function Header() {
       </div>
 
       {/* Right — actions */}
-      <div className="topbar-actions relative">
-        <button type="button" className="icon-button" aria-label="Notifications">
-          <Bell size={14} strokeWidth={1.8} />
-          <span className="sr-only">Notifications</span>
-        </button>
+      <div className="topbar-actions relative flex items-center gap-2">
+        <NotificationsPopover iconSize={14} triggerClassName="icon-button relative cursor-pointer" />
 
         <div className="relative">
           <button

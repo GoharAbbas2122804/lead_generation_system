@@ -5,13 +5,39 @@ import { Bell, Calendar, Clock, AlertTriangle, Sparkles, CheckCircle2 } from 'lu
 import type { LeadRecord } from '@/lib/store';
 
 interface NotificationsPopoverProps {
-  leads: LeadRecord[];
-  onOpenMeetingModal: (lead: LeadRecord) => void;
+  leads?: LeadRecord[];
+  onOpenMeetingModal?: (lead: LeadRecord) => void;
+  triggerClassName?: string;
+  iconSize?: number;
 }
 
-export function NotificationsPopover({ leads, onOpenMeetingModal }: NotificationsPopoverProps) {
+export function NotificationsPopover({
+  leads,
+  onOpenMeetingModal,
+  triggerClassName,
+  iconSize = 14,
+}: NotificationsPopoverProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [internalLeads, setInternalLeads] = useState<LeadRecord[]>([]);
   const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!leads) {
+      const fetchAlerts = () => {
+        fetch('/api/leads')
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data?.leads) setInternalLeads(data.leads);
+          })
+          .catch(() => {});
+      };
+      fetchAlerts();
+      const interval = setInterval(fetchAlerts, 30000); // refresh every 30s
+      return () => clearInterval(interval);
+    }
+  }, [leads]);
+
+  const activeLeads = leads || internalLeads;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -26,7 +52,7 @@ export function NotificationsPopover({ leads, onOpenMeetingModal }: Notification
   const now = new Date();
 
   // Find leads with upcoming meetings
-  const upcomingMeetings = leads
+  const upcomingMeetings = activeLeads
     .filter((l) => l.meetingTime)
     .map((l) => ({
       lead: l,
@@ -36,24 +62,42 @@ export function NotificationsPopover({ leads, onOpenMeetingModal }: Notification
     .sort((a, b) => a.time.getTime() - b.time.getTime());
 
   // Find leads with overdue follow-ups
-  const overdueFollowups = leads.filter((l) => {
+  const overdueFollowups = activeLeads.filter((l) => {
     if (!l.followupDate) return false;
     return new Date(l.followupDate) < now && l.stage !== 'won' && l.stage !== 'lost';
   });
 
   const totalAlerts = upcomingMeetings.length + overdueFollowups.length;
 
+  const handleAction = (lead: LeadRecord) => {
+    setIsOpen(false);
+    if (onOpenMeetingModal) {
+      onOpenMeetingModal(lead);
+    } else {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('open-meeting-modal', { detail: lead }));
+        if (window.location.pathname !== '/dashboard/pipeline') {
+          window.location.href = `/dashboard/pipeline?openMeeting=${encodeURIComponent(lead.id)}`;
+        }
+      }
+    }
+  };
+
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative inline-flex items-center" ref={ref}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2.5 rounded-full bg-[#121316] border border-white/15 text-[#979799] hover:text-white hover:border-white/40 transition-all cursor-pointer"
-        aria-label="View meeting reminders and follow-up alerts"
+        className={
+          triggerClassName ||
+          'icon-button relative cursor-pointer'
+        }
+        aria-label="Notifications"
+        title="View meeting reminders and follow-up alerts"
       >
-        <Bell size={16} />
+        <Bell size={iconSize} strokeWidth={1.8} />
         {totalAlerts > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#17191c] shadow-sm">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#17191c] shadow-sm pointer-events-none">
             {totalAlerts}
           </span>
         )}
@@ -102,10 +146,7 @@ export function NotificationsPopover({ leads, onOpenMeetingModal }: Notification
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsOpen(false);
-                        onOpenMeetingModal(lead);
-                      }}
+                      onClick={() => handleAction(lead)}
                       className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-[10px] font-mono font-medium shrink-0 flex items-center gap-1 cursor-pointer transition-all border border-white/20"
                     >
                       <Sparkles size={11} />
@@ -139,10 +180,7 @@ export function NotificationsPopover({ leads, onOpenMeetingModal }: Notification
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsOpen(false);
-                        onOpenMeetingModal(lead);
-                      }}
+                      onClick={() => handleAction(lead)}
                       className="px-3 py-1 rounded-full bg-white text-[#17191c] text-[10px] font-mono font-semibold shrink-0 flex items-center gap-1 cursor-pointer transition-all"
                     >
                       <Sparkles size={11} />

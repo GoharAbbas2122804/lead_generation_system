@@ -134,6 +134,34 @@ export default function PipelinePage() {
     void fetchLeads();
   }, [fetchLeads]);
 
+  // Listen for meeting open actions triggered from global Header notification bell
+  useEffect(() => {
+    const handleOpenMeeting = (e: Event) => {
+      const customEvent = e as CustomEvent<LeadRecord>;
+      if (customEvent.detail) {
+        setSelectedLeadForMeeting(customEvent.detail);
+        setIsMeetingModalOpen(true);
+      }
+    };
+    window.addEventListener('open-meeting-modal', handleOpenMeeting);
+    return () => window.removeEventListener('open-meeting-modal', handleOpenMeeting);
+  }, []);
+
+  // Check URL query parameter if navigated with ?openMeeting=<id>
+  useEffect(() => {
+    if (typeof window !== 'undefined' && leads.length > 0) {
+      const urlParams = new URLSearchParams(window.location.search);
+      const meetingLeadId = urlParams.get('openMeeting');
+      if (meetingLeadId) {
+        const found = leads.find((l) => l.id === meetingLeadId);
+        if (found) {
+          setSelectedLeadForMeeting(found);
+          setIsMeetingModalOpen(true);
+        }
+      }
+    }
+  }, [leads]);
+
   // Extract Title & Date batches from loaded leads
   const batchOptions = useMemo<LeadBatchOption[]>(() => {
     const map = new Map<
@@ -430,29 +458,13 @@ export default function PipelinePage() {
       {/* ── Top Header & Title Bar ── */}
       <section className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-medium uppercase tracking-wider bg-white/10 text-white border border-white/20">
-              Odoo & Twenty CRM Engine
-            </span>
-            <span className="text-xs font-mono text-[#979799]">
-              · {leads.length} original database leads
-            </span>
-            <span className="text-xs font-mono text-[#38bdf8]">
-              · ${(totalPipelineValue / 1000).toFixed(0)}k pipeline volume
-            </span>
-          </div>
           <h1 className="text-3xl md:text-4xl font-serif font-normal tracking-tight text-white">
             Lead CRM & Pipeline.
           </h1>
-          <p className="text-xs md:text-sm text-[#979799] mt-0.5 max-w-xl font-normal">
-            Manage real database leads across pipeline stages with batch segmentation by title and date.
-          </p>
         </div>
 
         {/* Global Action Toolbar */}
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          <NotificationsPopover leads={leads} onOpenMeetingModal={handleOpenMeetingModal} />
-
           <button
             type="button"
             onClick={() => setIsCopilotOpen(true)}

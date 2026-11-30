@@ -3,7 +3,14 @@ import { getAuthUser } from '@/lib/auth/jwt';
 import { isEmailSuppressedAsync } from '@/lib/email/suppression';
 import { sendOutreachEmail } from '@/lib/email/resend-client';
 import { sendGmailMessage } from '@/lib/email/gmail-client';
-import { updateLeadStage, addActivity, getGmailConnection } from '@/lib/store';
+import {
+  updateLeadStage,
+  addActivity,
+  getGmailConnection,
+  getInboxAccounts,
+  createCampaign,
+  addCampaignLog,
+} from '@/lib/store';
 
 export async function POST(req: Request) {
   try {
@@ -33,25 +40,43 @@ export async function POST(req: Request) {
       </div>
     `;
 
-    // 1. Check if user wants or has a connected Gmail account
+    // 1. Check if user wants or has a connected Gmail or Inbox Account
     const gmailAccount = await getGmailConnection(userId);
-    const useGmail = provider === 'gmail' || (gmailAccount && gmailAccount.status === 'connected' && provider !== 'resend');
+    const inboxes = await getInboxAccounts(userId);
+    const activeInbox = inboxes.find((i) => i.status === 'connected');
+
+    const accountToUse =
+      gmailAccount && gmailAccount.status === 'connected'
+        ? { email: gmailAccount.email, pass: gmailAccount.appPassword, provider: 'gmail' }
+        : activeInbox
+        ? { email: activeInbox.email, pass: activeInbox.appPassword, provider: activeInbox.provider || 'gmail' }
+        : null;
+
+    const useDirectEmail = Boolean(accountToUse && provider !== 'resend');
 
     let result: { success: boolean; messageId?: string; error?: string; isSimulated?: boolean };
 
-    if (useGmail && gmailAccount && gmailAccount.status === 'connected') {
-      console.log(`[Email Dispatch] Sending via connected Gmail (${gmailAccount.email}) to ${toEmail}...`);
+    if (useDirectEmail && accountToUse) {
+      console.log(`[Email Dispatch] Sending via connected ${accountToUse.provider} (${accountToUse.email}) to ${toEmail}...`);
       result = await sendGmailMessage(
         {
-          user: gmailAccount.email,
-          pass: gmailAccount.appPassword,
+          user: accountToUse.email,
+          pass: accountToUse.pass || '',
         },
         {
           to: toEmail,
           subject,
           html: htmlContent,
-          fromName: fromEmail || gmailAccount.email.split('@')[0],
+          fromName: fromEmail && fromEmail !== 'outreach@ghostscraper.io' ? fromEmail : accountToUse.email.split('@')[0],
         }
+      );
+    } else if (provider === 'gmail' && !accountToUse) {
+      return NextResponse.json(
+        {
+          error:
+            'Gmail dispatch requested, but no active connected Gmail or Inbox account was found. Please connect your Gmail via App Password in Deliverability & Pools.',
+        },
+        { status: 400 }
       );
     } else {
       console.log(`[Email Dispatch] Sending via Resend/Simulation to ${toEmail}...`);
@@ -71,26 +96,58 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: result.error || 'Failed to dispatch email.' }, { status: 500 });
     }
 
+    // Log into Campaign History so it immediately shows in the "History" tab
+    try {
+      const now = new Date().toISOString();
+      const campaign = await createCampaign({
+        userId: user.sub,
+        name: `1-on-1: ${toEmail}`,
+        subject,
+        bodyTemplate: emailBody,
+        status: 'completed',
+        provider: useDirectEmail ? 'gmail' : 'resend',
+        senderEmail: accountToUse?.email || fromEmail,
+        totalLeads: 1,
+        sentCount: 1,
+        failedCount: 0,
+        delaySeconds: 0,
+        notes: `Direct dispatch via ${useDirectEmail ? 'Gmail SMTP' : 'Resend'}`,
+        startedAt: now,
+        completedAt: now,
+      });
+
+      await addCampaignLog({
+        campaignId: campaign.id,
+        leadId: leadId ? String(leadId) : undefined,
+        recipient: toEmail,
+        subject,
+        status: 'sent',
+        messageId: result.messageId,
+      });
+    } catch {
+      // Non-fatal
+    }
+
     if (leadId) {
       await updateLeadStage(leadId, 'contacted');
       await addActivity({
         leadId,
         type: 'email_sent',
-        description: `Sent email "${subject}" to ${toEmail} (${useGmail ? 'Gmail Live' : result.isSimulated ? 'Simulated' : 'Resend Live'}).`,
+        description: `Sent email "${subject}" to ${toEmail} (${useDirectEmail ? 'Gmail Live' : result.isSimulated ? 'Simulated' : 'Resend Live'}).`,
         metadata: {
           userId: user.sub,
           messageId: result.messageId,
           resendId: result.messageId,
           isSimulated: result.isSimulated,
-          provider: useGmail ? 'gmail' : 'resend',
+          provider: useDirectEmail ? 'gmail' : 'resend',
         },
       });
     }
 
     return NextResponse.json({
       success: true,
-      provider: useGmail ? 'gmail' : 'resend',
-      sender: useGmail && gmailAccount ? gmailAccount.email : fromEmail,
+      provider: useDirectEmail ? 'gmail' : 'resend',
+      sender: useDirectEmail && accountToUse ? accountToUse.email : fromEmail,
       recipient: toEmail,
       messageId: result.messageId,
       result,

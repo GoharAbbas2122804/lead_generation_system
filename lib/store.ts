@@ -1,8 +1,101 @@
 // lib/store.ts — Central Lead & Job Data Store (Prisma DB + In-Memory Fallback)
 
 import { db, isDbConfigured } from './db';
+import fs from 'fs';
+import path from 'path';
 import { BusinessListing, type ScrapeFilters } from './scraper';
 import { encryptSecret, decryptSecret } from './email/crypto';
+
+const GMAIL_BACKUP_FILE = path.join(process.cwd(), 'data', 'gmail-connection.json');
+const INBOXES_BACKUP_FILE = path.join(process.cwd(), 'data', 'inbox-accounts.json');
+const CAMPAIGNS_BACKUP_FILE = path.join(process.cwd(), 'data', 'campaigns.json');
+const CAMPAIGN_LOGS_BACKUP_FILE = path.join(process.cwd(), 'data', 'campaign-logs.json');
+
+function readCampaignsBackup(): CampaignRecord[] {
+  try {
+    if (fs.existsSync(CAMPAIGNS_BACKUP_FILE)) {
+      return JSON.parse(fs.readFileSync(CAMPAIGNS_BACKUP_FILE, 'utf-8'));
+    }
+  } catch {}
+  return [];
+}
+
+function writeCampaignsBackup(c: CampaignRecord[]): void {
+  try {
+    const dir = path.dirname(CAMPAIGNS_BACKUP_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(CAMPAIGNS_BACKUP_FILE, JSON.stringify(c, null, 2), 'utf-8');
+  } catch {}
+}
+
+function readCampaignLogsBackup(): CampaignLogRecord[] {
+  try {
+    if (fs.existsSync(CAMPAIGN_LOGS_BACKUP_FILE)) {
+      return JSON.parse(fs.readFileSync(CAMPAIGN_LOGS_BACKUP_FILE, 'utf-8'));
+    }
+  } catch {}
+  return [];
+}
+
+function writeCampaignLogsBackup(l: CampaignLogRecord[]): void {
+  try {
+    const dir = path.dirname(CAMPAIGN_LOGS_BACKUP_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(CAMPAIGN_LOGS_BACKUP_FILE, JSON.stringify(l, null, 2), 'utf-8');
+  } catch {}
+}
+
+function readGmailBackup(): GmailAccountRecord | null {
+  try {
+    if (fs.existsSync(GMAIL_BACKUP_FILE)) {
+      const content = fs.readFileSync(GMAIL_BACKUP_FILE, 'utf-8');
+      return JSON.parse(content);
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+function writeGmailBackup(account: GmailAccountRecord | null): void {
+  try {
+    const dir = path.dirname(GMAIL_BACKUP_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    if (account) {
+      fs.writeFileSync(GMAIL_BACKUP_FILE, JSON.stringify(account, null, 2), 'utf-8');
+    } else if (fs.existsSync(GMAIL_BACKUP_FILE)) {
+      fs.unlinkSync(GMAIL_BACKUP_FILE);
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+function readInboxesBackup(): InboxAccountRecord[] {
+  try {
+    if (fs.existsSync(INBOXES_BACKUP_FILE)) {
+      const content = fs.readFileSync(INBOXES_BACKUP_FILE, 'utf-8');
+      return JSON.parse(content);
+    }
+  } catch {
+    // Ignore
+  }
+  return [];
+}
+
+function writeInboxesBackup(inboxes: InboxAccountRecord[]): void {
+  try {
+    const dir = path.dirname(INBOXES_BACKUP_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(INBOXES_BACKUP_FILE, JSON.stringify(inboxes, null, 2), 'utf-8');
+  } catch {
+    // Ignore
+  }
+}
 import {
   type SequenceNode,
   parseSequenceSteps,
@@ -1780,7 +1873,16 @@ export async function getCampaigns(userId?: string): Promise<CampaignRecord[]> {
       // Memory fallback
     }
   }
-  return inMemoryCampaigns;
+
+  const diskCampaigns = readCampaignsBackup();
+  if (diskCampaigns.length > 0) {
+    for (const dc of diskCampaigns) {
+      if (!inMemoryCampaigns.some((c) => c.id === dc.id)) {
+        inMemoryCampaigns.push(dc);
+      }
+    }
+  }
+  return inMemoryCampaigns.filter((c) => !userId || c.userId === userId || c.userId === 'default_user');
 }
 
 export async function getCampaignById(id: string): Promise<CampaignRecord | null> {
@@ -1849,6 +1951,7 @@ export async function createCampaign(data: Partial<CampaignRecord>): Promise<Cam
   };
 
   inMemoryCampaigns.unshift(newCampaign);
+  writeCampaignsBackup(inMemoryCampaigns);
 
   if (isDbConfigured) {
     try {
@@ -1895,6 +1998,7 @@ export async function updateCampaign(
       ...updates,
       updatedAt: new Date().toISOString(),
     };
+    writeCampaignsBackup(inMemoryCampaigns);
   }
 
   if (isDbConfigured) {
@@ -1932,6 +2036,7 @@ export async function addCampaignLog(
   };
 
   inMemoryCampaignLogs.unshift(newLog);
+  writeCampaignLogsBackup(inMemoryCampaignLogs);
 
   if (isDbConfigured) {
     try {
@@ -1985,6 +2090,16 @@ export async function getCampaignLogs(campaignId: string): Promise<CampaignLogRe
       // Fallback
     }
   }
+
+  const diskLogs = readCampaignLogsBackup();
+  if (diskLogs.length > 0) {
+    for (const dl of diskLogs) {
+      if (!inMemoryCampaignLogs.some((l) => l.id === dl.id)) {
+        inMemoryCampaignLogs.push(dl);
+      }
+    }
+  }
+
   return inMemoryCampaignLogs.filter((l) => l.campaignId === campaignId);
 }
 
@@ -1993,7 +2108,7 @@ export async function getGmailConnection(userId?: string): Promise<GmailAccountR
     try {
       const account = await withDbTimeout(
         db.gmailAccount.findFirst({
-          where: userId ? { userId } : undefined,
+          where: userId ? { OR: [{ userId }, { userId: 'default_user' }] } : undefined,
         }),
         2000
       );
@@ -2010,13 +2125,15 @@ export async function getGmailConnection(userId?: string): Promise<GmailAccountR
         };
       }
     } catch {
-      // Fallback to memory
+      // Fallback to disk or memory
     }
   }
-  if (!inMemoryGmailAccount) return null;
+
+  const fallback = inMemoryGmailAccount || readGmailBackup();
+  if (!fallback) return null;
   return {
-    ...inMemoryGmailAccount,
-    appPassword: decryptSecret(inMemoryGmailAccount.appPassword),
+    ...fallback,
+    appPassword: decryptSecret(fallback.appPassword),
   };
 }
 
@@ -2041,6 +2158,7 @@ export async function saveGmailConnection(data: {
   };
 
   inMemoryGmailAccount = account;
+  writeGmailBackup(account);
 
   if (isDbConfigured) {
     try {
@@ -2064,7 +2182,7 @@ export async function saveGmailConnection(data: {
         3000
       );
     } catch {
-      // Memory store updated
+      // Memory & disk backup updated
     }
   }
 
@@ -2076,6 +2194,7 @@ export async function saveGmailConnection(data: {
 
 export async function disconnectGmail(userId?: string): Promise<boolean> {
   inMemoryGmailAccount = null;
+  writeGmailBackup(null);
 
   if (isDbConfigured) {
     try {
@@ -2086,7 +2205,7 @@ export async function disconnectGmail(userId?: string): Promise<boolean> {
         2500
       );
     } catch {
-      // Memory store updated
+      // Memory & disk backup cleared
     }
   }
 
@@ -2183,28 +2302,38 @@ export async function getInboxAccounts(userId?: string): Promise<InboxAccountRec
 
       return records.map(mapInboxRecord);
     } catch {
-      // Fallback to memory
+      // Fallback to disk / memory
     }
   }
 
-  // If in-memory is empty and we have a legacy connected Gmail account, seed it into the pool
-  if (inMemoryInboxAccounts.length === 0 && inMemoryGmailAccount) {
+  // Load from disk if in-memory is empty
+  if (inMemoryInboxAccounts.length === 0) {
+    const fromDisk = readInboxesBackup();
+    if (fromDisk.length > 0) {
+      inMemoryInboxAccounts.splice(0, inMemoryInboxAccounts.length, ...fromDisk);
+    }
+  }
+
+  // If still empty and we have a connected Gmail account, seed it into the pool
+  const legacyGmail = inMemoryGmailAccount || readGmailBackup();
+  if (inMemoryInboxAccounts.length === 0 && legacyGmail) {
     inMemoryInboxAccounts.push({
-      id: `inbox_${inMemoryGmailAccount.id}`,
-      userId: inMemoryGmailAccount.userId,
-      email: inMemoryGmailAccount.email,
+      id: `inbox_${legacyGmail.id}`,
+      userId: legacyGmail.userId,
+      email: legacyGmail.email,
       provider: 'gmail',
-      appPassword: inMemoryGmailAccount.appPassword,
-      displayName: inMemoryGmailAccount.email.split('@')[0],
+      appPassword: legacyGmail.appPassword,
+      displayName: legacyGmail.email.split('@')[0],
       dailyQuota: 30,
       sentToday: 0,
       status: 'connected',
-      connectedAt: inMemoryGmailAccount.connectedAt,
-      updatedAt: inMemoryGmailAccount.updatedAt,
+      connectedAt: legacyGmail.connectedAt,
+      updatedAt: legacyGmail.updatedAt,
     });
+    writeInboxesBackup(inMemoryInboxAccounts);
   }
 
-  return inMemoryInboxAccounts.filter((acc) => !userId || acc.userId === userId);
+  return inMemoryInboxAccounts.filter((acc) => !userId || acc.userId === userId || acc.userId === 'default_user');
 }
 
 export async function createInboxAccount(data: {
@@ -2247,7 +2376,7 @@ export async function createInboxAccount(data: {
     updatedAt: now,
   };
 
-  // Upsert in memory
+  // Upsert in memory and disk backup
   const existingIdx = inMemoryInboxAccounts.findIndex(
     (a) => a.email.toLowerCase() === cleanEmail && (!data.userId || a.userId === data.userId)
   );
@@ -2255,6 +2384,16 @@ export async function createInboxAccount(data: {
     inMemoryInboxAccounts[existingIdx] = record;
   } else {
     inMemoryInboxAccounts.unshift(record);
+  }
+  writeInboxesBackup(inMemoryInboxAccounts);
+
+  // Also seed as legacy active Gmail connection if provider is gmail
+  if (record.provider === 'gmail' && record.appPassword) {
+    void saveGmailConnection({
+      email: record.email,
+      appPassword: record.appPassword,
+      userId: record.userId,
+    });
   }
 
   if (isDbConfigured) {

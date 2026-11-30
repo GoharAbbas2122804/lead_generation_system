@@ -91,6 +91,7 @@ export function SingleDispatchPanel({
           toEmail,
           subject,
           body,
+          provider: gmailConnected ? 'gmail' : 'resend',
           fromEmail: gmailEmail || 'outreach@ghostscraper.io',
         }),
       });

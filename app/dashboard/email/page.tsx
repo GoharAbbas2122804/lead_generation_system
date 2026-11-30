@@ -1,16 +1,13 @@
 'use client';
 
-import Link from 'next/link';
 import {
   AlertCircle,
-  Brain,
   CheckCircle2,
   History,
   Mail,
   Play,
   Send,
   Settings,
-  Users,
   X,
 } from 'lucide-react';
 import { getAiOverrideConfig } from '@/lib/email/email-studio-helpers';
@@ -39,23 +36,6 @@ export default function EmailEnginePage() {
             <Mail size={22} className="text-[var(--signal-emerald)]" aria-hidden="true" />
             <span>Email Sequence &amp; Deliverability Studio</span>
           </h1>
-          <p className="mt-1 max-w-2xl text-xs md:text-sm text-[var(--ink-secondary)]">
-            Build branching outreach sequences, verify live domain DNS records, and launch through pre-flight checked inbox pools.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Link
-            href="/dashboard/brain"
-            className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] px-3 py-1.5 text-[var(--ink-primary)] hover:border-[var(--signal-emerald)]/50 ${FOCUS_RING_CLASS}`}
-          >
-            <Brain size={13} className="text-[var(--signal-emerald)]" aria-hidden="true" />
-            <span>{s.brain?.personal.name || 'Second Brain'}</span>
-          </Link>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] px-3 py-1.5 font-mono text-[var(--ink-secondary)]">
-            <Users size={13} className="text-[var(--signal-emerald)]" aria-hidden="true" />
-            <span>{s.allLeads.length} Leads</span>
-          </span>
         </div>
       </section>
 
