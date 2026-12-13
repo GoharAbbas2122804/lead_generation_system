@@ -25,6 +25,7 @@ import {
 import { ExportLeadsDialog } from '@/components/export-leads-dialog';
 import { AIGatewayCard } from '@/components/ai-gateway-card';
 import { BatchAiProfilerDialog } from '@/components/batch-ai-profiler-dialog';
+import { LeadVerifyDialog } from '@/components/crm/lead-verify-dialog';
 import { PearlButton } from '@/components/ui/pearl-button';
 import type { LeadRecord } from '@/lib/store';
 
@@ -77,6 +78,7 @@ export default function LeadsDatabasePage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [batchProfilerOpen, setBatchProfilerOpen] = useState(false);
+  const [verifyDialogOpen, setVerifyDialogOpen] = useState(false);
 
   const fetchLeads = useCallback(async () => {
     setLoading(true);
@@ -201,6 +203,12 @@ export default function LeadsDatabasePage() {
         onClose={() => setBatchProfilerOpen(false)}
         onComplete={() => void fetchLeads()}
       />
+      <LeadVerifyDialog
+        leads={leads}
+        isOpen={verifyDialogOpen}
+        onClose={() => setVerifyDialogOpen(false)}
+        onComplete={() => void fetchLeads()}
+      />
       <section className="page-heading" data-reveal="title">
         <div>
           <p className="eyebrow">Prospecting / Multi-Source Table</p>
@@ -228,6 +236,28 @@ export default function LeadsDatabasePage() {
             <Database size={13} />
             <span>Search 10M+ B2B Database &rarr;</span>
           </Link>
+          <button
+            type="button"
+            onClick={() => setVerifyDialogOpen(true)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '12px',
+              fontWeight: 600,
+              padding: '8px 14px',
+              borderRadius: '999px',
+              border: '1px solid rgba(52, 211, 153, 0.35)',
+              background: 'rgba(52, 211, 153, 0.12)',
+              color: '#34d399',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+            }}
+            title="Strip dummy emails, verify via SMTP/MX, and optionally generate AI lead profiles"
+          >
+            <ShieldCheck size={14} />
+            <span>Verify &amp; Profile</span>
+          </button>
           <button
             type="button"
             onClick={() => setBatchProfilerOpen(true)}

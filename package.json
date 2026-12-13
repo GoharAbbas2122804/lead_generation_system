@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx scripts/run-all-tests.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "search:build": "cargo build --release --manifest-path rust/ghost-search/Cargo.toml",
+    "search:start": "./rust/ghost-search/target/release/ghost-search"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

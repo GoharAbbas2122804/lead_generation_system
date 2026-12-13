@@ -66,7 +66,7 @@ export async function runRustSearchBridgeTests(): Promise<{ passed: number; fail
   );
 
   console.log('  ▶ Testing Rust ghost-search RoaringBitmap Daemon...');
-  const rustBinPath = path.resolve(process.cwd(), '../ghost-search/target/release/ghost-search');
+  const rustBinPath = path.resolve(process.cwd(), 'rust/ghost-search/target/release/ghost-search');
   if (!fs.existsSync(rustBinPath)) {
     console.log(`    ⏭️ [SKIP] Optional ghost-search binary not found at ${rustBinPath}`);
     return { passed, failed };

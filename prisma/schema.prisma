@@ -27,15 +27,19 @@ model User {
   projects    Project[]
   emailLists  EmailList[]
   campaigns   Campaign[]
-  gmailAccount GmailAccount?
+  gmailAccount  GmailAccount?
   inboxAccounts InboxAccount[]
   secondBrain   SecondBrain?
+  memberships   OrganizationMember[]
+  auditLogs     AuditLog[]
 }
 
 model ScrapeJob {
-  id           String    @id @default(uuid())
-  userId       String?
-  user         User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String        @id @default(uuid())
+  userId         String?
+  user           User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   query        String    // "dentists in manhattan"
   location     String?
   radius       String?
@@ -53,11 +57,13 @@ model ScrapeJob {
 }
 
 model Lead {
-  id              String      @id @default(uuid())
+  id              String        @id @default(uuid())
   userId          String?
-  user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user            User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   scrapeJobId     String?
-  scrapeJob       ScrapeJob?  @relation(fields: [scrapeJobId], references: [id], onDelete: SetNull)
+  scrapeJob       ScrapeJob?    @relation(fields: [scrapeJobId], references: [id], onDelete: SetNull)
 
   // Business Info
   businessName    String
@@ -107,14 +113,17 @@ model Lead {
   campaignLogs    CampaignLog[]
 
   @@index([userId, stage])
+  @@index([organizationId, stage])
   @@index([email])
   @@index([city])
 }
 
 model Sequence {
-  id        String   @id @default(uuid())
-  userId    String?
-  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String        @id @default(uuid())
+  userId         String?
+  user           User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   name      String
   steps     String   // JSON array: [{ delayDays, template, subject }]
   status    String   @default("active") // active, paused, archived
@@ -382,5 +391,60 @@ model UserCrmLead {
 
   @@unique([userId, globalLeadId])
   @@index([userId, stage])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase D: Multi-Tenant Organizations, RBAC & Enterprise Audit Logging
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Organization {
+  id                   String               @id @default(uuid())
+  name                 String
+  slug                 String               @unique
+  plan                 String               @default("pro") // "free" | "pro" | "agency" | "enterprise"
+  stripeCustomerId     String?              @unique
+  subscriptionId       String?              @unique
+  subscriptionStatus   String               @default("active") // "active" | "past_due" | "canceled"
+  monthlyScrapeQuota   Int                  @default(2500)
+  scrapesUsedThisMonth Int                  @default(0)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  members              OrganizationMember[]
+  scrapeJobs           ScrapeJob[]
+  leads                Lead[]
+  sequences            Sequence[]
+  auditLogs            AuditLog[]
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String       @default("campaign_manager") // "agency_owner" | "campaign_manager" | "client_viewer"
+  invitedBy      String?
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+}
+
+model AuditLog {
+  id             String        @id @default(uuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  userId         String?
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action         String        // "lead.export", "scraper.start", "user.role_change", "auth.login"
+  targetResource String?       // e.g. "Lead:lead_123"
+  ipAddress      String?
+  userAgent      String?
+  metadata       String?       // JSON string payload
+  createdAt      DateTime      @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([userId, createdAt])
 }
 

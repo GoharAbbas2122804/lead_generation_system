@@ -118,7 +118,7 @@ export async function runInfrastructureSentryTests(): Promise<{ passed: number; 
 
   // 7. Rust Binary Execution Check
   console.log('  ▶ Testing Rust ghost-sentry Binary Execution...');
-  const rustBinPath = path.resolve(process.cwd(), '../ghost-sentry/target/release/ghost-sentry');
+  const rustBinPath = path.resolve(process.cwd(), '../scraper_backend/rust/ghost-sentry/target/release/ghost-sentry');
   if (!fs.existsSync(rustBinPath)) {
     console.log(`    ⏭️ [SKIP] Optional ghost-sentry binary not found at: ${rustBinPath}`);
     return { passed, failed };

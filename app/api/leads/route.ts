@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { addActivity, getLeads, updateLead } from '@/lib/store';
+import { addActivity, getLeadById, getLeadsFiltered, updateLead } from '@/lib/store';
 
 const VALID_STAGES = new Set(['new', 'contacted', 'engaged', 'qualified', 'meeting', 'proposal', 'negotiation', 'won', 'lost']);
 const csv = (value: unknown) => `"${String(value ?? '').replace(/[=+\-@]/g, (match, offset) => offset === 0 ? `'${match}` : match).replace(/"/g, '""')}"`;
@@ -7,24 +7,25 @@ const csv = (value: unknown) => `"${String(value ?? '').replace(/[=+\-@]/g, (mat
 export async function GET(req: Request) {
   try {
     const params = new URL(req.url).searchParams;
-    const stage = params.get('stage');
-    const category = params.get('category');
-    const source = params.get('source');
-    const search = params.get('search')?.trim().toLowerCase();
-    let leads = await getLeads();
-
-    if (stage && stage !== 'all' && VALID_STAGES.has(stage)) leads = leads.filter((lead) => lead.stage === stage);
-    if (category && category !== 'all') leads = leads.filter((lead) => lead.category.toLowerCase() === category.toLowerCase());
-    if (source && source !== 'all') leads = leads.filter((lead) => (lead.source || 'google_maps').toLowerCase() === source.toLowerCase());
-    if (search) leads = leads.filter((lead) => [lead.businessName, lead.summary || '', lead.category, lead.city, lead.state, lead.email, lead.phone, lead.address, lead.source].some((value) => value?.toLowerCase().includes(search)));
+    const rawStage = params.get('stage');
+    const stage = rawStage && rawStage !== 'all' && VALID_STAGES.has(rawStage) ? rawStage : undefined;
+    const category = params.get('category') || undefined;
+    const source = params.get('source') || undefined;
+    const search = params.get('search')?.trim() || undefined;
+    const cursor = params.get('cursor')?.trim() || undefined;
+    const rawLimit = Number(params.get('limit'));
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(500, Math.floor(rawLimit)) : 100;
 
     if (params.get('export') === 'true') {
+      const { leads } = await getLeadsFiltered({ stage, category, source, search, limit: 500 });
       const headers = ['Business Name', 'Source', 'Category', 'Address', 'City', 'State', 'Phone', 'Website', 'Email', 'Rating', 'Reviews', 'Stage', 'Score', 'Profile / Maps URL'];
       const rows = leads.map((lead) => [lead.businessName, lead.source, lead.category, lead.address, lead.city, lead.state, lead.phone, lead.website, lead.email, lead.rating, lead.reviewCount, lead.stage, lead.leadScore, lead.mapsUrl]);
       const content = [headers, ...rows].map((row) => row.map(csv).join(',')).join('\r\n');
       return new NextResponse(`\ufeff${content}`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="ghost-export-${Date.now()}.csv"`, 'Cache-Control': 'no-store' } });
     }
-    return NextResponse.json({ leads });
+
+    const { leads, nextCursor, total } = await getLeadsFiltered({ stage, category, source, search, cursor, limit });
+    return NextResponse.json({ leads, nextCursor, total });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to fetch leads.';
     return NextResponse.json({ error: message }, { status: 500 });
@@ -83,7 +84,7 @@ export async function PATCH(req: Request) {
     const id = typeof body.id === 'string' ? body.id : '';
     if (!id) return NextResponse.json({ error: 'Lead ID is required.' }, { status: 400 });
 
-    const current = (await getLeads()).find((lead) => lead.id === id);
+    const current = await getLeadById(id);
     if (!current) return NextResponse.json({ error: 'Lead not found.' }, { status: 404 });
 
     const updates: Record<string, unknown> = {};

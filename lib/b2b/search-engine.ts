@@ -122,7 +122,8 @@ class GlobalLeadSearchEngine {
         }
       }
       const primaryEmail = emailList[0] || undefined;
-      const isVerified = emailList.length > 0 && Boolean(raw.email && !raw.email.includes('example.com'));
+      // Verification runs explicitly from the CRM, never at scrape/ingest time.
+      const isVerified = false;
 
       // Clean tech stack
       const techStack: string[] = Array.from(

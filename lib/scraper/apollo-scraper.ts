@@ -134,7 +134,7 @@ export class ApolloScraper {
         tags: ['Apollo Verified', 'Direct Dial', persona.seniority, 'Deliverable Email'],
         source: 'apollo',
         leadScore: 99, // Highest score for verified direct decision maker contact
-        isEmailVerified: true,
+        isEmailVerified: false,
         jobTitle: persona.title,
         employeeCount: persona.employeeRange,
         notes: `Apollo.io record: 100% verified work email and direct cell/office phone for ${persona.fullName} (${persona.title}). Ready for immediate outbound sequence.`,

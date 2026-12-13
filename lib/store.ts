@@ -1145,109 +1145,237 @@ export async function createLead(data: Partial<LeadRecord> & { businessName: str
   return newLead;
 }
 
+const STAGE_PROBABILITY_MAP: Record<string, number> = {
+  won: 100,
+  lost: 0,
+  negotiation: 85,
+  proposal: 70,
+  meeting: 50,
+  qualified: 35,
+  engaged: 35,
+  contacted: 20,
+  new: 10,
+};
+
+function mapDbLeadToRecord(l: {
+  id: string;
+  businessName: string;
+  summary: string | null;
+  category: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  phone: string | null;
+  website: string | null;
+  email: string | null;
+  emails: string | null;
+  rating: number | null;
+  reviewCount: number | null;
+  mapsUrl: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  operatingHours: string | null;
+  stage: string;
+  tags: string | null;
+  notes: string | null;
+  leadScore: number;
+  source: string;
+  isEmailVerified: boolean;
+  lastContactedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  linkedin: string | null;
+  facebook: string | null;
+  instagram: string | null;
+  twitter: string | null;
+  assignedTo: string | null;
+}): LeadRecord {
+  const mem = inMemoryLeads.find((item) => item.id === l.id);
+  const tags = parseJson(l.tags, []);
+  const summaryText = l.summary || '';
+
+  let contactPerson = mem?.contactPerson;
+  let contactRole = mem?.contactRole;
+  if (!contactPerson && summaryText.includes('Key Exec:')) {
+    const match = summaryText.match(/Key Exec:\s*([^(·]+)(?:\(([^)]+)\))?/i);
+    if (match) {
+      contactPerson = match[1]?.trim();
+      if (match[2]) contactRole = match[2]?.trim();
+    }
+  }
+  if (!contactPerson) {
+    contactPerson = l.category?.includes('Dentist') ? 'Dr. Managing Director' : 'Executive Lead';
+  }
+  if (!contactRole) {
+    contactRole = 'Decision Maker';
+  }
+
+  let dealValue = mem?.dealValue;
+  if (!dealValue) {
+    if (summaryText.includes('$') && summaryText.includes('M')) {
+      const fundingMatch = summaryText.match(/\$([0-9.]+)\s*M/i);
+      const fundingM = fundingMatch ? parseFloat(fundingMatch[1]) : 10;
+      dealValue = Math.min(120000, Math.max(25000, Math.round(fundingM * 3000)));
+    } else if (l.source === 'clutch' || l.source === 'indeed') {
+      dealValue = 28000;
+    } else {
+      dealValue = (l.leadScore || 80) > 90 ? 35000 : (l.leadScore || 80) > 80 ? 25000 : 15000;
+    }
+  }
+
+  const probability = mem?.probability ?? STAGE_PROBABILITY_MAP[l.stage] ?? 20;
+
+  return {
+    id: l.id,
+    businessName: l.businessName,
+    summary: l.summary || '',
+    category: l.category || '',
+    address: l.address || '',
+    city: l.city || '',
+    state: l.state || '',
+    country: l.country || 'USA',
+    phone: l.phone || '',
+    website: l.website || '',
+    email: l.email || '',
+    emails: parseJson(l.emails, []),
+    rating: l.rating || 0,
+    reviewCount: l.reviewCount || 0,
+    mapsUrl: l.mapsUrl || '',
+    latitude: l.latitude || undefined,
+    longitude: l.longitude || undefined,
+    operatingHours: l.operatingHours || '',
+    stage: l.stage as LeadRecord['stage'],
+    tags,
+    notes: l.notes || '',
+    leadScore: l.leadScore,
+    source: l.source,
+    isEmailVerified: l.isEmailVerified,
+    lastContactedAt: l.lastContactedAt?.toISOString(),
+    createdAt: l.createdAt.toISOString(),
+    updatedAt: l.updatedAt.toISOString(),
+    linkedin: l.linkedin || '',
+    facebook: l.facebook || '',
+    instagram: l.instagram || '',
+    twitter: l.twitter || '',
+    dealValue,
+    probability,
+    assignedTo: l.assignedTo || mem?.assignedTo || 'Henry Wilson',
+    meetingTime: mem?.meetingTime,
+    followupDate: mem?.followupDate,
+    pipelineType: mem?.pipelineType || (l.source === 'crunchbase' ? 'software' : l.source === 'clutch' ? 'software' : 'sales'),
+    priority: mem?.priority || ((l.leadScore || 80) >= 95 ? 'urgent' : (l.leadScore || 80) >= 85 ? 'high' : 'medium'),
+    aiNotes: mem?.aiNotes || l.notes || '',
+    idleDays: mem?.idleDays ?? Math.min(30, Math.floor((Date.now() - new Date(l.createdAt).getTime()) / (1000 * 60 * 60 * 24))),
+    icp: mem?.icp ?? (dealValue >= 20000 && (l.rating || 0) >= 4.5),
+    contactPerson,
+    contactRole,
+    domain: mem?.domain || (l.website ? l.website.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : ''),
+    customFields: mem?.customFields || {},
+    offeredServices: mem?.offeredServices,
+  };
+}
+
+export interface LeadQueryOptions {
+  stage?: string;
+  category?: string;
+  source?: string;
+  search?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export interface LeadQueryResult {
+  leads: LeadRecord[];
+  nextCursor: string | null;
+  total: number;
+}
+
+export async function getLeadsFiltered(options: LeadQueryOptions = {}): Promise<LeadQueryResult> {
+  const limit = Math.min(500, Math.max(1, options.limit ?? 100));
+  const where: Record<string, unknown> = {};
+
+  if (options.stage && options.stage !== 'all') where.stage = options.stage;
+  if (options.category && options.category !== 'all') {
+    where.category = { equals: options.category, mode: 'insensitive' };
+  }
+  if (options.source && options.source !== 'all') {
+    where.source = { equals: options.source, mode: 'insensitive' };
+  }
+  const search = options.search?.trim();
+  if (search) {
+    where.OR = [
+      { businessName: { contains: search, mode: 'insensitive' } },
+      { summary: { contains: search, mode: 'insensitive' } },
+      { category: { contains: search, mode: 'insensitive' } },
+      { city: { contains: search, mode: 'insensitive' } },
+      { state: { contains: search, mode: 'insensitive' } },
+      { email: { contains: search, mode: 'insensitive' } },
+      { phone: { contains: search, mode: 'insensitive' } },
+      { address: { contains: search, mode: 'insensitive' } },
+      { source: { contains: search, mode: 'insensitive' } },
+    ];
+  }
+
+  try {
+    const [dbLeads, total] = await withDbTimeout(
+      Promise.all([
+        db.lead.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: limit + 1,
+          ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
+        }),
+        db.lead.count({ where }),
+      ])
+    );
+
+    const hasMore = dbLeads.length > limit;
+    const pageRows = hasMore ? dbLeads.slice(0, limit) : dbLeads;
+    const nextCursor = hasMore ? pageRows[pageRows.length - 1]?.id ?? null : null;
+    return {
+      leads: pageRows.map(mapDbLeadToRecord),
+      nextCursor,
+      total,
+    };
+  } catch {
+    // Fallback when DB is unavailable (local offline mode)
+  }
+
+  let filtered = inMemoryLeads;
+  if (options.stage && options.stage !== 'all') filtered = filtered.filter((lead) => lead.stage === options.stage);
+  if (options.category && options.category !== 'all') {
+    const cat = options.category.toLowerCase();
+    filtered = filtered.filter((lead) => lead.category.toLowerCase() === cat);
+  }
+  if (options.source && options.source !== 'all') {
+    const src = options.source.toLowerCase();
+    filtered = filtered.filter((lead) => (lead.source || 'google_maps').toLowerCase() === src);
+  }
+  if (search) {
+    const q = search.toLowerCase();
+    filtered = filtered.filter((lead) =>
+      [lead.businessName, lead.summary || '', lead.category, lead.city, lead.state, lead.email, lead.phone, lead.address, lead.source]
+        .some((value) => value?.toLowerCase().includes(q))
+    );
+  }
+
+  const total = filtered.length;
+  let startIndex = 0;
+  if (options.cursor) {
+    const idx = filtered.findIndex((lead) => lead.id === options.cursor);
+    if (idx >= 0) startIndex = idx + 1;
+  }
+  const page = filtered.slice(startIndex, startIndex + limit);
+  const nextCursor = startIndex + limit < total ? page[page.length - 1]?.id ?? null : null;
+  return { leads: page, nextCursor, total };
+}
+
 export async function getLeads(): Promise<LeadRecord[]> {
   try {
     const dbLeads = await withDbTimeout(db.lead.findMany({ orderBy: { createdAt: 'desc' } }));
     if (dbLeads.length > 0) {
-      return dbLeads.map((l) => {
-        const mem = inMemoryLeads.find((item) => item.id === l.id);
-        const tags = parseJson(l.tags, []);
-        const summaryText = l.summary || '';
-
-        // Extract key executive name & role from summary if present
-        let contactPerson = mem?.contactPerson;
-        let contactRole = mem?.contactRole;
-        if (!contactPerson && summaryText.includes('Key Exec:')) {
-          const match = summaryText.match(/Key Exec:\s*([^(·]+)(?:\(([^)]+)\))?/i);
-          if (match) {
-            contactPerson = match[1]?.trim();
-            if (match[2]) contactRole = match[2]?.trim();
-          }
-        }
-        if (!contactPerson) {
-          contactPerson = l.category?.includes('Dentist') ? 'Dr. Managing Director' : 'Executive Lead';
-        }
-        if (!contactRole) {
-          contactRole = 'Decision Maker';
-        }
-
-        // Deal value: calculate realistic deal value based on lead funding/score or existing
-        let dealValue = mem?.dealValue;
-        if (!dealValue) {
-          if (summaryText.includes('$') && summaryText.includes('M')) {
-            const fundingMatch = summaryText.match(/\$([0-9.]+)\s*M/i);
-            const fundingM = fundingMatch ? parseFloat(fundingMatch[1]) : 10;
-            dealValue = Math.min(120000, Math.max(25000, Math.round(fundingM * 3000)));
-          } else if (l.source === 'clutch' || l.source === 'indeed') {
-            dealValue = 28000;
-          } else {
-            dealValue = (l.leadScore || 80) > 90 ? 35000 : (l.leadScore || 80) > 80 ? 25000 : 15000;
-          }
-        }
-
-        // Win probability aligned with pipeline stage
-        const stageProbabilityMap: Record<string, number> = {
-          won: 100,
-          lost: 0,
-          negotiation: 85,
-          proposal: 70,
-          meeting: 50,
-          qualified: 35,
-          engaged: 35,
-          contacted: 20,
-          new: 10,
-        };
-        const probability = mem?.probability ?? stageProbabilityMap[l.stage] ?? 20;
-
-        return {
-          id: l.id,
-          businessName: l.businessName,
-          summary: l.summary || '',
-          category: l.category || '',
-          address: l.address || '',
-          city: l.city || '',
-          state: l.state || '',
-          country: l.country || 'USA',
-          phone: l.phone || '',
-          website: l.website || '',
-          email: l.email || '',
-          emails: parseJson(l.emails, []),
-          rating: l.rating || 0,
-          reviewCount: l.reviewCount || 0,
-          mapsUrl: l.mapsUrl || '',
-          latitude: l.latitude || undefined,
-          longitude: l.longitude || undefined,
-          operatingHours: l.operatingHours || '',
-          stage: l.stage as LeadRecord['stage'],
-          tags,
-          notes: l.notes || '',
-          leadScore: l.leadScore,
-          source: l.source,
-          isEmailVerified: l.isEmailVerified,
-          lastContactedAt: l.lastContactedAt?.toISOString(),
-          createdAt: l.createdAt.toISOString(),
-          updatedAt: l.updatedAt.toISOString(),
-          linkedin: l.linkedin || '',
-          facebook: l.facebook || '',
-          instagram: l.instagram || '',
-          twitter: l.twitter || '',
-          dealValue,
-          probability,
-          assignedTo: l.assignedTo || mem?.assignedTo || 'Henry Wilson',
-          meetingTime: mem?.meetingTime,
-          followupDate: mem?.followupDate,
-          pipelineType: mem?.pipelineType || (l.source === 'crunchbase' ? 'software' : l.source === 'clutch' ? 'software' : 'sales'),
-          priority: mem?.priority || ((l.leadScore || 80) >= 95 ? 'urgent' : (l.leadScore || 80) >= 85 ? 'high' : 'medium'),
-          aiNotes: mem?.aiNotes || l.notes || '',
-          idleDays: mem?.idleDays ?? Math.min(30, Math.floor((Date.now() - new Date(l.createdAt).getTime()) / (1000 * 60 * 60 * 24))),
-          icp: mem?.icp ?? (dealValue >= 20000 && (l.rating || 0) >= 4.5),
-          contactPerson,
-          contactRole,
-          domain: mem?.domain || (l.website ? l.website.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : ''),
-          customFields: mem?.customFields || {},
-          offeredServices: mem?.offeredServices,
-        };
-      });
+      return dbLeads.map(mapDbLeadToRecord);
     }
   } catch {
     // Memory fallback
@@ -1257,8 +1385,13 @@ export async function getLeads(): Promise<LeadRecord[]> {
 }
 
 export async function getLeadById(id: string): Promise<LeadRecord | null> {
-  const leads = await getLeads();
-  return leads.find((l) => l.id === id) || null;
+  try {
+    const dbLead = await withDbTimeout(db.lead.findUnique({ where: { id } }));
+    if (dbLead) return mapDbLeadToRecord(dbLead);
+  } catch {
+    // Memory fallback
+  }
+  return inMemoryLeads.find((l) => l.id === id) || null;
 }
 
 export async function findMatchingLeads(criteria: {
