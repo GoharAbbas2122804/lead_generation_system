@@ -1,6 +1,23 @@
 // lib/backend-client.ts — Bridge between Next.js Frontend and Ghost Scraper Dedicated Backend (Port 4000)
 
-import type { BusinessListing, ScraperOptions } from './scraper/types';
+import type { BusinessListing, DataSourceType, ScraperOptions } from './scraper/types';
+
+export type BackendSourceType = DataSourceType | 'tripadvisor' | 'linkedin_jobs';
+
+export const SUPPORTED_BACKEND_SOURCES: readonly BackendSourceType[] = [
+  'google',
+  'yelp',
+  'yellowpages',
+  'tripadvisor',
+  'clutch',
+  'g2',
+  'crunchbase',
+  'linkedin',
+  'apollo',
+  'indeed',
+  'zillow',
+  'linkedin_jobs',
+];
 
 const BACKEND_URL = process.env.SCRAPER_BACKEND_URL || 'http://localhost:4000';
 
@@ -93,14 +110,84 @@ export async function fetchBackendLogs(): Promise<string[]> {
   return [];
 }
 
+export interface BackendScraperOptions extends Omit<ScraperOptions, 'dataSource'> {
+  dataSource?: BackendSourceType;
+}
+
+function normalizeBackendListing(item: any, source: string, location?: string): BusinessListing {
+  const parsedRating = Number(item.rating);
+  const parsedReviews = Number(item.reviews);
+  const parsedScore = Number(item.leadScore);
+  const emails = Array.isArray(item.emails)
+    ? item.emails.filter((e: unknown): e is string => typeof e === 'string' && e.trim().length > 0)
+    : typeof item.email === 'string' && item.email.trim().length > 0
+      ? [item.email.trim()]
+      : [];
+
+  return {
+    name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : 'Unnamed Business',
+    rating: Number.isFinite(parsedRating) ? parsedRating : 0,
+    reviews: Number.isFinite(parsedReviews) ? parsedReviews : 0,
+    category: item.category || `${source.toUpperCase()} Opportunity`,
+    summary: item.summary || item.notes || '',
+    address: item.address || location || '',
+    city: item.city || location?.split(',')[0]?.trim() || '',
+    state: item.state || '',
+    country: typeof item.country === 'string' ? item.country : '',
+    phone: item.phone || '',
+    website: item.website || '',
+    emails,
+    mapsUrl: item.mapsUrl || item.yelpUrl || item.url || '',
+    tags: Array.isArray(item.tags) ? item.tags : [`${source.toUpperCase()} Lead`, 'Obscura Scraped'],
+    source: item.source || source,
+    leadScore: Number.isFinite(parsedScore) ? parsedScore : undefined,
+    isEmailVerified: Boolean(item.isEmailVerified),
+    notes: item.notes || `Discovered on backend via Obscura headless browser (${source}).`,
+    ...(item.email ? { email: item.email } : {}),
+  } as BusinessListing;
+}
+
+export async function cancelBackendJob(backendJobId: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/jobs/cancel/${encodeURIComponent(backendJobId)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Scrape aborted.', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Scrape aborted.', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 /**
  * Executes a scrape by sending the request strictly to the Ghost Scraper Backend (Port 4000).
- * Browser and scraper execution NEVER runs on the frontend/Next.js side.
+ * Prefers the async distributed queue (/api/jobs/start, /api/jobs/:id, /api/jobs/cancel/:id)
+ * for real progress and cancellation; falls back to synchronous /api/scrape only if the queue
+ * endpoint is unavailable (404/405/501).
  */
 export async function executeScrapeWithBackend(
-  options: ScraperOptions,
+  options: BackendScraperOptions,
   onProgress?: (count: number, currentItem?: string) => void
-): Promise<{ results: BusinessListing[]; executedVia: 'backend_api' }> {
+): Promise<{ results: BusinessListing[]; executedVia: 'backend_queue' | 'backend_api' }> {
   const source = options.dataSource || 'google';
 
   onProgress?.(0, `Connecting to Ghost Scraper Dedicated Backend at ${BACKEND_URL}...`);
@@ -111,7 +198,7 @@ export async function executeScrapeWithBackend(
       `Dedicated Scraper Backend on ${BACKEND_URL} is currently offline. ` +
       `Please ensure the backend server is running in "scraper_backend" (e.g., "bun run index.ts"). ` +
       `Scraping is exclusively handled on the backend via Obscura headless browser.`;
-    onProgress?.(0, `❌ ${errorMsg}`);
+    onProgress?.(0, `ERROR: ${errorMsg}`);
     throw new Error(errorMsg);
   }
 
@@ -121,64 +208,170 @@ export async function executeScrapeWithBackend(
     `Connected to Ghost Scraper Backend. Obscura Engine: ${obscuraStatus}. Dispatching [${source.toUpperCase()}] scrape brief...`
   );
 
-  try {
-    const controller = new AbortController();
-    if (options.signal) {
-      options.signal.addEventListener('abort', () => controller.abort());
-    }
+  const payload = {
+    source,
+    query: options.businessType,
+    location: options.location,
+    maxResults: options.maxResults || 20,
+    radius: options.radius,
+    targetLat: options.targetLat,
+    targetLng: options.targetLng,
+    filters: options.filters,
+  };
 
-    const response = await fetch(`${BACKEND_URL}/api/scrape`, {
+  let backendJobId: string | null = null;
+  let useLegacySyncEndpoint = false;
+
+  try {
+    const startRes = await fetch(`${BACKEND_URL}/api/jobs/start`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        source,
-        query: options.businessType,
-        location: options.location,
-        maxResults: options.maxResults || 20,
-        radius: options.radius,
-        filters: options.filters,
-      }),
+      signal: options.signal,
+      body: JSON.stringify(payload),
     });
 
-    if (!response.ok) {
-      const errData = (await response.json().catch(() => ({}))) as { error?: string; suggestion?: string };
-      const errDetails = errData.error || `Backend returned status ${response.status}`;
+    if (startRes.status === 404 || startRes.status === 405 || startRes.status === 501) {
+      useLegacySyncEndpoint = true;
+    } else if (!startRes.ok) {
+      const errData = (await startRes.json().catch(() => ({}))) as { error?: string; suggestion?: string };
+      const errDetails = errData.error || `Backend returned status ${startRes.status}`;
       const suggestion = errData.suggestion ? ` (${errData.suggestion})` : '';
       throw new Error(`${errDetails}${suggestion}`);
+    } else {
+      const startData = (await startRes.json()) as { success?: boolean; jobId?: string; job?: { id?: string } };
+      backendJobId = startData.jobId || startData.job?.id || null;
+      if (!backendJobId) {
+        useLegacySyncEndpoint = true;
+      }
+    }
+  } catch (err: any) {
+    if (options.signal?.aborted || err?.name === 'AbortError') {
+      throw err;
+    }
+    throw err;
+  }
+
+  if (backendJobId && !useLegacySyncEndpoint) {
+    const onAbort = () => {
+      void cancelBackendJob(backendJobId!);
+    };
+    options.signal?.addEventListener('abort', onAbort, { once: true });
+
+    try {
+      const maxPollDurationMs = 4 * 60 * 1000;
+      const startedAt = Date.now();
+      let lastMessage = '';
+
+      while (Date.now() - startedAt < maxPollDurationMs) {
+        if (options.signal?.aborted) {
+          await cancelBackendJob(backendJobId);
+          throw new DOMException('Scrape aborted.', 'AbortError');
+        }
+
+        const pollRes = await fetch(`${BACKEND_URL}/api/jobs/${encodeURIComponent(backendJobId)}`, {
+          method: 'GET',
+          signal: options.signal,
+          cache: 'no-store',
+        });
+
+        if (!pollRes.ok) {
+          throw new Error(`Backend job status check failed with status ${pollRes.status}`);
+        }
+
+        const pollData = (await pollRes.json()) as {
+          job?: {
+            status?: string;
+            resultsCount?: number;
+            progressMessage?: string;
+            results?: any[];
+            error?: string;
+          };
+        };
+
+        const job = pollData.job;
+        if (!job) {
+          throw new Error('Backend returned empty job status payload.');
+        }
+
+        const count = Number(job.resultsCount) || 0;
+        const message = job.progressMessage || '';
+        if (message && message !== lastMessage) {
+          lastMessage = message;
+          onProgress?.(count, message);
+        }
+
+        if (job.status === 'completed') {
+          const rawResults = Array.isArray(job.results) ? job.results : [];
+          onProgress?.(rawResults.length, `Successfully received ${rawResults.length} leads from Obscura Backend.`);
+          return {
+            results: rawResults.map((item) => normalizeBackendListing(item, source, options.location)),
+            executedVia: 'backend_queue',
+          };
+        }
+
+        if (job.status === 'cancelled') {
+          throw new DOMException(job.progressMessage || 'Job cancelled by user.', 'AbortError');
+        }
+
+        if (job.status === 'failed') {
+          throw new Error(job.error || job.progressMessage || 'Backend queue job failed.');
+        }
+
+        await sleepWithAbort(1500, options.signal);
+      }
+
+      await cancelBackendJob(backendJobId);
+      throw new Error('Backend queue job timed out waiting for completion.');
+    } catch (err: any) {
+      if (!options.signal?.aborted && err?.name !== 'AbortError') {
+        onProgress?.(0, `Backend scrape execution failed: ${err.message}`);
+      }
+      throw err;
+    } finally {
+      options.signal?.removeEventListener('abort', onAbort);
+    }
+  }
+
+  try {
+    const controller = new AbortController();
+    const forwardAbort = () => controller.abort();
+    if (options.signal) {
+      options.signal.addEventListener('abort', forwardAbort, { once: true });
     }
 
-    const data = (await response.json()) as { success: boolean; data?: any[]; count?: number };
-    const rawResults = data.data || [];
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/scrape`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
 
-    onProgress?.(rawResults.length, `Successfully received ${rawResults.length} leads from Obscura Backend.`);
+      if (!response.ok) {
+        const errData = (await response.json().catch(() => ({}))) as { error?: string; suggestion?: string };
+        const errDetails = errData.error || `Backend returned status ${response.status}`;
+        const suggestion = errData.suggestion ? ` (${errData.suggestion})` : '';
+        throw new Error(`${errDetails}${suggestion}`);
+      }
 
-    // Normalize into BusinessListing
-    const normalizedResults: BusinessListing[] = rawResults.map((item: any) => ({
-      name: item.name || 'Unnamed Business',
-      rating: Number(item.rating) || 4.5,
-      reviews: Number(item.reviews) || 10,
-      category: item.category || `${source.toUpperCase()} Opportunity`,
-      summary: item.summary || item.notes || '',
-      address: item.address || `${options.location || 'United States'}`,
-      city: item.city || options.location?.split(',')[0]?.trim() || '',
-      state: item.state || '',
-      country: 'USA',
-      phone: item.phone || '',
-      website: item.website || '',
-      email: item.email || (item.emails && item.emails[0]) || '',
-      emails: item.emails || (item.email ? [item.email] : []),
-      mapsUrl: item.mapsUrl || item.yelpUrl || '',
-      tags: item.tags || [`${source.toUpperCase()} Lead`, 'Obscura Scraped'],
-      source: item.source || source,
-      leadScore: item.leadScore || 85,
-      isEmailVerified: Boolean(item.isEmailVerified),
-      notes: item.notes || `Discovered on backend via Obscura headless browser (${source}).`,
-    }));
+      const data = (await response.json()) as { success: boolean; data?: any[]; count?: number };
+      const rawResults = Array.isArray(data.data) ? data.data : [];
 
-    return { results: normalizedResults, executedVia: 'backend_api' };
+      onProgress?.(rawResults.length, `Successfully received ${rawResults.length} leads from Obscura Backend.`);
+
+      return {
+        results: rawResults.map((item) => normalizeBackendListing(item, source, options.location)),
+        executedVia: 'backend_api',
+      };
+    } finally {
+      if (options.signal) {
+        options.signal.removeEventListener('abort', forwardAbort);
+      }
+    }
   } catch (err: any) {
-    onProgress?.(0, `Backend scrape execution failed: ${err.message}`);
+    if (!options.signal?.aborted && err?.name !== 'AbortError') {
+      onProgress?.(0, `Backend scrape execution failed: ${err.message}`);
+    }
     throw err;
   }
 }

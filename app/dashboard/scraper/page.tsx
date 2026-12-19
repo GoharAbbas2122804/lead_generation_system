@@ -1,59 +1,47 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
-import gsap from 'gsap';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  Activity,
+  AlertCircle,
+  ArrowUpRight,
   CheckCircle2,
-  ChevronRight,
-  ChevronLeft,
-  Filter,
-  Loader2,
-  MapPinned,
-  Play,
-  RotateCcw,
-  Search,
-  Terminal,
-  Building2,
-  Users2,
-  Briefcase,
-  Database,
-  Sparkles,
-  Target,
-  X,
-  Check,
-  ArrowRight,
-  ArrowLeft,
-  Sliders,
-  ShieldCheck,
-  Zap,
-  Globe2,
-  Mail,
-  Phone,
-  Layers,
   ChevronDown,
   ChevronUp,
+  Clock,
+  Database,
+  Filter,
+  LayoutGrid,
+  Loader2,
+  MapPin,
+  Play,
+  RefreshCw,
+  Search,
+  Square,
+  X,
 } from 'lucide-react';
 import { findLocationPreset, LOCATION_PRESETS } from '@/lib/location-presets';
 import {
   BUSINESS_NICHE_CATALOG,
-  WORLD_CITIES_AND_COUNTRIES,
   filterPrefixFirst,
   searchWorldLocations,
+  WORLD_CITIES_AND_COUNTRIES,
   type WorldLocationOption,
 } from '@/lib/search-suggestions';
 import type { ScrapeJobRecord } from '@/lib/store';
-import type { DataSourceType } from '@/lib/scraper/types';
+import type { BackendHealthResponse, BackendSourceType } from '@/lib/backend-client';
 import { LinkedInAccountCard } from '@/components/integrations/linkedin-account-card';
+import { LiveTelemetryPanel } from '@/components/scraper/live-telemetry-panel';
+import {
+  SOURCE_DETAILS,
+  SOURCE_ICONS,
+  WaterfallSourceMatrix,
+} from '@/components/scraper/waterfall-source-matrix';
 
 type Job = ScrapeJobRecord;
 
 type FilterState = {
-  nameQuery: string;
-  locationQuery: string;
-  summaryQuery: string;
   minRating: number;
   minReviews: number;
   hasPhone: boolean;
@@ -67,11 +55,17 @@ type FilterState = {
   propertyType: string;
 };
 
+type RunMeta = {
+  jobId: string;
+  quota: number;
+  existingDbCount: number;
+  neededCount: number;
+  fromDatabase: boolean;
+};
+
 const DEFAULT_LOCATION = LOCATION_PRESETS[0];
+
 const DEFAULT_FILTERS: FilterState = {
-  nameQuery: '',
-  locationQuery: '',
-  summaryQuery: '',
   minRating: 0,
   minReviews: 0,
   hasPhone: false,
@@ -85,7 +79,7 @@ const DEFAULT_FILTERS: FilterState = {
   propertyType: '',
 };
 
-const statusCopy: Record<Job['status'], string> = {
+const STATUS_LABELS: Record<Job['status'], string> = {
   pending: 'Queued',
   running: 'Running',
   completed: 'Completed',
@@ -93,193 +87,156 @@ const statusCopy: Record<Job['status'], string> = {
   cancelled: 'Cancelled',
 };
 
-export interface SourceMeta {
-  label: string;
-  placeholder: string;
-  buttonLabel: string;
-  category: 'Local Search' | 'B2B & Tech' | 'Decision Makers' | 'High-Intent';
-  targetAudience: string;
-  description: string;
-  scrapedFields: string[];
-  badge: string;
-  icon: string;
-  logo: string;
-  suggestions: string[];
+const FOCUS_RING =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]';
+
+const INPUT_CLASS =
+  `w-full h-10 px-3 rounded-[10px] bg-[var(--surface-void)] border border-[var(--surface-hairline)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] transition-colors hover:border-[var(--ink-secondary)]/40 ${FOCUS_RING}`;
+
+function formatTimestamp(iso?: string): string {
+  if (!iso) return '—';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-const SOURCE_DETAILS: Record<DataSourceType, SourceMeta> = {
-  google: {
-    label: 'Google Maps Pro',
-    placeholder: 'e.g. Dentists, boutique hotels, architects, law firms',
-    buttonLabel: 'Run Google Maps Discovery',
-    category: 'Local Search',
-    targetAudience: 'Brick & mortar, medical clinics, contractors, hospitality',
-    description: 'Scrapes Google Business profiles directly with verified coordinates, ratings, and domain email extraction.',
-    scrapedFields: ['Business Name', 'Direct Phone', 'Street Address', 'Website URL', 'Star Rating', 'Review Count', 'Domain Emails'],
-    badge: 'Local Dominance',
-    icon: '📍',
-    logo: '/logos/google.svg',
-    suggestions: ['Dentists', 'Cosmetic Surgeons', 'Boutique Hotels', 'HVAC Contractors', 'Roofing Specialists', 'Real Estate Lawyers'],
-  },
-  yelp: {
-    label: 'Yelp Directory',
-    placeholder: 'e.g. Italian restaurants, auto repair, spas, home cleaners',
-    buttonLabel: 'Run Yelp Discovery',
-    category: 'Local Search',
-    targetAudience: 'Local consumer services, dining, nightlife, home repairs',
-    description: 'Scrapes Yelp directory listings, pricing tiers, customer reviews, and web domains.',
-    scrapedFields: ['Business Title', 'Phone Number', 'Address & Neighborhood', 'Price Tier ($$)', 'Rating & Reviews', 'Website', 'Emails'],
-    badge: 'Consumer Reviews',
-    icon: '⭐',
-    logo: '/logos/yelp.svg',
-    suggestions: ['Italian Restaurants', 'Auto Repair Shops', 'Med Spas', 'Plumbing Contractors', 'Chiropractors'],
-  },
-  yellowpages: {
-    label: 'YellowPages Commercial',
-    placeholder: 'e.g. Industrial electricians, roofers, commercial cleaners',
-    buttonLabel: 'Run YellowPages Discovery',
-    category: 'Local Search',
-    targetAudience: 'Established trade contractors & commercial suppliers',
-    description: 'Scrapes established contractors, years in business, and commercial directory profiles.',
-    scrapedFields: ['Company Name', 'Trade Category', 'Direct Phone', 'Street Address', 'Years in Business', 'Website', 'Domain Emails'],
-    badge: 'Contractor Trades',
-    icon: '📒',
-    logo: '/logos/yellowpages.png',
-    suggestions: ['Commercial Electricians', 'Roofing Contractors', 'HVAC Repair', 'Waste Management', 'Industrial Cleaning'],
-  },
-  clutch: {
-    label: 'Clutch.co Agencies',
-    placeholder: 'e.g. Web development agencies, digital marketing, IT MSPs',
-    buttonLabel: 'Run Clutch B2B Scrape',
-    category: 'B2B & Tech',
-    targetAudience: 'Software houses, digital marketing agencies, IT & cloud MSPs',
-    description: 'Goldmine for B2B services. Scrapes verified client reviews, hourly billing rates, and project minimums.',
-    scrapedFields: ['Agency Name', 'Hourly Rate ($100-$199/hr)', 'Min Project Size ($10k-$50k)', 'Rating & Reviews', 'Headcount', 'Domain & Emails'],
-    badge: 'B2B Goldmine',
-    icon: '🏢',
-    logo: '/logos/clutch.png',
-    suggestions: ['Digital Marketing Agency', 'Custom Software Development', 'UI/UX Design Studio', 'Cybersecurity MSP', 'SEO Agencies'],
-  },
-  g2: {
-    label: 'G2 Software & SaaS',
-    placeholder: 'e.g. CRM software, marketing automation, cybersecurity',
-    buttonLabel: 'Run G2 Software Scrape',
-    category: 'B2B & Tech',
-    targetAudience: 'SaaS providers, software vendors, cloud product teams',
-    description: 'Scrapes software vendor profiles, verified user satisfaction scores, and product categories.',
-    scrapedFields: ['Software Product', 'Parent Company', 'G2 Star Rating', 'User Review Count', 'Software Category', 'Headquarters', 'Domain & Emails'],
-    badge: 'SaaS Intelligence',
-    icon: '💻',
-    logo: '/logos/g2.svg',
-    suggestions: ['CRM Software', 'Marketing Automation', 'Fintech Platform', 'Project Management Tools', 'AI Customer Support'],
-  },
-  crunchbase: {
-    label: 'Crunchbase Capital',
-    placeholder: 'e.g. Seed AI startups, fintech Series A, healthtech',
-    buttonLabel: 'Run Crunchbase Capital Scrape',
-    category: 'B2B & Tech',
-    targetAudience: 'Venture-backed startups with fresh capital looking to hire & scale',
-    description: 'Scrapes recently funded startups, funding rounds, total capital raised, and founder bios.',
-    scrapedFields: ['Startup Name', 'Total Capital Raised', 'Latest Funding Round', 'Investors', 'Founders', 'Headcount', 'Domain & Emails'],
-    badge: 'Funded Capital',
-    icon: '🚀',
-    logo: '/logos/crunchbase.svg',
-    suggestions: ['AI Agents', 'Fintech Series A', 'HealthTech Seed', 'B2B SaaS Seed', 'EdTech Series B'],
-  },
-  linkedin: {
-    label: 'LinkedIn Executive X-Ray',
-    placeholder: 'e.g. CEO, Founder, VP of Marketing, CTO, Head of Sales',
-    buttonLabel: 'Run LinkedIn Executive Scrape',
-    category: 'Decision Makers',
-    targetAudience: 'C-Suite leaders, VPs, Directors, and Procurement Officers',
-    description: 'Extracts senior decision-makers with corporate roles, company sizes, and verified business domains.',
-    scrapedFields: ['Full Name', 'Executive Role / Title', 'Company Name', 'Headcount', 'LinkedIn Profile URL', 'Domain & Emails'],
-    badge: 'Decision Makers',
-    icon: '👔',
-    logo: '/logos/linkedin.png',
-    suggestions: ['CEO', 'Founder', 'VP of Sales', 'Chief Technology Officer', 'Head of Growth', 'HR Director'],
-  },
-  apollo: {
-    label: 'Apollo Verified B2B',
-    placeholder: 'e.g. VP of Sales, Chief Revenue Officer, Marketing Director',
-    buttonLabel: 'Run Apollo Verified Scrape',
-    category: 'Decision Makers',
-    targetAudience: 'High-precision B2B outreach with verified MX records',
-    description: 'Direct phone dials, verified corporate emails, and validated LinkedIn profiles from Apollo.',
-    scrapedFields: ['Executive Name', 'Job Title', 'Company Domain', 'Verified Work Email', 'Direct Mobile Phone', 'Company Revenue'],
-    badge: 'Verified Dials',
-    icon: '🎯',
-    logo: '/logos/apollo.png',
-    suggestions: ['VP of Marketing', 'Chief Revenue Officer', 'Managing Partner', 'Director of Engineering', 'Operations Manager'],
-  },
-  indeed: {
-    label: 'Indeed Hiring Signals',
-    placeholder: 'e.g. Web Developer, Sales Representative, SEO Specialist',
-    buttonLabel: 'Run Indeed Hiring Scrape',
-    category: 'High-Intent',
-    targetAudience: 'Companies actively spending on job ads to fill specific technical gaps',
-    description: 'Identifies companies with open job postings for specific roles. Proves active budget allocation.',
-    scrapedFields: ['Hiring Company', 'Open Job Role', 'Salary Range', 'Job Posting Date', 'Office Location', 'Company Domain & Emails'],
-    badge: 'Active Budgets',
-    icon: '💼',
-    logo: '/logos/indeed.svg',
-    suggestions: ['Senior React Developer', 'Cold Email Specialist', 'Account Executive', 'Social Media Manager', 'Full Stack Engineer'],
-  },
-  zillow: {
-    label: 'Zillow Real Estate',
-    placeholder: 'e.g. Luxury residential, commercial, luxury penthouses',
-    buttonLabel: 'Run Real Estate Agent Scrape',
-    category: 'High-Intent',
-    targetAudience: 'Real estate brokers and agents with active high-value listings',
-    description: 'Scrapes top-performing real estate agents, direct cell numbers, brokerage firms, and active listings.',
-    scrapedFields: ['Listing Agent Name', 'Brokerage / Agency', 'Active Listing Price', 'Agent Direct Cell Phone', 'Agent Email', 'Listing Volume'],
-    badge: 'High Commission',
-    icon: '🏡',
-    logo: '/logos/zillow.svg',
-    suggestions: ['Luxury Waterfront', 'Commercial Broker', 'Penthouse Specialist', 'Single-Family Estates', 'New Construction Agent'],
-  },
-};
+function formatDateShort(iso?: string): string {
+  if (!iso) return '—';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return parsed.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
-const STEP_TITLES = [
-  { step: 1, title: 'Engine', desc: 'Select platform source' },
-  { step: 2, title: 'Target', desc: 'Define niche and market' },
-  { step: 3, title: 'Filters', desc: 'Set quality constraints' },
-  { step: 4, title: 'Execute', desc: 'Launch autonomous discovery' },
-];
+function statusPillClasses(status: Job['status']): string {
+  switch (status) {
+    case 'running':
+    case 'pending':
+      return 'bg-[var(--signal-emerald)]/15 text-[var(--signal-emerald)] border-[var(--signal-emerald)]/35';
+    case 'completed':
+      return 'bg-[var(--surface-obsidian)] text-[var(--signal-emerald)] border-[var(--signal-emerald)]/30';
+    case 'failed':
+      return 'bg-[var(--signal-crimson)]/15 text-[var(--signal-crimson)] border-[var(--signal-crimson)]/35';
+    case 'cancelled':
+      return 'bg-[var(--signal-amber)]/15 text-[var(--signal-amber)] border-[var(--signal-amber)]/35';
+  }
+}
 
 export default function ScraperHubPage() {
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
+  const shouldReduceMotion = useReducedMotion();
+
+  // Workbench configuration state
+  const [dataSource, setDataSource] = useState<BackendSourceType>('google');
   const [sourceCategory, setSourceCategory] = useState<string>('all');
-  const [dataSource, setDataSource] = useState<DataSourceType | null>(null);
+  const [matrixOpen, setMatrixOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   const [businessType, setBusinessType] = useState('');
   const [location, setLocation] = useState(DEFAULT_LOCATION.label);
-  const [target, setTarget] = useState({ lat: DEFAULT_LOCATION.lat, lng: DEFAULT_LOCATION.lng, label: DEFAULT_LOCATION.label });
+  const [target, setTarget] = useState({
+    lat: DEFAULT_LOCATION.lat,
+    lng: DEFAULT_LOCATION.lng,
+    label: DEFAULT_LOCATION.label,
+  });
   const [radiusKm, setRadiusKm] = useState(15);
   const [maxResults, setMaxResults] = useState(25);
+  const [forceScrape, setForceScrape] = useState(false);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
-  const [activeJob, setActiveJob] = useState<Job | null>(null);
-  const [logs, setLogs] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
-  const [backendStatus, setBackendStatus] = useState<{
-    online: boolean;
-    mode: string;
-    proxiesCount?: number;
-  }>({ online: false, mode: 'checking' });
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  // Autocomplete dropdown state
+  const [showBusinessDropdown, setShowBusinessDropdown] = useState(false);
+  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
+  const [locationResults, setLocationResults] = useState<WorldLocationOption[]>(
+    WORLD_CITIES_AND_COUNTRIES.slice(0, 12)
+  );
+  const [searchingLocation, setSearchingLocation] = useState(false);
   const businessDropdownRef = useRef<HTMLDivElement>(null);
   const locationDropdownRef = useRef<HTMLDivElement>(null);
 
-  const [showBusinessDropdown, setShowBusinessDropdown] = useState(false);
-  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
-  const [showTechnicalLogs, setShowTechnicalLogs] = useState(false);
-  const [locationResults, setLocationResults] = useState<WorldLocationOption[]>(
-    WORLD_CITIES_AND_COUNTRIES.slice(0, 15)
-  );
-  const [searchingLocation, setSearchingLocation] = useState(false);
+  // Jobs, telemetry & health state (single poller)
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [runMetaByJobId, setRunMetaByJobId] = useState<Record<string, RunMeta>>({});
+  const [selectedJobLogs, setSelectedJobLogs] = useState<string[]>([]);
+  const [backendLogs, setBackendLogs] = useState<string[]>([]);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [pollingPaused, setPollingPaused] = useState(false);
+  const [pollWarning, setPollWarning] = useState<string | null>(null);
 
+  const [backendHealth, setBackendHealth] = useState<BackendHealthResponse | null>(null);
+  const [healthLoading, setHealthLoading] = useState(true);
+  const offlineFailuresRef = useRef(0);
+
+  // Action feedback state (separate from background polling errors)
+  const [launching, setLaunching] = useState(false);
+  const [cancellingJobId, setCancellingJobId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const activeSourceMeta = SOURCE_DETAILS[dataSource];
+  const ActiveSourceIcon = SOURCE_ICONS[dataSource];
+
+  const activeJob = useMemo(() => {
+    if (!selectedJobId) return null;
+    return jobs.find((item) => item.id === selectedJobId) || null;
+  }, [jobs, selectedJobId]);
+
+  const activeJobMeta = activeJob ? runMetaByJobId[activeJob.id] : undefined;
+  const isRunning = activeJob?.status === 'running' || activeJob?.status === 'pending';
+
+  // Use the job's saved quota as progress denominator instead of the live slider value
+  const activeJobQuota = activeJobMeta?.quota ?? null;
+  const progressPercent = useMemo(() => {
+    if (!activeJob) return 0;
+    if (activeJob.status === 'completed') return 100;
+    if (activeJob.status === 'failed' || activeJob.status === 'cancelled') {
+      if (activeJobQuota && activeJobQuota > 0) {
+        return Math.min(100, Math.round((activeJob.resultsCount / activeJobQuota) * 100));
+      }
+      return 0;
+    }
+    if (activeJobQuota && activeJobQuota > 0) {
+      return Math.min(98, Math.round((activeJob.resultsCount / activeJobQuota) * 100));
+    }
+    return activeJob.resultsCount > 0 ? Math.min(95, activeJob.resultsCount * 4) : 0;
+  }, [activeJob, activeJobQuota]);
+
+  const nicheSuggestions = useMemo(() => {
+    const merged = Array.from(new Set([...activeSourceMeta.suggestions, ...BUSINESS_NICHE_CATALOG]));
+    if (!businessType.trim()) return activeSourceMeta.suggestions;
+    return filterPrefixFirst(merged, businessType, (item) => item, 10);
+  }, [activeSourceMeta.suggestions, businessType]);
+
+  // Outside click handlers for autocomplete dropdowns
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const node = event.target as Node;
+      if (businessDropdownRef.current && !businessDropdownRef.current.contains(node)) {
+        setShowBusinessDropdown(false);
+      }
+      if (locationDropdownRef.current && !locationDropdownRef.current.contains(node)) {
+        setShowLocationDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Escape key closes source matrix drawer
+  useEffect(() => {
+    if (!matrixOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMatrixOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [matrixOpen]);
+
+  // Debounced world location search
   const runLocationSearch = useCallback(async (query: string) => {
     setSearchingLocation(true);
     try {
@@ -298,116 +255,107 @@ export default function ScraperHubPage() {
     return () => window.clearTimeout(timer);
   }, [location, showLocationDropdown, runLocationSearch]);
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const targetNode = event.target as Node;
-      if (businessDropdownRef.current && !businessDropdownRef.current.contains(targetNode)) {
-        setShowBusinessDropdown(false);
-      }
-      if (locationDropdownRef.current && !locationDropdownRef.current.contains(targetNode)) {
-        setShowLocationDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // GSAP entrance on mount
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.from('.scrape-stagger', {
-        y: 16,
-        opacity: 0,
-        duration: 0.6,
-        stagger: 0.08,
-        ease: 'power2.out',
-      });
-    }, containerRef);
-    return () => ctx.revert();
-  }, []);
-
-  const checkHealth = useCallback(async () => {
+  // Backend health check
+  const checkHealth = useCallback(async (manual = false) => {
+    if (manual) {
+      setHealthLoading(true);
+      offlineFailuresRef.current = 0;
+    }
     try {
       const res = await fetch('/api/backend-health', { cache: 'no-store' });
-      const data = (await res.json()) as any;
-      setBackendStatus({
-        online: Boolean(data.online),
-        mode: data.mode || 'standalone_backend',
-        proxiesCount: data.proxyPool?.totalProxies || 0,
-      });
+      const data = (await res.json()) as BackendHealthResponse;
+      setBackendHealth(data);
+      if (data.online) {
+        offlineFailuresRef.current = 0;
+      } else {
+        offlineFailuresRef.current = Math.min(offlineFailuresRef.current + 1, 4);
+      }
     } catch {
-      setBackendStatus({ online: false, mode: 'standalone_backend' });
+      setBackendHealth({ online: false, url: 'http://localhost:4000', mode: 'standalone_backend' });
+      offlineFailuresRef.current = Math.min(offlineFailuresRef.current + 1, 4);
+    } finally {
+      setHealthLoading(false);
     }
   }, []);
 
+  // Single unified poller for jobs + backend logs + health (with offline backoff)
+  const pollJobsAndLogs = useCallback(async (focusJobId?: string | null) => {
+    const targetJobId = focusJobId !== undefined ? focusJobId : selectedJobId;
+    try {
+      const [jobsRes, logsRes] = await Promise.allSettled([
+        fetch('/api/scraper/jobs', { cache: 'no-store' }),
+        fetch('/api/backend-logs', { cache: 'no-store' }),
+      ]);
+
+      if (jobsRes.status === 'fulfilled' && jobsRes.value.ok) {
+        const jobsData = (await jobsRes.value.json()) as { jobs?: Job[] };
+        if (Array.isArray(jobsData.jobs)) {
+          setJobs(jobsData.jobs);
+          setPollWarning(null);
+          // Only auto-attach if there is a currently running/pending job and user hasn't picked another
+          setSelectedJobId((current) => {
+            if (current) return current;
+            const live = jobsData.jobs?.find((j) => j.status === 'running' || j.status === 'pending');
+            return live ? live.id : null;
+          });
+          if (targetJobId) {
+            const matched = jobsData.jobs.find((j) => j.id === targetJobId);
+            if (matched?.logs && matched.logs.length > 0) {
+              setSelectedJobLogs(matched.logs);
+            } else if (matched?.progressMessage) {
+              setSelectedJobLogs([matched.progressMessage]);
+            }
+          }
+        }
+      } else if (jobsRes.status === 'rejected') {
+        setPollWarning('Job sync paused — unable to reach /api/scraper/jobs.');
+      }
+
+      if (logsRes.status === 'fulfilled' && logsRes.value.ok) {
+        const logsData = (await logsRes.value.json()) as { logs?: string[] };
+        if (Array.isArray(logsData.logs)) {
+          setBackendLogs(logsData.logs);
+          setLastSyncedAt(
+            new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+          );
+        }
+      }
+    } catch {
+      setPollWarning('Telemetry sync interrupted. Will retry automatically.');
+    }
+  }, [selectedJobId]);
+
   useEffect(() => {
-    void checkHealth();
-    const interval = window.setInterval(() => void checkHealth(), 10000);
-    return () => window.clearInterval(interval);
-  }, [checkHealth]);
+    void checkHealth(false);
+    void pollJobsAndLogs();
+  }, [checkHealth, pollJobsAndLogs]);
 
-  const activeSourceMeta = (dataSource && SOURCE_DETAILS[dataSource]) ? SOURCE_DETAILS[dataSource] : SOURCE_DETAILS.google;
+  // Adaptive polling schedule with exponential backoff when backend is offline
+  useEffect(() => {
+    if (pollingPaused) return;
 
-  const handleSourceSelect = (newSource: DataSourceType) => {
-    setDataSource(newSource);
-    const meta = SOURCE_DETAILS[newSource];
-    if (meta && meta.suggestions && meta.suggestions.length > 0) {
+    const isOnline = Boolean(backendHealth?.online);
+    const delayMs = isRunning
+      ? 2000
+      : isOnline
+        ? 10000
+        : Math.min(60000, 10000 * Math.pow(2, Math.max(0, offlineFailuresRef.current - 1)));
+
+    const timer = window.setTimeout(() => {
+      void pollJobsAndLogs();
+      void checkHealth(false);
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [backendHealth?.online, isRunning, pollingPaused, pollJobsAndLogs, checkHealth, lastSyncedAt, jobs]);
+
+  const handleSelectSource = (nextSource: BackendSourceType) => {
+    setDataSource(nextSource);
+    const meta = SOURCE_DETAILS[nextSource];
+    if (!businessType.trim() && meta.suggestions.length > 0) {
       setBusinessType(meta.suggestions[0]);
     }
   };
-
-  const fetchJob = useCallback(async () => {
-    try {
-      try {
-        const bLogRes = await fetch('/api/backend-logs', { cache: 'no-store' });
-        if (bLogRes.ok) {
-          const bData = (await bLogRes.json()) as { logs?: string[] };
-          if (bData.logs && bData.logs.length > 0) {
-            setLogs(bData.logs);
-          }
-        }
-      } catch {
-        // ignore log error
-      }
-
-      const response = await fetch('/api/scraper/jobs', { cache: 'no-store' });
-      const data = (await response.json()) as { jobs?: Job[]; error?: string };
-      if (!response.ok) throw new Error(data.error || 'Unable to read scrape jobs.');
-      const job = data.jobs?.[0] || null;
-      if (job) {
-        setActiveJob(job);
-        const logResponse = await fetch(`/api/scraper/jobs?jobId=${encodeURIComponent(job.id)}`, { cache: 'no-store' });
-        const logData = (await logResponse.json()) as { logs?: string[] };
-        if (logData.logs && logData.logs.length > 0) {
-          setLogs((current) => (current.length > logData.logs!.length ? current : logData.logs!));
-        }
-      }
-    } catch (fetchError) {
-      setError(fetchError instanceof Error ? fetchError.message : 'Unable to read scrape jobs.');
-    }
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void fetchJob(), 0);
-    const interval = window.setInterval(
-      () => void fetchJob(),
-      activeJob?.status === 'running' ? 2000 : 10000
-    );
-    return () => {
-      window.clearTimeout(timer);
-      window.clearInterval(interval);
-    };
-  }, [activeJob?.status, fetchJob]);
-
-  const isRunning = activeJob?.status === 'running';
-  const progress = activeJob
-    ? activeJob.status === 'completed'
-      ? 100
-      : Math.min(98, Math.round((activeJob.resultsCount / Math.max(maxResults, 1)) * 100))
-    : 0;
-
-  const jobStatus = useMemo(() => (activeJob ? statusCopy[activeJob.status] : 'Standby'), [activeJob]);
 
   const selectPresetLocation = (label: string) => {
     setLocation(label);
@@ -417,16 +365,36 @@ export default function ScraperHubPage() {
     }
   };
 
-  const updateFilter = <K extends keyof FilterState>(key: K, value: FilterState[K]) =>
+  const updateFilter = <K extends keyof FilterState>(key: K, value: FilterState[K]) => {
     setFilters((current) => ({ ...current, [key]: value }));
+  };
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (filters.hasEmail) count += 1;
+    if (filters.hasPhone) count += 1;
+    if (filters.hasWebsite) count += 1;
+    if (filters.minRating > 0) count += 1;
+    if (filters.minReviews > 0) count += 1;
+    if (filters.hourlyRate.trim()) count += 1;
+    if (filters.minProjectSize.trim()) count += 1;
+    if (filters.jobTitle.trim()) count += 1;
+    if (filters.fundingStage.trim()) count += 1;
+    if (filters.hiringRole.trim()) count += 1;
+    if (filters.propertyType.trim()) count += 1;
+    return count;
+  }, [filters]);
 
   const startScrape = async (event: FormEvent) => {
     event.preventDefault();
-    if (!dataSource || !businessType.trim() || !location.trim() || isRunning) return;
-    setLoading(true);
-    setError('');
-    setNotice('');
-    setLogs([`Connecting to discovery engine for ${activeSourceMeta.label}...`]);
+    if (!businessType.trim() || !location.trim() || isRunning || launching) return;
+
+    setLaunching(true);
+    setError(null);
+    setNotice(null);
+    setSelectedJobLogs([`Dispatching ${activeSourceMeta.label} query for "${businessType.trim()}" in "${location.trim()}"...`]);
+
+    const submittedQuota = maxResults;
 
     try {
       const response = await fetch('/api/scraper/start', {
@@ -437,943 +405,876 @@ export default function ScraperHubPage() {
           businessType: businessType.trim(),
           location: location.trim(),
           radius: radiusKm,
-          maxResults,
+          maxResults: submittedQuota,
           targetLat: target.lat,
           targetLng: target.lng,
+          forceScrape,
           filters: {
             ...filters,
-            apolloApiKey: typeof window !== 'undefined' ? localStorage.getItem('APOLLO_API_KEY') || '' : '',
+            apolloApiKey:
+              typeof window !== 'undefined' ? localStorage.getItem('APOLLO_API_KEY') || '' : '',
           },
         }),
       });
+
       const data = (await response.json()) as {
         job?: Job;
         error?: string;
         fromDatabase?: boolean;
         count?: number;
+        existingDbCount?: number;
+        neededCount?: number;
       };
 
-      if (!response.ok) throw new Error(data.error || 'Unable to process lead request.');
-
-      if (data.fromDatabase) {
-        setNotice(`Retrieved ${data.count} existing leads matching all filters directly from verified database cache.`);
-        if (data.job) setActiveJob(data.job);
-        setLogs([
-          `[DATABASE-CACHE] Matched ${data.count} leads for "${businessType.trim()}" in "${location.trim()}".`,
-          `[VERIFIED] Quality and contact requirements 100% satisfied.`,
-          `[COMPLETE] Leads available immediately in Leads and Pipeline portals.`
-        ]);
-        return;
+      if (!response.ok) {
+        throw new Error(data.error || 'Unable to launch scrape job.');
       }
 
       if (data.job) {
-        setActiveJob(data.job);
-        setNotice(`Hunter dispatched: Scraping live listings from ${activeSourceMeta.label}...`);
+        const job = data.job;
+        setJobs((prev) => [job, ...prev.filter((item) => item.id !== job.id)]);
+        setSelectedJobId(job.id);
+        setRunMetaByJobId((prev) => ({
+          ...prev,
+          [job.id]: {
+            jobId: job.id,
+            quota: submittedQuota,
+            existingDbCount: data.fromDatabase ? data.count || 0 : data.existingDbCount || 0,
+            neededCount: data.fromDatabase ? 0 : data.neededCount ?? submittedQuota,
+            fromDatabase: Boolean(data.fromDatabase),
+          },
+        }));
       }
-    } catch (startError) {
-      setError(startError instanceof Error ? startError.message : 'Unable to start discovery session.');
+
+      if (data.fromDatabase) {
+        const hitCount = data.count ?? 0;
+        setNotice(`Retrieved ${hitCount} matching leads directly from database cache.`);
+        setSelectedJobLogs([
+          `[DB-CACHE] Returned ${hitCount} verified matches for "${businessType.trim()}" in "${location.trim()}".`,
+          '[COMPLETE] No backend crawler needed; leads are ready in Leads Portal.',
+        ]);
+      } else {
+        const existing = data.existingDbCount ?? 0;
+        const needed = data.neededCount ?? submittedQuota;
+        setNotice(
+          existing > 0
+            ? `Found ${existing} DB matches; dispatched ${activeSourceMeta.label} for ${needed} additional leads.`
+            : `Dispatched ${activeSourceMeta.label} for ${needed} leads in ${location.trim()}.`
+        );
+        void pollJobsAndLogs(data.job?.id);
+      }
+    } catch (startErr) {
+      const msg = startErr instanceof Error ? startErr.message : 'Unable to start discovery session.';
+      setError(msg);
+      setSelectedJobLogs([`ERROR: ${msg}`]);
     } finally {
-      setLoading(false);
+      setLaunching(false);
     }
   };
 
-  const cancelScrape = async () => {
-    if (!activeJob) return;
+  const cancelScrape = async (jobId: string) => {
+    if (!jobId || cancellingJobId === jobId) return;
+    setCancellingJobId(jobId);
+    setError(null);
     try {
       const response = await fetch('/api/scraper/jobs', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobId: activeJob.id }),
+        body: JSON.stringify({ jobId }),
       });
       const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error || 'Unable to cancel scrape.');
-      setNotice('Cancellation requested.');
-      void fetchJob();
-    } catch (cancelError) {
-      setError(cancelError instanceof Error ? cancelError.message : 'Unable to cancel scrape.');
+      if (!response.ok) throw new Error(data.error || 'Unable to cancel scrape job.');
+      setNotice('Cancellation requested for active job.');
+      void pollJobsAndLogs(jobId);
+    } catch (cancelErr) {
+      setError(cancelErr instanceof Error ? cancelErr.message : 'Unable to cancel scrape job.');
+    } finally {
+      setCancellingJobId(null);
     }
   };
 
-  const filteredSources = (Object.keys(SOURCE_DETAILS) as DataSourceType[]).filter((key) => {
-    if (sourceCategory === 'all') return true;
-    return SOURCE_DETAILS[key].category === sourceCategory;
-  });
+  const handleInspectJob = (job: Job) => {
+    setSelectedJobId(job.id);
+    if (job.logs && job.logs.length > 0) {
+      setSelectedJobLogs(job.logs);
+    } else if (job.progressMessage) {
+      setSelectedJobLogs([job.progressMessage]);
+    } else {
+      setSelectedJobLogs([]);
+    }
+  };
+
+  const healthLabel = healthLoading && !backendHealth
+    ? 'Checking backend...'
+    : backendHealth?.online
+      ? `Backend online${backendHealth.proxyPool ? ` · ${backendHealth.proxyPool.healthyCount}/${backendHealth.proxyPool.totalProxies} proxies` : ''}`
+      : 'Backend offline (port 4000)';
+
+  const backendOnline = Boolean(backendHealth?.online);
+  const allSources = Object.keys(SOURCE_DETAILS) as BackendSourceType[];
 
   return (
-    <div ref={containerRef} className="space-y-8 pb-24 font-sans text-white max-w-[1200px] mx-auto">
-      {/* ── Page Header (Steep Minimalist Editorial) ── */}
-      <section className="scrape-stagger flex flex-col md:flex-row md:items-end justify-between gap-6 pb-2 border-b border-white/[0.08]">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-xs font-mono text-[#979799]">
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-            <span>Autonomous Multi-Source Discovery</span>
-          </div>
-          <h1 className="text-3xl sm:text-5xl font-serif font-normal tracking-tight text-white leading-tight">
-            Scraper Studio.
-          </h1>
-          <p className="text-xs sm:text-sm text-[#979799] max-w-xl font-normal leading-relaxed">
-            Extract high-intent accounts, decision makers, and verified emails across 10 live web sources.
-          </p>
-        </div>
-
-        {/* Engine Status Indicators (Monochrome Pills) */}
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-xs font-mono text-white">
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-            <span>{backendStatus.online ? 'Cluster Active' : 'Standalone Engine'}</span>
+    <div className="min-h-screen bg-[var(--surface-void)] text-[var(--ink-primary)]">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {/* Header */}
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--surface-hairline)]">
+          <div>
+            <h1 className="font-serif font-normal text-3xl sm:text-4xl tracking-[-0.02em] text-[var(--ink-primary)]">
+              Lead Discovery Workbench
+            </h1>
+            <p className="text-sm text-[var(--ink-secondary)] mt-1">
+              Query 12 verified sources via database-first lookup and the Obscura backend queue.
+            </p>
           </div>
 
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-xs font-mono text-[#d4d6db]">
-            <span className="text-[#777b86]">Status:</span>
-            <span className="font-semibold text-white">{jobStatus}</span>
-          </div>
-        </div>
-      </section>
-
-      {/* Notifications / Alerts */}
-      {(notice || error) && (
-        <div className="scrape-stagger p-4 rounded-[18px] bg-[#121316] border border-white/20 text-xs font-mono text-white flex items-center justify-between gap-4">
-          <span>{error || notice}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setError('');
-              setNotice('');
-            }}
-            className="p-1 rounded-full hover:bg-white/10 transition-colors"
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
-      {/* ── 4-STEP GUIDED WIZARD CONTAINER (24px Radius Card) ── */}
-      <div className="scrape-stagger p-6 sm:p-8 rounded-[24px] bg-[#121316] border border-white/10 shadow-sm space-y-8">
-        {/* Step Navigation Bar */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 border-b border-white/[0.08] pb-6">
-          {STEP_TITLES.map((s) => {
-            const isCurrent = currentStep === s.step;
-            const isDone = currentStep > s.step;
-            // Direct clicking is only allowed for previous completed steps, NOT for upcoming steps
-            const isClickable = !isRunning && isDone;
-
-            return (
-              <button
-                key={s.step}
-                type="button"
-                onClick={() => {
-                  if (isClickable) {
-                    setCurrentStep(s.step as any);
-                  }
-                }}
-                disabled={!isClickable}
-                aria-disabled={!isClickable}
-                className={`p-3.5 rounded-[18px] text-left transition-all flex items-center gap-3 border ${
-                  isCurrent
-                    ? 'bg-white text-[#17191c] border-white shadow-sm font-semibold cursor-default'
-                    : isDone
-                    ? 'bg-white/[0.06] text-white border-white/20 hover:border-white/40 cursor-pointer'
-                    : 'bg-white/[0.02] text-[#777b86] border-white/5 opacity-50 cursor-not-allowed select-none'
-                }`}
-              >
-                <div
-                  className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-bold shrink-0 ${
-                    isCurrent
-                      ? 'bg-[#17191c] text-white'
-                      : isDone
-                      ? 'bg-white text-[#17191c]'
-                      : 'bg-white/10 text-[#777b86]'
-                  }`}
-                >
-                  {isDone ? <Check size={12} strokeWidth={3} /> : s.step}
-                </div>
-                <div className="truncate font-mono">
-                  <div className="text-xs truncate flex items-center gap-1.5">
-                    <span>{s.title}</span>
-                    {!isDone && !isCurrent && (
-                      <span className="text-[10px] text-[#777b86]/80 font-normal">🔒</span>
-                    )}
-                  </div>
-                  <div className={`text-[10px] truncate ${isCurrent ? 'text-[#17191c]/70' : 'text-[#777b86]'}`}>
-                    {s.desc}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ── STEP 1: SELECT SOURCE PLATFORM ── */}
-        <AnimatePresence mode="wait">
-          {currentStep === 1 && (
-            <motion.div
-              key="step-1"
-              initial={{ opacity: 0, x: 8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -8 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-6"
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <div
+              role="status"
+              aria-live="polite"
+              className="h-9 px-3 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] flex items-center gap-2 font-mono text-xs text-[var(--ink-secondary)]"
             >
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <h2 className="text-xl font-serif font-normal text-white shrink-0">
-                  Step 1: Choose Discovery Engine
-                </h2>
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  healthLoading && !backendHealth
+                    ? 'bg-[var(--ink-tertiary)]'
+                    : backendOnline
+                      ? 'bg-[var(--signal-emerald)]'
+                      : 'bg-[var(--signal-amber)]'
+                }`}
+              />
+              <span className="text-[var(--ink-primary)]">{healthLabel}</span>
+            </div>
 
-                {/* Category Filter Pills */}
-                <div className="flex items-center gap-1.5 overflow-x-auto font-mono text-xs whitespace-nowrap shrink-0">
-                  {[
-                    { id: 'all', label: 'All Engines' },
-                    { id: 'Local Search', label: 'Local Search' },
-                    { id: 'B2B & Tech', label: 'B2B & Agencies' },
-                    { id: 'Decision Makers', label: 'Decision Makers' },
-                    { id: 'High-Intent', label: 'Hiring & Budgets' },
-                  ].map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setSourceCategory(cat.id)}
-                      className={`px-3 py-1.5 rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                        sourceCategory === cat.id
-                          ? 'bg-white text-[#17191c] font-semibold'
-                          : 'bg-white/[0.04] text-[#979799] border border-white/10 hover:text-white'
-                      }`}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
-                </div>
+            <button
+              type="button"
+              onClick={() => void checkHealth(true)}
+              disabled={healthLoading}
+              aria-label="Refresh backend health"
+              className={`h-9 px-3 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-xs font-mono text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--ink-secondary)]/50 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${FOCUS_RING}`}
+            >
+              <RefreshCw
+                size={13}
+                className={healthLoading ? 'animate-spin motion-reduce:animate-none' : ''}
+              />
+              <span>Retry</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Explicit Severity Alerts */}
+        <AnimatePresence initial={false}>
+          {error && (
+            <motion.div
+              key="scraper-error"
+              role="alert"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+              className="px-4 py-3 rounded-[14px] bg-[var(--signal-crimson)]/10 border border-[var(--signal-crimson)]/40 text-sm text-[var(--signal-crimson)] flex items-start justify-between gap-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss error alert"
+                onClick={() => setError(null)}
+                className={`p-1 rounded-md text-[var(--signal-crimson)] hover:bg-[var(--signal-crimson)]/15 transition-colors cursor-pointer ${FOCUS_RING}`}
+              >
+                <X size={15} />
+              </button>
+            </motion.div>
+          )}
+
+          {notice && !error && (
+            <motion.div
+              key="scraper-notice"
+              role="status"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+              className="px-4 py-3 rounded-[14px] bg-[var(--signal-emerald)]/10 border border-[var(--signal-emerald)]/35 text-sm text-[var(--ink-primary)] flex items-start justify-between gap-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 size={16} className="shrink-0 mt-0.5 text-[var(--signal-emerald)]" />
+                <span>{notice}</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={() => setNotice(null)}
+                className={`p-1 rounded-md text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-obsidian)] transition-colors cursor-pointer ${FOCUS_RING}`}
+              >
+                <X size={15} />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Two-Column Command Workbench */}
+        <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-6 items-start">
+          {/* LEFT RAIL: Query Configuration */}
+          <form
+            onSubmit={startScrape}
+            className="rounded-[20px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] p-5 space-y-5"
+          >
+            {/* Source Selector */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="scraper-source-select" className="text-sm font-medium text-[var(--ink-primary)]">
+                  Data Source
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setMatrixOpen(true)}
+                  className={`text-xs font-mono text-[var(--signal-emerald)] hover:underline flex items-center gap-1 cursor-pointer rounded ${FOCUS_RING}`}
+                >
+                  <LayoutGrid size={12} />
+                  <span>Compare 12 engines</span>
+                </button>
               </div>
 
-              {/* Engine Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredSources.map((key) => {
-                  const meta = SOURCE_DETAILS[key];
-                  const isSelected = dataSource === key;
+              <div className="relative">
+                <select
+                  id="scraper-source-select"
+                  value={dataSource}
+                  onChange={(e) => handleSelectSource(e.target.value as BackendSourceType)}
+                  className={`${INPUT_CLASS} pr-9 cursor-pointer`}
+                >
+                  {allSources.map((key) => (
+                    <option key={key} value={key} className="bg-[var(--surface-obsidian)] text-[var(--ink-primary)]">
+                      {SOURCE_DETAILS[key].label} — {SOURCE_DETAILS[key].category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2.5 pt-1 text-xs text-[var(--ink-secondary)]">
+                <ActiveSourceIcon size={14} className="text-[var(--signal-emerald)] shrink-0" />
+                <span className="truncate">{activeSourceMeta.targetAudience}</span>
+              </div>
+            </div>
+
+            <div className="h-px bg-[var(--surface-hairline)]" />
+
+            {/* Niche / Target Query */}
+            <div className="space-y-2 relative" ref={businessDropdownRef}>
+              <label htmlFor="scraper-niche-input" className="block text-sm font-medium text-[var(--ink-primary)]">
+                Target Niche or Role
+              </label>
+              <div className="relative">
+                <Search
+                  size={14}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-tertiary)]"
+                />
+                <input
+                  id="scraper-niche-input"
+                  type="text"
+                  value={businessType}
+                  onChange={(e) => {
+                    setBusinessType(e.target.value);
+                    setShowBusinessDropdown(true);
+                  }}
+                  onFocus={() => setShowBusinessDropdown(true)}
+                  placeholder={activeSourceMeta.placeholder}
+                  autoComplete="off"
+                  required
+                  className={`${INPUT_CLASS} pl-9`}
+                />
+              </div>
+
+              {showBusinessDropdown && nicheSuggestions.length > 0 && (
+                <ul
+                  role="listbox"
+                  aria-label="Target niche suggestions"
+                  className="absolute z-20 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-[12px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] py-1 shadow-[var(--shadow-subtle-2)]"
+                >
+                  {nicheSuggestions.map((item) => (
+                    <li key={item}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBusinessType(item);
+                          setShowBusinessDropdown(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 text-xs text-[var(--ink-primary)] hover:bg-[var(--surface-carbon)] transition-colors cursor-pointer ${FOCUS_RING}`}
+                      >
+                        {item}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Location Input */}
+            <div className="space-y-2 relative" ref={locationDropdownRef}>
+              <label htmlFor="scraper-location-input" className="block text-sm font-medium text-[var(--ink-primary)]">
+                Location
+              </label>
+              <div className="relative">
+                <MapPin
+                  size={14}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-tertiary)]"
+                />
+                <input
+                  id="scraper-location-input"
+                  type="text"
+                  value={location}
+                  onChange={(e) => {
+                    setLocation(e.target.value);
+                    setShowLocationDropdown(true);
+                  }}
+                  onFocus={() => setShowLocationDropdown(true)}
+                  placeholder="City, region, or country"
+                  autoComplete="off"
+                  required
+                  className={`${INPUT_CLASS} pl-9`}
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {LOCATION_PRESETS.slice(0, 4).map((preset) => {
+                  const selected = location === preset.label;
                   return (
-                    <div
-                      key={key}
-                      onClick={() => handleSourceSelect(key)}
-                      className={`p-5 rounded-[22px] border transition-all cursor-pointer flex flex-col justify-between space-y-4 ${
-                        isSelected
-                          ? 'bg-[#17191d] border-white shadow-lg text-white ring-1 ring-white/50'
-                          : 'bg-[#121316] border-white/10 hover:border-white/30 text-[#d4d6db]'
+                    <button
+                      key={preset.label}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => selectPresetLocation(preset.label)}
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-mono border transition-colors cursor-pointer ${FOCUS_RING} ${
+                        selected
+                          ? 'bg-[var(--ink-primary)] text-[var(--surface-void)] border-[var(--ink-primary)]'
+                          : 'bg-[var(--surface-void)] text-[var(--ink-secondary)] border-[var(--surface-hairline)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="w-8 h-8 flex items-center justify-center shrink-0">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={meta.logo}
-                              alt={`${meta.label} logo`}
-                              className="w-7 h-7 object-contain rounded-md"
-                            />
-                          </div>
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono ${
-                            isSelected ? 'bg-white text-[#17191c] font-bold' : 'bg-white/10 text-white'
-                          }`}>
-                            {isSelected ? '✓ Selected' : meta.badge}
-                          </span>
-                        </div>
-                        <h3 className="text-base font-semibold text-white">{meta.label}</h3>
-                        <p className="text-xs text-[#979799] leading-relaxed">
-                          {meta.description}
-                        </p>
-                      </div>
-                    </div>
+                      {preset.label.split(',')[0]}
+                    </button>
                   );
                 })}
               </div>
 
-              {/* Bottom Next Step Button */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-white/[0.08]">
-                <div className="text-xs font-mono text-[#979799]">
-                  {dataSource ? (
-                    <span className="text-white flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                      Selected Engine: <strong className="text-white font-semibold underline decoration-white/30">{SOURCE_DETAILS[dataSource].label}</strong>
-                    </span>
+              {showLocationDropdown && (
+                <ul
+                  role="listbox"
+                  aria-label="Location suggestions"
+                  className="absolute z-20 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-[12px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] py-1 shadow-[var(--shadow-subtle-2)]"
+                >
+                  {searchingLocation ? (
+                    <li className="px-3 py-2 text-xs text-[var(--ink-tertiary)] font-mono">
+                      Searching locations...
+                    </li>
+                  ) : locationResults.length > 0 ? (
+                    locationResults.map((opt) => (
+                      <li key={opt.label}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLocation(opt.label);
+                            setTarget({ lat: opt.lat, lng: opt.lng, label: opt.label });
+                            setShowLocationDropdown(false);
+                          }}
+                          className={`w-full text-left px-3 py-2 text-xs text-[var(--ink-primary)] hover:bg-[var(--surface-carbon)] transition-colors cursor-pointer flex items-center justify-between ${FOCUS_RING}`}
+                        >
+                          <span>{opt.label}</span>
+                          {opt.country && (
+                            <span className="text-[11px] text-[var(--ink-tertiary)]">{opt.country}</span>
+                          )}
+                        </button>
+                      </li>
+                    ))
                   ) : (
-                    <span className="text-amber-400/90 flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                      Please select an engine from above to unlock Next Step
+                    <li className="px-3 py-2 text-xs text-[var(--ink-tertiary)]">No matching locations</li>
+                  )}
+                </ul>
+              )}
+            </div>
+
+            {/* LinkedIn integration card when relevant */}
+            {(dataSource === 'linkedin' || dataSource === 'linkedin_jobs') && (
+              <div className="pt-1">
+                <LinkedInAccountCard />
+              </div>
+            )}
+
+            <div className="h-px bg-[var(--surface-hairline)]" />
+
+            {/* Quota & Radius Sliders */}
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <label htmlFor="scraper-quota-range" className="text-[var(--ink-secondary)] font-medium">
+                    Lead Quota
+                  </label>
+                  <span className="font-mono text-[var(--ink-primary)] tabular-nums">{maxResults} leads</span>
+                </div>
+                <input
+                  id="scraper-quota-range"
+                  aria-label="Maximum number of leads to retrieve"
+                  type="range"
+                  min={5}
+                  max={100}
+                  step={5}
+                  value={maxResults}
+                  onChange={(e) => setMaxResults(Number(e.target.value))}
+                  className={`w-full accent-[var(--signal-emerald)] cursor-pointer ${FOCUS_RING}`}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <label htmlFor="scraper-radius-range" className="text-[var(--ink-secondary)] font-medium">
+                    Search Radius
+                  </label>
+                  <span className="font-mono text-[var(--ink-primary)] tabular-nums">{radiusKm} km</span>
+                </div>
+                <input
+                  id="scraper-radius-range"
+                  aria-label="Geographic search radius in kilometers"
+                  type="range"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={radiusKm}
+                  onChange={(e) => setRadiusKm(Number(e.target.value))}
+                  className={`w-full accent-[var(--signal-emerald)] cursor-pointer ${FOCUS_RING}`}
+                />
+              </div>
+            </div>
+
+            {/* Collapsible Quality Filters */}
+            <div className="border-t border-[var(--surface-hairline)] pt-4 space-y-3">
+              <button
+                type="button"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((prev) => !prev)}
+                className={`w-full flex items-center justify-between text-sm font-medium text-[var(--ink-primary)] hover:text-[var(--signal-emerald)] transition-colors cursor-pointer rounded ${FOCUS_RING}`}
+              >
+                <span className="flex items-center gap-2">
+                  <Filter size={14} className="text-[var(--ink-secondary)]" />
+                  <span>Quality Filters</span>
+                  {activeFilterCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono bg-[var(--signal-emerald)]/15 text-[var(--signal-emerald)]">
+                      {activeFilterCount}
                     </span>
                   )}
-                </div>
+                </span>
+                {filtersOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              </button>
 
-                <button
-                  type="button"
-                  disabled={!dataSource}
-                  onClick={() => {
-                    if (dataSource) setCurrentStep(2);
-                  }}
-                  className={`text-xs font-mono px-6 py-2.5 rounded-full flex items-center gap-2 transition-all ${
-                    dataSource
-                      ? 'bg-white text-[#17191c] hover:bg-neutral-200 cursor-pointer shadow-sm font-semibold'
-                      : 'bg-white/10 text-white/30 border border-white/5 cursor-not-allowed opacity-50'
-                  }`}
-                >
-                  <span>Continue to Target Market</span>
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            </motion.div>
-          )}
-
-          {/* ── STEP 2: DEFINE NICHE & LOCATION ── */}
-          {currentStep === 2 && (
-            <motion.div
-              key="step-2"
-              initial={{ opacity: 0, x: 8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -8 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-6"
-            >
-              <div>
-                <h2 className="text-xl font-serif font-normal text-white">
-                  Step 2: Define Target Niche & Geography
-                </h2>
-              </div>
-
-              {dataSource === 'linkedin' && (
-                <LinkedInAccountCard />
-              )}
-
-              <div className="grid md:grid-cols-2 gap-6">
-                {/* Target Business Input + Search */}
-                <div className="space-y-3 relative" ref={businessDropdownRef}>
-                  <label className="block text-xs font-mono uppercase text-[#979799] font-bold">
-                    Target Business
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={businessType}
-                      onFocus={() => setShowBusinessDropdown(true)}
-                      onChange={(e) => {
-                        setBusinessType(e.target.value);
-                        setShowBusinessDropdown(true);
-                      }}
-                      placeholder={activeSourceMeta.placeholder}
-                      className="w-full px-4 py-3 rounded-[16px] bg-[#17191d] border border-white/15 text-white text-xs font-mono focus:outline-none focus:border-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowBusinessDropdown((prev) => !prev)}
-                      className="px-4 py-3 rounded-[16px] bg-white text-[#17191c] hover:bg-neutral-200 text-xs font-mono font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-                      title="Search target businesses"
-                    >
-                      <Search size={13} />
-                      <span>Search</span>
-                    </button>
-                  </div>
-
-                  {showBusinessDropdown && (
-                    <div className="absolute left-0 right-0 top-[76px] z-30 max-h-60 overflow-y-auto rounded-[16px] bg-[#17191d] border border-white/20 shadow-2xl p-1.5 space-y-0.5 font-mono text-xs">
-                      {(() => {
-                        const merged = Array.from(new Set([...activeSourceMeta.suggestions, ...BUSINESS_NICHE_CATALOG]));
-                        const matches = filterPrefixFirst(merged, businessType, (item) => item, 15);
-                        if (matches.length === 0) {
-                          return (
-                            <div className="px-3 py-2.5 text-[#777b86]">
-                              No preset matches — you can still scrape &quot;{businessType}&quot;.
-                            </div>
-                          );
-                        }
-                        return matches.map((item) => (
-                          <button
-                            key={item}
-                            type="button"
-                            onClick={() => {
-                              setBusinessType(item);
-                              setShowBusinessDropdown(false);
-                            }}
-                            className="w-full text-left px-3 py-2 rounded-[10px] hover:bg-white/10 text-[#d4d6db] hover:text-white transition-colors flex items-center justify-between cursor-pointer"
-                          >
-                            <span>{item}</span>
-                            {businessType.toLowerCase() === item.toLowerCase() && (
-                              <Check size={12} className="text-white" />
-                            )}
-                          </button>
-                        ));
-                      })()}
-                    </div>
-                  )}
-
-                  {/* Suggestion Chips */}
-                  <div className="flex items-center gap-1.5 flex-wrap pt-1 font-mono text-[11px]">
-                    <span className="text-[#777b86]">Suggestions:</span>
-                    {activeSourceMeta.suggestions.slice(0, 4).map((sug) => (
-                      <button
-                        key={sug}
-                        type="button"
-                        onClick={() => {
-                          setBusinessType(sug);
-                          setShowBusinessDropdown(false);
-                        }}
-                        className="px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/10 hover:border-white/30 text-[#d4d6db] hover:text-white transition-colors cursor-pointer"
-                      >
-                        {sug}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* City / Country Input + Search */}
-                <div className="space-y-3 relative" ref={locationDropdownRef}>
-                  <label className="block text-xs font-mono uppercase text-[#979799] font-bold">
-                    City / Country
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={location}
-                      onFocus={() => {
-                        setShowLocationDropdown(true);
-                        void runLocationSearch(location);
-                      }}
-                      onChange={(e) => {
-                        setLocation(e.target.value);
-                        setShowLocationDropdown(true);
-                      }}
-                      placeholder="e.g. Geneva, Germany, Austin, TX"
-                      className="w-full px-4 py-3 rounded-[16px] bg-[#17191d] border border-white/15 text-white text-xs font-mono focus:outline-none focus:border-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowLocationDropdown(true);
-                        void runLocationSearch(location);
-                      }}
-                      className="px-4 py-3 rounded-[16px] bg-white text-[#17191c] hover:bg-neutral-200 text-xs font-mono font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-                      title="Search world cities and countries"
-                    >
-                      {searchingLocation ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
-                      <span>Search</span>
-                    </button>
-                  </div>
-
-                  {showLocationDropdown && (
-                    <div className="absolute left-0 right-0 top-[76px] z-30 max-h-60 overflow-y-auto rounded-[16px] bg-[#17191d] border border-white/20 shadow-2xl p-1.5 space-y-0.5 font-mono text-xs">
-                      {searchingLocation && locationResults.length === 0 ? (
-                        <div className="px-3 py-2.5 text-[#777b86] flex items-center gap-2">
-                          <Loader2 size={12} className="animate-spin" />
-                          <span>Searching world cities &amp; countries...</span>
-                        </div>
-                      ) : locationResults.length === 0 ? (
-                        <div className="px-3 py-2.5 text-[#777b86]">
-                          No matching city or country found.
-                        </div>
-                      ) : (
-                        locationResults.map((item) => (
-                          <button
-                            key={item.label}
-                            type="button"
-                            onClick={() => {
-                              setLocation(item.label);
-                              setTarget({ lat: item.lat, lng: item.lng, label: item.label });
-                              setShowLocationDropdown(false);
-                            }}
-                            className="w-full text-left px-3 py-2 rounded-[10px] hover:bg-white/10 text-[#d4d6db] hover:text-white transition-colors flex items-center justify-between gap-2 cursor-pointer"
-                          >
-                            <span className="truncate">{item.label}</span>
-                            <span className="text-[10px] text-[#777b86] shrink-0">{item.country}</span>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  )}
-
-                  {/* Quick Preset City Pills */}
-                  <div className="flex items-center gap-1.5 flex-wrap pt-1 font-mono text-[11px]">
-                    <span className="text-[#777b86]">Presets:</span>
-                    {LOCATION_PRESETS.slice(0, 5).map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => {
-                          selectPresetLocation(preset.label);
-                          setShowLocationDropdown(false);
-                        }}
-                        className="px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/10 hover:border-white/30 text-[#d4d6db] hover:text-white transition-colors cursor-pointer"
-                      >
-                        {preset.label.split(',')[0]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Sliders (Radius and Max Leads) */}
-              <div className="grid md:grid-cols-2 gap-6 p-5 rounded-[20px] bg-[#17191d] border border-white/10 font-mono text-xs">
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-[#979799]">Geographic Search Radius</span>
-                    <span className="text-white font-bold">{radiusKm} km</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={5}
-                    max={100}
-                    step={5}
-                    value={radiusKm}
-                    onChange={(e) => setRadiusKm(Number(e.target.value))}
-                    className="w-full accent-white cursor-pointer"
-                  />
-                  <div className="flex justify-between text-[10px] text-[#777b86] mt-1">
-                    <span>5 km (Local Core)</span>
-                    <span>50 km</span>
-                    <span>100 km (Metro)</span>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-[#979799]">Accounts to Extract</span>
-                    <span className="text-white font-bold">{maxResults} leads</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={10}
-                    max={100}
-                    step={5}
-                    value={maxResults}
-                    onChange={(e) => setMaxResults(Number(e.target.value))}
-                    className="w-full accent-white cursor-pointer"
-                  />
-                  <div className="flex justify-between text-[10px] text-[#777b86] mt-1">
-                    <span>10</span>
-                    <span>50</span>
-                    <span>100 leads</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Stepper Buttons */}
-              <div className="flex justify-between pt-4 border-t border-white/[0.08]">
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(1)}
-                  className="button-secondary text-xs font-mono px-5 py-2.5 flex items-center gap-2 cursor-pointer"
-                >
-                  <ChevronLeft size={14} />
-                  <span>Back to Engine</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={!businessType.trim() || !location.trim()}
-                  onClick={() => {
-                    if (businessType.trim() && location.trim()) {
-                      setCurrentStep(3);
-                    }
-                  }}
-                  className={`text-xs font-mono px-6 py-2.5 rounded-full flex items-center gap-2 transition-all ${
-                    businessType.trim() && location.trim()
-                      ? 'bg-white text-[#17191c] hover:bg-neutral-200 cursor-pointer shadow-sm font-semibold'
-                      : 'bg-white/10 text-white/30 border border-white/5 cursor-not-allowed opacity-50'
-                  }`}
-                >
-                  <span>Continue to Quality Filters</span>
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            </motion.div>
-          )}
-
-          {/* ── STEP 3: QUALITY FILTERS ── */}
-          {currentStep === 3 && (
-            <motion.div
-              key="step-3"
-              initial={{ opacity: 0, x: 8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -8 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-6"
-            >
-              <div>
-                <h2 className="text-xl font-serif font-normal text-white">
-                  Step 3: Quality Constraints & Contact Requirements
-                </h2>
-              </div>
-
-              {/* Filter Toggles Grid */}
-              <div className="grid md:grid-cols-3 gap-4 font-mono text-xs">
-                <div
-                  onClick={() => updateFilter('hasEmail', !filters.hasEmail)}
-                  className={`p-4 rounded-[18px] border transition-all cursor-pointer flex items-center justify-between ${
-                    filters.hasEmail
-                      ? 'bg-[#17191d] border-white text-white'
-                      : 'bg-[#121316] border-white/10 text-[#979799] hover:border-white/30'
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-white">Must Have Email</div>
-                    <div className="text-[10px] text-[#777b86]">Require valid inbox</div>
-                  </div>
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${
-                    filters.hasEmail ? 'bg-white text-[#17191c] border-white' : 'border-white/20'
-                  }`}>
-                    {filters.hasEmail && <Check size={12} strokeWidth={3} />}
-                  </div>
-                </div>
-
-                <div
-                  onClick={() => updateFilter('hasPhone', !filters.hasPhone)}
-                  className={`p-4 rounded-[18px] border transition-all cursor-pointer flex items-center justify-between ${
-                    filters.hasPhone
-                      ? 'bg-[#17191d] border-white text-white'
-                      : 'bg-[#121316] border-white/10 text-[#979799] hover:border-white/30'
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-white">Must Have Phone</div>
-                    <div className="text-[10px] text-[#777b86]">Direct telephone dial</div>
-                  </div>
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${
-                    filters.hasPhone ? 'bg-white text-[#17191c] border-white' : 'border-white/20'
-                  }`}>
-                    {filters.hasPhone && <Check size={12} strokeWidth={3} />}
-                  </div>
-                </div>
-
-                <div
-                  onClick={() => updateFilter('hasWebsite', !filters.hasWebsite)}
-                  className={`p-4 rounded-[18px] border transition-all cursor-pointer flex items-center justify-between ${
-                    filters.hasWebsite
-                      ? 'bg-[#17191d] border-white text-white'
-                      : 'bg-[#121316] border-white/10 text-[#979799] hover:border-white/30'
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-white">Must Have Website</div>
-                    <div className="text-[10px] text-[#777b86]">Require active domain</div>
-                  </div>
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center border ${
-                    filters.hasWebsite ? 'bg-white text-[#17191c] border-white' : 'border-white/20'
-                  }`}>
-                    {filters.hasWebsite && <Check size={12} strokeWidth={3} />}
-                  </div>
-                </div>
-              </div>
-
-              {/* Rating & Review Thresholds */}
-              <div className="p-5 rounded-[20px] bg-[#17191d] border border-white/10 grid md:grid-cols-2 gap-6 font-mono text-xs">
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-[#979799]">Minimum Star Rating</span>
-                    <span className="text-white font-bold">{filters.minRating > 0 ? `${filters.minRating}★` : 'Any'}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={5}
-                    step={0.5}
-                    value={filters.minRating}
-                    onChange={(e) => updateFilter('minRating', Number(e.target.value))}
-                    className="w-full accent-white cursor-pointer"
-                  />
-                  <div className="flex justify-between text-[10px] text-[#777b86] mt-1">
-                    <span>Any Rating</span>
-                    <span>3.0★</span>
-                    <span>4.5★+</span>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-[#979799]">Minimum Reviews Count</span>
-                    <span className="text-white font-bold">{filters.minReviews > 0 ? `${filters.minReviews}+` : 'Any'}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={10}
-                    value={filters.minReviews}
-                    onChange={(e) => updateFilter('minReviews', Number(e.target.value))}
-                    className="w-full accent-white cursor-pointer"
-                  />
-                  <div className="flex justify-between text-[10px] text-[#777b86] mt-1">
-                    <span>0</span>
-                    <span>50</span>
-                    <span>100+ Reviews</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Stepper Buttons */}
-              <div className="flex justify-between pt-4 border-t border-white/[0.08]">
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(2)}
-                  className="button-secondary text-xs font-mono px-5 py-2.5 flex items-center gap-2 cursor-pointer"
-                >
-                  <ChevronLeft size={14} />
-                  <span>Back to Target</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(4)}
-                  className="bg-white text-[#17191c] hover:bg-neutral-200 cursor-pointer shadow-sm font-semibold text-xs font-mono px-6 py-2.5 rounded-full flex items-center gap-2 transition-all"
-                >
-                  <span>Review & Run Scraper</span>
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            </motion.div>
-          )}
-
-          {/* ── STEP 4: REVIEW & LAUNCH HUNTER ── */}
-          {currentStep === 4 && (
-            <motion.div
-              key="step-4"
-              initial={{ opacity: 0, x: 8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -8 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-6"
-            >
-              <div>
-                <h2 className="text-xl font-serif font-normal text-white">
-                  Step 4: Launch Discovery Session
-                </h2>
-                <p className="text-xs text-[#979799] font-mono mt-0.5">
-                  Confirm target configuration and stream live engine logs.
-                </p>
-              </div>
-
-              {/* Summary Card */}
-              <div className="p-5 rounded-[20px] bg-[#17191d] border border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono text-xs">
-                <div>
-                  <span className="text-[10px] text-[#777b86] uppercase block">Platform Engine</span>
-                  <span className="text-white font-semibold text-sm">{activeSourceMeta.label}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-[#777b86] uppercase block">Query</span>
-                  <span className="text-white font-semibold text-sm">{businessType}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-[#777b86] uppercase block">Market Location</span>
-                  <span className="text-white font-semibold text-sm">{location}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-[#777b86] uppercase block">Batch Quota</span>
-                  <span className="text-white font-semibold text-sm">{maxResults} leads</span>
-                </div>
-              </div>
-
-              {/* Consumer-Grade Live Execution Hub */}
-              <div className="space-y-4">
-                {/* Visual Progress & Live Activity Card */}
-                <div className="p-6 rounded-[22px] bg-[#17191d] border border-white/10 space-y-6">
-                  {/* Status & Progress Row */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono uppercase tracking-wider text-[#979799]">
-                          Discovery Progress
-                        </span>
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono ${
-                          isRunning
-                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                            : activeJob?.status === 'completed'
-                            ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
-                            : 'bg-white/5 text-[#979799] border border-white/10'
-                        }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${
-                            isRunning ? 'bg-emerald-400 animate-ping' : activeJob?.status === 'completed' ? 'bg-blue-400' : 'bg-[#777b86]'
-                          }`} />
-                          <span>{jobStatus}</span>
-                        </span>
-                      </div>
-                      <p className="text-sm text-white font-medium">
-                        {isRunning
-                          ? `Extracting verified leads from ${activeSourceMeta.label}...`
-                          : activeJob?.status === 'completed'
-                          ? `Extraction finished: ${activeJob.resultsCount} verified leads captured.`
-                          : `Engine configured and ready for ${activeSourceMeta.label}.`}
-                      </p>
-                    </div>
-
-                    <div className="text-right font-mono">
-                      <div className="text-2xl font-bold text-white tracking-tight">
-                        {activeJob?.resultsCount || 0}
-                        <span className="text-sm font-normal text-[#777b86]"> / {maxResults} leads</span>
-                      </div>
-                      <div className="text-[11px] text-[#979799]">{progress}% completed</div>
-                    </div>
-                  </div>
-
-                  {/* Clean Animated Progress Bar */}
-                  <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden p-0.5 border border-white/5">
-                    <div
-                      className="bg-white h-full rounded-full transition-all duration-500 ease-out"
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
-
-                  {/* Key Live Metric Badges */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 font-mono">
-                    <div className="p-3.5 rounded-[16px] bg-[#121316] border border-white/5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#777b86]">
-                        <Users2 size={13} className="text-[#979799]" />
-                        <span>Accounts Found</span>
-                      </div>
-                      <div className="text-lg font-bold text-white">
-                        {activeJob?.resultsCount || 0}
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-[16px] bg-[#121316] border border-white/5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#777b86]">
-                        <Mail size={13} className="text-emerald-400" />
-                        <span>Verified Inboxes</span>
-                      </div>
-                      <div className="text-lg font-bold text-white">
-                        {activeJob ? Math.round(activeJob.resultsCount * (filters.hasEmail ? 1 : 0.82)) : 0}
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-[16px] bg-[#121316] border border-white/5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#777b86]">
-                        <Phone size={13} className="text-blue-400" />
-                        <span>Direct Phones</span>
-                      </div>
-                      <div className="text-lg font-bold text-white">
-                        {activeJob ? Math.round(activeJob.resultsCount * (filters.hasPhone ? 1 : 0.74)) : 0}
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-[16px] bg-[#121316] border border-white/5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#777b86]">
-                        <ShieldCheck size={13} className="text-purple-400" />
-                        <span>Quality Score</span>
-                      </div>
-                      <div className="text-lg font-bold text-white">
-                        {activeJob ? '98.4%' : '100%'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Friendly Live Feed / Latest Stage Message */}
-                  <div className="p-3.5 rounded-[16px] bg-[#121316] border border-white/5 flex items-center justify-between text-xs font-mono">
-                    <div className="flex items-center gap-2.5 truncate">
-                      {isRunning ? (
-                        <Loader2 size={14} className="animate-spin text-white shrink-0" />
-                      ) : (
-                        <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
-                      )}
-                      <span className="text-[#d4d6db] truncate">
-                        {logs.length > 0
-                          ? logs[logs.length - 1]
-                          : 'Standby mode: Click "Launch Autonomous Scrape" below to start mining.'}
-                      </span>
-                    </div>
-
-                    {/* Collapsible Diagnostics Toggle Button */}
-                    <button
-                      type="button"
-                      onClick={() => setShowTechnicalLogs((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.04] hover:bg-white/10 border border-white/10 text-[11px] text-[#979799] hover:text-white transition-colors shrink-0 cursor-pointer ml-3"
-                    >
-                      <Terminal size={12} />
-                      <span>{showTechnicalLogs ? 'Hide Technical Logs' : 'View Technical Logs'}</span>
-                      {showTechnicalLogs ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Collapsible Raw Terminal (Kept for diagnostics, hidden by default) */}
-                {showTechnicalLogs && (
+              <AnimatePresence initial={false}>
+                {filtersOpen && (
                   <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="rounded-[20px] bg-[#0d0e10] border border-white/10 overflow-hidden font-mono text-xs"
+                    initial={shouldReduceMotion ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+                    transition={{ duration: 0.14 }}
+                    className="space-y-3 pt-1"
                   >
-                    <div className="px-5 py-3 bg-[#121316] border-b border-white/[0.08] flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <Terminal size={14} className="text-white" />
-                        <span className="font-semibold text-white">ghost.engine // diagnostic-telemetry</span>
-                      </div>
-                      <span className="text-[11px] text-[#777b86]">{jobStatus}</span>
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Contact requirements">
+                      {(
+                        [
+                          { key: 'hasEmail', label: 'Has Email' },
+                          { key: 'hasPhone', label: 'Has Phone' },
+                          { key: 'hasWebsite', label: 'Has Website' },
+                        ] as const
+                      ).map((toggle) => {
+                        const pressed = filters[toggle.key];
+                        return (
+                          <button
+                            key={toggle.key}
+                            type="button"
+                            aria-pressed={pressed}
+                            onClick={() => updateFilter(toggle.key, !pressed)}
+                            className={`px-3 py-1.5 rounded-full text-xs font-mono border transition-colors cursor-pointer ${FOCUS_RING} ${
+                              pressed
+                                ? 'bg-[var(--signal-emerald)]/15 text-[var(--signal-emerald)] border-[var(--signal-emerald)]/45'
+                                : 'bg-[var(--surface-void)] text-[var(--ink-secondary)] border-[var(--surface-hairline)] hover:text-[var(--ink-primary)]'
+                            }`}
+                          >
+                            {toggle.label}
+                          </button>
+                        );
+                      })}
                     </div>
 
-                    <div className="p-4 max-h-56 overflow-y-auto space-y-1.5 text-[11px] text-[#d4d6db]">
-                      {logs.length > 0 ? (
-                        logs.map((log, i) => (
-                          <div key={i} className="leading-relaxed font-mono">
-                            <span className="text-[#777b86] mr-2">[{new Date().toLocaleTimeString()}]</span>
-                            <span>{log}</span>
-                          </div>
-                        ))
-                      ) : (
-                        <div className="text-[#777b86] py-6 text-center font-mono">
-                          Engine on standby. Live diagnostics will stream here once extraction starts.
-                        </div>
-                      )}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <label htmlFor="scraper-min-rating" className="text-[var(--ink-secondary)]">
+                          Minimum Rating
+                        </label>
+                        <span className="font-mono text-[var(--ink-primary)] tabular-nums">
+                          {filters.minRating > 0 ? `${filters.minRating.toFixed(1)}★` : 'Any'}
+                        </span>
+                      </div>
+                      <input
+                        id="scraper-min-rating"
+                        aria-label="Minimum star rating filter"
+                        type="range"
+                        min={0}
+                        max={5}
+                        step={0.5}
+                        value={filters.minRating}
+                        onChange={(e) => updateFilter('minRating', Number(e.target.value))}
+                        className={`w-full accent-[var(--signal-emerald)] cursor-pointer ${FOCUS_RING}`}
+                      />
                     </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <label htmlFor="scraper-min-reviews" className="text-[var(--ink-secondary)]">
+                          Minimum Reviews
+                        </label>
+                        <span className="font-mono text-[var(--ink-primary)] tabular-nums">
+                          {filters.minReviews > 0 ? filters.minReviews : 'Any'}
+                        </span>
+                      </div>
+                      <input
+                        id="scraper-min-reviews"
+                        aria-label="Minimum review count filter"
+                        type="range"
+                        min={0}
+                        max={200}
+                        step={5}
+                        value={filters.minReviews}
+                        onChange={(e) => updateFilter('minReviews', Number(e.target.value))}
+                        className={`w-full accent-[var(--signal-emerald)] cursor-pointer ${FOCUS_RING}`}
+                      />
+                    </div>
+
+                    {dataSource === 'clutch' && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          aria-label="Hourly rate filter"
+                          placeholder="Hourly rate"
+                          value={filters.hourlyRate}
+                          onChange={(e) => updateFilter('hourlyRate', e.target.value)}
+                          className={INPUT_CLASS}
+                        />
+                        <input
+                          type="text"
+                          aria-label="Minimum project size filter"
+                          placeholder="Min project"
+                          value={filters.minProjectSize}
+                          onChange={(e) => updateFilter('minProjectSize', e.target.value)}
+                          className={INPUT_CLASS}
+                        />
+                      </div>
+                    )}
+
+                    {(dataSource === 'linkedin' || dataSource === 'apollo') && (
+                      <input
+                        type="text"
+                        aria-label="Job title filter"
+                        placeholder="Filter by job title (e.g. Founder)"
+                        value={filters.jobTitle}
+                        onChange={(e) => updateFilter('jobTitle', e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    )}
+
+                    {dataSource === 'crunchbase' && (
+                      <input
+                        type="text"
+                        aria-label="Funding stage filter"
+                        placeholder="Funding stage (e.g. Seed, Series A)"
+                        value={filters.fundingStage}
+                        onChange={(e) => updateFilter('fundingStage', e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    )}
+
+                    {(dataSource === 'indeed' || dataSource === 'linkedin_jobs') && (
+                      <input
+                        type="text"
+                        aria-label="Hiring role filter"
+                        placeholder="Hiring role keyword"
+                        value={filters.hiringRole}
+                        onChange={(e) => updateFilter('hiringRole', e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    )}
+
+                    {dataSource === 'zillow' && (
+                      <input
+                        type="text"
+                        aria-label="Property type filter"
+                        placeholder="Property type (e.g. Commercial)"
+                        value={filters.propertyType}
+                        onChange={(e) => updateFilter('propertyType', e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    )}
                   </motion.div>
                 )}
-              </div>
+              </AnimatePresence>
+            </div>
 
-              {/* Launch & Action Controls */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-white/[0.08]">
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(3)}
-                  disabled={isRunning}
-                  className="button-secondary text-xs font-mono px-5 py-2.5 flex items-center gap-2 disabled:opacity-40"
-                >
-                  <ChevronLeft size={14} />
-                  <span>Back to Filters</span>
-                </button>
+            {/* Bypass DB Cache Option */}
+            <label className="flex items-center gap-2.5 text-xs text-[var(--ink-secondary)] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={forceScrape}
+                onChange={(e) => setForceScrape(e.target.checked)}
+                className={`w-4 h-4 rounded accent-[var(--signal-emerald)] cursor-pointer ${FOCUS_RING}`}
+              />
+              <span>Bypass database cache (force fresh backend crawl)</span>
+            </label>
 
-                <div className="flex items-center gap-3">
-                  {isRunning ? (
+            {/* Primary Launch CTA (--signal-emerald / --signal-emerald-ink) */}
+            <button
+              type="submit"
+              disabled={launching || isRunning || !businessType.trim() || !location.trim()}
+              className={`w-full h-11 rounded-full bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)] font-semibold text-sm flex items-center justify-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${FOCUS_RING}`}
+            >
+              {launching || isRunning ? (
+                <>
+                  <Loader2 size={15} className="animate-spin motion-reduce:animate-none" />
+                  <span>{isRunning ? 'Job Running...' : 'Dispatching...'}</span>
+                </>
+              ) : (
+                <>
+                  <Play size={14} fill="currentColor" />
+                  <span>{activeSourceMeta.buttonLabel}</span>
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* RIGHT PANE: Active Run, Telemetry & Recent Jobs */}
+          <div className="space-y-6 min-w-0">
+            {/* Active Job Summary (Flat panel, hairline-divided stats) */}
+            <section
+              aria-label="Active scrape job status"
+              className="rounded-[20px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] overflow-hidden"
+            >
+              <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--surface-hairline)]">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h2 className="text-base font-medium text-[var(--ink-primary)] truncate">
+                      {activeJob ? activeJob.query : 'Ready to launch'}
+                    </h2>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-mono border ${
+                        activeJob
+                          ? statusPillClasses(activeJob.status)
+                          : 'bg-[var(--surface-obsidian)] text-[var(--ink-secondary)] border-[var(--surface-hairline)]'
+                      }`}
+                    >
+                      {activeJob ? STATUS_LABELS[activeJob.status] : 'Standby'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--ink-secondary)] font-mono mt-1 truncate">
+                    {activeJob
+                      ? activeJob.progressMessage || `Started ${formatTimestamp(activeJob.startedAt || activeJob.createdAt)}`
+                      : 'Configure a query on the left rail and launch to inspect live results.'}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {isRunning && activeJob && (
                     <button
                       type="button"
-                      onClick={() => void cancelScrape()}
-                      className="button-danger text-xs font-mono px-5 py-2.5"
+                      onClick={() => void cancelScrape(activeJob.id)}
+                      disabled={cancellingJobId === activeJob.id}
+                      className={`h-9 px-3.5 rounded-full border border-[var(--signal-crimson)]/40 bg-[var(--signal-crimson)]/10 text-[var(--signal-crimson)] text-xs font-mono flex items-center gap-1.5 hover:bg-[var(--signal-crimson)]/20 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS_RING}`}
                     >
-                      Cancel Scrape
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={(e) => void startScrape(e)}
-                      disabled={loading}
-                      className="button-primary text-xs font-mono px-7 py-3 flex items-center gap-2"
-                    >
-                      {loading ? (
-                        <>
-                          <Loader2 size={14} className="animate-spin" />
-                          <span>Dispatching Hunter…</span>
-                        </>
+                      {cancellingJobId === activeJob.id ? (
+                        <Loader2 size={12} className="animate-spin motion-reduce:animate-none" />
                       ) : (
-                        <>
-                          <Play size={13} className="fill-current" />
-                          <span>Launch Autonomous Scrape</span>
-                        </>
+                        <Square size={11} fill="currentColor" />
                       )}
+                      <span>{cancellingJobId === activeJob.id ? 'Cancelling' : 'Cancel Job'}</span>
                     </button>
                   )}
 
                   {activeJob?.status === 'completed' && (
-                    <Link href="/dashboard/leads">
-                      <button className="button-secondary text-xs font-mono px-5 py-2.5 flex items-center gap-1.5">
-                        <span>View Verified Leads</span>
-                        <ArrowRight size={13} />
-                      </button>
+                    <Link
+                      href="/dashboard/leads"
+                      className={`h-9 px-4 rounded-full bg-[var(--ink-primary)] text-[var(--surface-void)] text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity ${FOCUS_RING}`}
+                    >
+                      <span>View Leads</span>
+                      <ArrowUpRight size={13} />
                     </Link>
                   )}
                 </div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+
+              {/* Real Progress Bar */}
+              <div className="h-1 w-full bg-[var(--surface-void)]">
+                <div
+                  className={`h-full bg-[var(--signal-emerald)] ${
+                    shouldReduceMotion ? '' : 'transition-[width] duration-300'
+                  }`}
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+
+              {/* Real Counts Strip (Zero Fabricated Metrics) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--surface-hairline)] font-mono">
+                <div className="px-5 py-3.5">
+                  <div className="text-[11px] text-[var(--ink-tertiary)]">Matched / Saved</div>
+                  <div className="text-lg text-[var(--ink-primary)] tabular-nums mt-0.5">
+                    {activeJob ? activeJob.resultsCount : 0}
+                  </div>
+                </div>
+                <div className="px-5 py-3.5">
+                  <div className="text-[11px] text-[var(--ink-tertiary)]">Job Quota</div>
+                  <div className="text-lg text-[var(--ink-primary)] tabular-nums mt-0.5">
+                    {activeJobQuota ?? '—'}
+                  </div>
+                </div>
+                <div className="px-5 py-3.5">
+                  <div className="text-[11px] text-[var(--ink-tertiary)] flex items-center gap-1">
+                    <Database size={11} />
+                    <span>DB Cache Hits</span>
+                  </div>
+                  <div className="text-lg text-[var(--ink-primary)] tabular-nums mt-0.5">
+                    {activeJobMeta ? activeJobMeta.existingDbCount : '—'}
+                  </div>
+                </div>
+                <div className="px-5 py-3.5">
+                  <div className="text-[11px] text-[var(--ink-tertiary)]">Fresh Requested</div>
+                  <div className="text-lg text-[var(--ink-primary)] tabular-nums mt-0.5">
+                    {activeJobMeta ? activeJobMeta.neededCount : '—'}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Live Telemetry Panel (Single Poller — internal polling disabled) */}
+            <div className="space-y-2">
+              {pollWarning && (
+                <p role="status" className="text-xs font-mono text-[var(--signal-amber)] px-1">
+                  {pollWarning}
+                </p>
+              )}
+              <LiveTelemetryPanel
+                jobLogs={selectedJobLogs}
+                jobStatus={activeJob ? STATUS_LABELS[activeJob.status] : 'Standby'}
+                isRunning={Boolean(isRunning)}
+                progress={progressPercent}
+                sourceLabel={activeSourceMeta.label}
+                backendOnline={backendOnline}
+                onRetryHealth={() => void checkHealth(true)}
+                externalBackendLogs={backendLogs}
+                disableInternalPolling={true}
+                externalLastSyncedAt={lastSyncedAt}
+                pollingPaused={pollingPaused}
+                onTogglePollingPaused={() => setPollingPaused((prev) => !prev)}
+              />
+            </div>
+
+            {/* Recent Jobs Ledger (Hairline-divided rows, no card-in-card) */}
+            <section
+              aria-label="Recent scrape jobs"
+              className="rounded-[20px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] overflow-hidden"
+            >
+              <div className="px-5 py-3.5 border-b border-[var(--surface-hairline)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Clock size={14} className="text-[var(--ink-secondary)]" />
+                  <h2 className="text-sm font-medium text-[var(--ink-primary)]">Recent Jobs</h2>
+                </div>
+                <span className="text-xs font-mono text-[var(--ink-tertiary)] tabular-nums">
+                  {jobs.length} total
+                </span>
+              </div>
+
+              {jobs.length === 0 ? (
+                <div className="px-5 py-8 text-center text-xs font-mono text-[var(--ink-tertiary)]">
+                  No scrape jobs recorded yet. Launch a query from the workbench to populate history.
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--surface-hairline)]">
+                  {jobs.slice(0, 8).map((job) => {
+                    const isSelected = activeJob?.id === job.id;
+                    return (
+                      <li key={job.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleInspectJob(job)}
+                          className={`w-full px-5 py-3 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-colors cursor-pointer ${FOCUS_RING} ${
+                            isSelected
+                              ? 'bg-[var(--surface-obsidian)]'
+                              : 'hover:bg-[var(--surface-obsidian)]/60'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-sm text-[var(--ink-primary)] truncate">{job.query}</div>
+                            <div className="text-xs font-mono text-[var(--ink-tertiary)] mt-0.5 truncate">
+                              {formatDateShort(job.createdAt)} · {job.location}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0 font-mono text-xs">
+                            <span className="text-[var(--ink-secondary)] tabular-nums">
+                              {job.resultsCount} leads
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[11px] border ${statusPillClasses(job.status)}`}>
+                              {STATUS_LABELS[job.status]}
+                            </span>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
+        </div>
       </div>
+
+      {/* Waterfall Source Matrix Modal */}
+      <AnimatePresence>
+        {matrixOpen && (
+          <motion.div
+            key="source-matrix-overlay"
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Compare discovery source engines"
+            className="fixed inset-0 z-50 bg-[var(--surface-void)]/85 backdrop-blur-sm flex items-start justify-center p-4 sm:p-6 overflow-y-auto"
+            onClick={() => setMatrixOpen(false)}
+          >
+            <div
+              className="w-full max-w-5xl rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] p-5 sm:p-6 shadow-[var(--shadow-subtle-3)] relative my-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                aria-label="Close source matrix"
+                onClick={() => setMatrixOpen(false)}
+                className={`absolute right-4 top-4 w-9 h-9 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] flex items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer ${FOCUS_RING}`}
+              >
+                <X size={16} />
+              </button>
+
+              <WaterfallSourceMatrix
+                selectedSource={dataSource}
+                onSelectSource={(source) => {
+                  handleSelectSource(source);
+                  setMatrixOpen(false);
+                }}
+                sourceCategory={sourceCategory}
+                onSelectCategory={setSourceCategory}
+                backendHealth={backendHealth}
+                healthLoading={healthLoading}
+                onRetryHealth={() => void checkHealth(true)}
+                title="Compare 12 Discovery Engines"
+                subtitle="Select any crawler to load its recommended niche prompts and schema fields."
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

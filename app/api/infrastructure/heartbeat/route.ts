@@ -5,12 +5,26 @@ import { infrastructureStore } from '@/lib/infrastructure-store';
 export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get('authorization');
-    const secretKey = process.env.GHOST_SENTRY_SECRET || 'ghost-secret-2026';
-    
-    // Optional secret check if bearer token is provided
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.replace('Bearer ', '').trim();
-      if (token !== secretKey) {
+    const configuredSecret = process.env.GHOST_SENTRY_SECRET;
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    if (configuredSecret || isProduction) {
+      if (!configuredSecret) {
+        return NextResponse.json(
+          { error: 'Server misconfiguration: GHOST_SENTRY_SECRET is not set' },
+          { status: 500 }
+        );
+      }
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return NextResponse.json({ error: 'Unauthorized sentry token' }, { status: 401 });
+      }
+      const token = authHeader.slice('Bearer '.length).trim();
+      if (token !== configuredSecret) {
+        return NextResponse.json({ error: 'Unauthorized sentry token' }, { status: 401 });
+      }
+    } else if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.slice('Bearer '.length).trim();
+      if (token !== 'ghost-secret-2026') {
         return NextResponse.json({ error: 'Unauthorized sentry token' }, { status: 401 });
       }
     }

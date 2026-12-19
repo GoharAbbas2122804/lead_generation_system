@@ -4,13 +4,14 @@ mod models;
 
 use axum::{
     extract::{Query, State},
+    http::StatusCode,
+    response::IntoResponse,
     routing::{get, post},
     Json, Router,
 };
 use engine::RoaringSearchEngine;
 use models::{
-    ClaimPayload, ClaimResponse, FacetsPayload, HealthResponse, IngestPayload, IngestResponse,
-    SearchQuery, SearchResponse,
+    ClaimPayload, ClaimResponse, HealthResponse, IngestPayload, IngestResponse, SearchQuery,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -49,8 +50,22 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn health_handler(State(engine): State<SharedEngine>) -> Json<HealthResponse> {
-    let guard = engine.read().unwrap();
+fn lock_poisoned_response() -> axum::response::Response {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(serde_json::json!({
+            "success": false,
+            "error": "Search engine lock poisoned"
+        })),
+    )
+        .into_response()
+}
+
+async fn health_handler(State(engine): State<SharedEngine>) -> axum::response::Response {
+    let guard = match engine.read() {
+        Ok(g) => g,
+        Err(_) => return lock_poisoned_response(),
+    };
     let (total_leads, bitmap_count, estimated_bitmap_bytes) = guard.stats();
 
     Json(HealthResponse {
@@ -60,26 +75,36 @@ async fn health_handler(State(engine): State<SharedEngine>) -> Json<HealthRespon
         bitmap_count,
         estimated_bitmap_bytes,
     })
+    .into_response()
 }
 
 async fn search_handler(
     State(engine): State<SharedEngine>,
     Query(params): Query<SearchQuery>,
-) -> Json<SearchResponse> {
-    let guard = engine.read().unwrap();
-    Json(guard.search(&params))
+) -> axum::response::Response {
+    let guard = match engine.read() {
+        Ok(g) => g,
+        Err(_) => return lock_poisoned_response(),
+    };
+    Json(guard.search(&params)).into_response()
 }
 
-async fn facets_handler(State(engine): State<SharedEngine>) -> Json<FacetsPayload> {
-    let guard = engine.read().unwrap();
-    Json(guard.get_facets())
+async fn facets_handler(State(engine): State<SharedEngine>) -> axum::response::Response {
+    let guard = match engine.read() {
+        Ok(g) => g,
+        Err(_) => return lock_poisoned_response(),
+    };
+    Json(guard.get_facets()).into_response()
 }
 
 async fn ingest_handler(
     State(engine): State<SharedEngine>,
     Json(payload): Json<IngestPayload>,
-) -> Json<IngestResponse> {
-    let mut guard = engine.write().unwrap();
+) -> axum::response::Response {
+    let mut guard = match engine.write() {
+        Ok(g) => g,
+        Err(_) => return lock_poisoned_response(),
+    };
     let (inserted, updated, total) = guard.upsert_batch(payload.leads);
 
     Json(IngestResponse {
@@ -88,13 +113,17 @@ async fn ingest_handler(
         updated,
         total,
     })
+    .into_response()
 }
 
 async fn claim_handler(
     State(engine): State<SharedEngine>,
     Json(payload): Json<ClaimPayload>,
-) -> Json<ClaimResponse> {
-    let mut guard = engine.write().unwrap();
+) -> axum::response::Response {
+    let mut guard = match engine.write() {
+        Ok(g) => g,
+        Err(_) => return lock_poisoned_response(),
+    };
     let claimed = guard.mark_claimed(&payload.user_id, &payload.lead_ids);
 
     Json(ClaimResponse {
@@ -102,9 +131,21 @@ async fn claim_handler(
         claimed,
         extra: HashMap::new(),
     })
+    .into_response()
 }
 
 async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        if let Ok(mut sigterm) = signal::unix::signal(signal::unix::SignalKind::terminate()) {
+            tokio::select! {
+                _ = signal::ctrl_c() => {}
+                _ = sigterm.recv() => {}
+            }
+            println!("\n🛑 [ghost-search] Shutdown signal received...");
+            return;
+        }
+    }
     let _ = signal::ctrl_c().await;
     println!("\n🛑 [ghost-search] Shutdown signal received...");
 }

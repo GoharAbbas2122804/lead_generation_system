@@ -24,6 +24,11 @@ export interface LiveTelemetryPanelProps {
   sourceLabel: string;
   backendOnline: boolean;
   onRetryHealth?: () => void;
+  externalBackendLogs?: string[];
+  disableInternalPolling?: boolean;
+  externalLastSyncedAt?: string | null;
+  pollingPaused?: boolean;
+  onTogglePollingPaused?: () => void;
 }
 
 export function LiveTelemetryPanel({
@@ -34,14 +39,23 @@ export function LiveTelemetryPanel({
   sourceLabel,
   backendOnline,
   onRetryHealth,
+  externalBackendLogs,
+  disableInternalPolling = false,
+  externalLastSyncedAt = null,
+  pollingPaused: controlledPaused,
+  onTogglePollingPaused,
 }: LiveTelemetryPanelProps) {
   const shouldReduceMotion = useReducedMotion();
-  const [backendLogs, setBackendLogs] = useState<string[]>([]);
-  const [isPollingPaused, setIsPollingPaused] = useState(false);
+  const [internalBackendLogs, setInternalBackendLogs] = useState<string[]>([]);
+  const [internalPaused, setInternalPaused] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
   const [copied, setCopied] = useState(false);
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [internalLastSyncedAt, setInternalLastSyncedAt] = useState<string | null>(null);
   const streamRef = useRef<HTMLDivElement>(null);
+
+  const isPollingPaused = controlledPaused ?? internalPaused;
+  const backendLogs = externalBackendLogs ?? internalBackendLogs;
+  const lastSyncedAt = externalLastSyncedAt ?? internalLastSyncedAt;
 
   const pollBackendLogs = useCallback(async () => {
     try {
@@ -49,8 +63,8 @@ export function LiveTelemetryPanel({
       if (!response.ok) return;
       const data = (await response.json()) as { logs?: string[] };
       if (Array.isArray(data.logs)) {
-        setBackendLogs(data.logs);
-        setLastSyncedAt(new Date().toLocaleTimeString());
+        setInternalBackendLogs(data.logs);
+        setInternalLastSyncedAt(new Date().toLocaleTimeString());
       }
     } catch {
       // Backend offline; keep existing logs without throwing
@@ -58,7 +72,7 @@ export function LiveTelemetryPanel({
   }, []);
 
   useEffect(() => {
-    if (isPollingPaused) return;
+    if (disableInternalPolling || isPollingPaused) return;
     const initialTimer = window.setTimeout(() => {
       void pollBackendLogs();
     }, 0);
@@ -70,7 +84,7 @@ export function LiveTelemetryPanel({
       window.clearTimeout(initialTimer);
       window.clearInterval(interval);
     };
-  }, [isPollingPaused, isRunning, pollBackendLogs]);
+  }, [disableInternalPolling, isPollingPaused, isRunning, pollBackendLogs]);
 
   const combinedLogs = useMemo(() => {
     if (backendLogs.length === 0) return jobLogs;
@@ -127,7 +141,13 @@ export function LiveTelemetryPanel({
           <button
             type="button"
             aria-pressed={isPollingPaused}
-            onClick={() => setIsPollingPaused((prev) => !prev)}
+            onClick={() => {
+              if (onTogglePollingPaused) {
+                onTogglePollingPaused();
+              } else {
+                setInternalPaused((prev) => !prev);
+              }
+            }}
             className={`px-2.5 py-1 rounded-full border text-[11px] flex items-center gap-1.5 transition-colors cursor-pointer ${FOCUS_RING} ${
               isPollingPaused
                 ? 'bg-[var(--signal-amber)]/15 text-[var(--signal-amber)] border-[var(--signal-amber)]/35'

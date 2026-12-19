@@ -62,10 +62,18 @@ impl RoaringSearchEngine {
     fn save_snapshot(&self) {
         if let Some(ref path) = self.snapshot_path {
             if let Some(parent) = path.parent() {
-                let _ = fs::create_dir_all(parent);
+                if !parent.as_os_str().is_empty() {
+                    let _ = fs::create_dir_all(parent);
+                }
             }
             if let Ok(json) = serde_json::to_string(&self.records) {
-                let _ = fs::write(path, json);
+                let tmp_path = path.with_extension("tmp");
+                if fs::write(&tmp_path, json).is_ok() {
+                    if let Err(e) = fs::rename(&tmp_path, path) {
+                        eprintln!("⚠️ [ghost-search] Atomic snapshot rename failed: {}", e);
+                        let _ = fs::remove_file(&tmp_path);
+                    }
+                }
             }
         }
     }
@@ -264,6 +272,11 @@ impl RoaringSearchEngine {
 
         // 2. Scalar & Geospatial Radius Filtering
         let min_score = q.min_score.unwrap_or(0);
+        let max_score = q.max_score;
+        let has_website = q.has_website.unwrap_or(false);
+        let has_phone = q.has_phone.unwrap_or(false);
+        let min_rating = q.min_rating;
+        let min_reviews = q.min_reviews;
         let text_q = q.q.as_ref().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
         let has_radius = q.lat.is_some() && q.lng.is_some() && q.radius_miles.is_some();
 
@@ -273,6 +286,31 @@ impl RoaringSearchEngine {
                 let rec = &self.records[slot as usize];
                 if rec.lead_score < min_score {
                     return None;
+                }
+                if let Some(max_s) = max_score {
+                    if rec.lead_score > max_s {
+                        return None;
+                    }
+                }
+                if has_website
+                    && rec.website.as_deref().map(|s| s.trim().is_empty()).unwrap_or(true)
+                {
+                    return None;
+                }
+                if has_phone
+                    && rec.phone.as_deref().map(|s| s.trim().is_empty()).unwrap_or(true)
+                {
+                    return None;
+                }
+                if let Some(min_r) = min_rating {
+                    if rec.rating.unwrap_or(0.0) < min_r {
+                        return None;
+                    }
+                }
+                if let Some(min_rev) = min_reviews {
+                    if rec.review_count.unwrap_or(0) < min_rev {
+                        return None;
+                    }
                 }
                 if let Some(ref tq) = text_q {
                     let hay = format!(
@@ -311,6 +349,13 @@ impl RoaringSearchEngine {
                         .unwrap_or(0.0)
                         .partial_cmp(&a.rating.unwrap_or(0.0))
                         .unwrap_or(std::cmp::Ordering::Equal)
+                });
+            }
+            Some("reviews_desc") => {
+                matched.sort_by(|a, b| {
+                    b.review_count
+                        .unwrap_or(0)
+                        .cmp(&a.review_count.unwrap_or(0))
                 });
             }
             Some("newest") => {
@@ -495,7 +540,12 @@ mod tests {
             city: None,
             tech: Some("meta_pixel".to_string()),
             min_score: None,
+            max_score: None,
             verified_only: Some(true),
+            has_website: None,
+            has_phone: None,
+            min_rating: None,
+            min_reviews: None,
             lat: None,
             lng: None,
             radius_miles: None,
@@ -517,7 +567,12 @@ mod tests {
             city: None,
             tech: None,
             min_score: None,
+            max_score: None,
             verified_only: None,
+            has_website: None,
+            has_phone: None,
+            min_rating: None,
+            min_reviews: None,
             lat: Some(34.0522),
             lng: Some(-118.2437),
             radius_miles: Some(20.0),
@@ -527,5 +582,104 @@ mod tests {
             offset: None,
         });
         assert_eq!(geo_res.total, 2);
+    }
+
+    #[test]
+    fn test_extended_filters_and_reviews_sort() {
+        let mut lead1 = mock_lead("1", "Alpha", "healthcare.dental", "CA", 34.0, -118.0, 90, vec![]);
+        lead1.phone = Some("555-0100".to_string());
+        lead1.rating = Some(4.9);
+        lead1.review_count = Some(20);
+
+        let mut lead2 = mock_lead("2", "Beta", "healthcare.dental", "CA", 34.0, -118.0, 75, vec![]);
+        lead2.website = None;
+        lead2.phone = Some("555-0200".to_string());
+        lead2.rating = Some(4.2);
+        lead2.review_count = Some(150);
+
+        let mut lead3 = mock_lead("3", "Gamma", "healthcare.dental", "CA", 34.0, -118.0, 60, vec![]);
+        lead3.phone = None;
+        lead3.rating = Some(4.6);
+        lead3.review_count = Some(80);
+
+        let mut engine = RoaringSearchEngine::new(None);
+        engine.upsert_batch(vec![lead1, lead2, lead3]);
+
+        let base_query = || SearchQuery {
+            q: None,
+            industry: None,
+            niche: None,
+            country: None,
+            state: None,
+            city: None,
+            tech: None,
+            min_score: None,
+            max_score: None,
+            verified_only: None,
+            has_website: None,
+            has_phone: None,
+            min_rating: None,
+            min_reviews: None,
+            lat: None,
+            lng: None,
+            radius_miles: None,
+            exclude_claimed_by_user_id: None,
+            sort_by: None,
+            limit: None,
+            offset: None,
+        };
+
+        let mut q_max = base_query();
+        q_max.max_score = Some(80);
+        assert_eq!(engine.search(&q_max).total, 2);
+
+        let mut q_web = base_query();
+        q_web.has_website = Some(true);
+        assert_eq!(engine.search(&q_web).total, 2);
+
+        let mut q_phone = base_query();
+        q_phone.has_phone = Some(true);
+        assert_eq!(engine.search(&q_phone).total, 2);
+
+        let mut q_rating = base_query();
+        q_rating.min_rating = Some(4.5);
+        assert_eq!(engine.search(&q_rating).total, 2);
+
+        let mut q_reviews = base_query();
+        q_reviews.min_reviews = Some(50);
+        q_reviews.sort_by = Some("reviews_desc".to_string());
+        let rev_res = engine.search(&q_reviews);
+        assert_eq!(rev_res.total, 2);
+        assert_eq!(rev_res.leads[0].id, "2");
+        assert_eq!(rev_res.leads[1].id, "3");
+    }
+
+    #[test]
+    fn test_atomic_snapshot_write_and_reload() {
+        let dir = std::env::temp_dir().join(format!("ghost-search-test-{}", std::process::id()));
+        let snapshot = dir.join("snapshot.json");
+        let tmp = snapshot.with_extension("tmp");
+
+        {
+            let mut engine = RoaringSearchEngine::new(Some(snapshot.clone()));
+            engine.upsert_batch(vec![mock_lead(
+                "snap-1",
+                "Snapshot Dental",
+                "healthcare.dental",
+                "CA",
+                34.0,
+                -118.0,
+                88,
+                vec!["wordpress"],
+            )]);
+        }
+
+        assert!(snapshot.exists());
+        assert!(!tmp.exists());
+
+        let reloaded = RoaringSearchEngine::new(Some(snapshot));
+        assert_eq!(reloaded.stats().0, 1);
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

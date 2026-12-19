@@ -78,8 +78,20 @@ pub struct SearchQuery {
     pub state: Option<String>,
     pub city: Option<String>,
     pub tech: Option<String>, // comma-separated
+    #[serde(default)]
     pub min_score: Option<u32>,
+    #[serde(default)]
+    pub max_score: Option<u32>,
+    #[serde(default)]
     pub verified_only: Option<bool>,
+    #[serde(default)]
+    pub has_website: Option<bool>,
+    #[serde(default)]
+    pub has_phone: Option<bool>,
+    #[serde(default)]
+    pub min_rating: Option<f64>,
+    #[serde(default)]
+    pub min_reviews: Option<u32>,
     pub lat: Option<f64>,
     pub lng: Option<f64>,
     pub radius_miles: Option<f64>,

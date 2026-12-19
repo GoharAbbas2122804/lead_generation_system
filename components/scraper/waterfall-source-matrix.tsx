@@ -5,6 +5,7 @@ import {
   Building2,
   Check,
   ChevronRight,
+  Compass,
   Globe2,
   Home,
   Laptop,
@@ -15,11 +16,11 @@ import {
   ShieldCheck,
   Star,
   Target,
+  UserSearch,
   Users2,
   type LucideIcon,
 } from 'lucide-react';
-import type { BackendHealthResponse } from '@/lib/backend-client';
-import type { DataSourceType } from '@/lib/scraper/types';
+import type { BackendHealthResponse, BackendSourceType } from '@/lib/backend-client';
 
 export interface SourceMeta {
   label: string;
@@ -33,7 +34,9 @@ export interface SourceMeta {
   suggestions: string[];
 }
 
-export const SOURCE_DETAILS: Record<DataSourceType, SourceMeta> = {
+export type { BackendSourceType };
+
+export const SOURCE_DETAILS: Record<BackendSourceType, SourceMeta> = {
   google: {
     label: 'Google Maps Pro',
     placeholder: 'e.g. Dentists, boutique hotels, architects, law firms',
@@ -291,9 +294,60 @@ export const SOURCE_DETAILS: Record<DataSourceType, SourceMeta> = {
       'Industrial Cleaning',
     ],
   },
+  tripadvisor: {
+    label: 'TripAdvisor Hospitality',
+    placeholder: 'e.g. Boutique hotels, tour operators, resorts, fine dining',
+    buttonLabel: 'Run TripAdvisor Discovery',
+    category: 'Local Search',
+    targetAudience: 'Hotels, resorts, restaurants, and local tour operators',
+    description:
+      'Scrapes hospitality listings, guest review velocity, ratings, and direct contact websites.',
+    scrapedFields: [
+      'Venue Name',
+      'Guest Rating',
+      'Review Count',
+      'Category / Cuisine',
+      'Address',
+      'Website',
+      'Direct Phone',
+    ],
+    badge: 'Hospitality',
+    suggestions: [
+      'Boutique Hotels',
+      'Luxury Resorts',
+      'Tour Operators',
+      'Fine Dining Restaurants',
+      'Wellness Retreats',
+    ],
+  },
+  linkedin_jobs: {
+    label: 'LinkedIn Jobs Signals',
+    placeholder: 'e.g. Head of Marketing, SDR, React Engineer, RevOps',
+    buttonLabel: 'Run LinkedIn Jobs Scrape',
+    category: 'High-Intent',
+    targetAudience: 'Growth-stage companies actively hiring for key roles',
+    description:
+      'Surfaces companies posting open roles on LinkedIn as a live buying-intent signal.',
+    scrapedFields: [
+      'Hiring Company',
+      'Open Role Title',
+      'Location',
+      'Posted Date',
+      'Job URL',
+      'Company Domain',
+    ],
+    badge: 'Hiring Intent',
+    suggestions: [
+      'VP of Sales',
+      'Growth Marketer',
+      'Full Stack Engineer',
+      'Account Executive',
+      'RevOps Manager',
+    ],
+  },
 };
 
-const SOURCE_ICONS: Record<DataSourceType, LucideIcon> = {
+export const SOURCE_ICONS: Record<BackendSourceType, LucideIcon> = {
   google: MapPin,
   apollo: Target,
   linkedin: Users2,
@@ -304,6 +358,8 @@ const SOURCE_ICONS: Record<DataSourceType, LucideIcon> = {
   zillow: Home,
   yelp: Star,
   yellowpages: Globe2,
+  tripadvisor: Compass,
+  linkedin_jobs: UserSearch,
 };
 
 const CATEGORY_FILTERS: ReadonlyArray<{ id: string; label: string }> = [
@@ -318,14 +374,16 @@ const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]';
 
 export interface WaterfallSourceMatrixProps {
-  selectedSource: DataSourceType;
-  onSelectSource: (source: DataSourceType) => void;
+  selectedSource: BackendSourceType;
+  onSelectSource: (source: BackendSourceType) => void;
   sourceCategory: string;
   onSelectCategory: (category: string) => void;
   backendHealth: BackendHealthResponse | null;
   healthLoading?: boolean;
   onRetryHealth?: () => void;
   onContinue?: () => void;
+  title?: string;
+  subtitle?: string;
 }
 
 export function WaterfallSourceMatrix({
@@ -337,8 +395,10 @@ export function WaterfallSourceMatrix({
   healthLoading = false,
   onRetryHealth,
   onContinue,
+  title = 'Discovery Source Matrix',
+  subtitle = 'Compare all 12 supported crawlers and pick the ecosystem to mine.',
 }: WaterfallSourceMatrixProps) {
-  const filteredSources = (Object.keys(SOURCE_DETAILS) as DataSourceType[]).filter((key) => {
+  const filteredSources = (Object.keys(SOURCE_DETAILS) as BackendSourceType[]).filter((key) => {
     if (sourceCategory === 'all') return true;
     return SOURCE_DETAILS[key].category === sourceCategory;
   });
@@ -357,10 +417,10 @@ export function WaterfallSourceMatrix({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-serif font-normal text-[var(--ink-primary)]">
-            Step 1: Choose Discovery Engine
+            {title}
           </h2>
           <p className="text-xs text-[var(--ink-secondary)] font-mono mt-0.5">
-            Select the data ecosystem you want to mine. Each crawler is tailored to a specific market entity.
+            {subtitle}
           </p>
         </div>
 

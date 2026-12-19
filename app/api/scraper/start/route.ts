@@ -10,7 +10,11 @@ import {
   updateScrapeJobProgress,
 } from '@/lib/store';
 import type { DataSourceType, ScrapeFilters } from '@/lib/scraper';
-import { executeScrapeWithBackend } from '@/lib/backend-client';
+import {
+  executeScrapeWithBackend,
+  SUPPORTED_BACKEND_SOURCES,
+  type BackendSourceType,
+} from '@/lib/backend-client';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -41,27 +45,28 @@ function optionalText(value: unknown, max = 120) {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
 }
 
-const VALID_DATA_SOURCES: Set<string> = new Set([
-  'google',
-  'yelp',
-  'yellowpages',
-  'tripadvisor',
-  'clutch',
-  'g2',
-  'crunchbase',
-  'linkedin',
-  'apollo',
-  'indeed',
-  'zillow',
-]);
+const VALID_DATA_SOURCES: Set<string> = new Set(SUPPORTED_BACKEND_SOURCES);
 
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as StartBody;
-    const rawDataSource = typeof body.dataSource === 'string' ? body.dataSource.toLowerCase().trim() : 'google';
-    const dataSource: DataSourceType = VALID_DATA_SOURCES.has(rawDataSource)
-      ? (rawDataSource as DataSourceType)
-      : 'google';
+    const rawDataSource =
+      typeof body.dataSource === 'string' && body.dataSource.trim()
+        ? body.dataSource.toLowerCase().trim()
+        : '';
+
+    if (!rawDataSource || !VALID_DATA_SOURCES.has(rawDataSource)) {
+      return NextResponse.json(
+        {
+          error: rawDataSource
+            ? `Unsupported dataSource "${rawDataSource}". Allowed sources: ${SUPPORTED_BACKEND_SOURCES.join(', ')}.`
+            : `dataSource is required. Allowed sources: ${SUPPORTED_BACKEND_SOURCES.join(', ')}.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const dataSource = rawDataSource as BackendSourceType;
     const location = typeof body.location === 'string' ? body.location.trim() : '';
     const businessType = typeof body.businessType === 'string' ? body.businessType.trim() : '';
     const radiusKm = numberInRange(body.radius, 5, 1, 100);
@@ -102,7 +107,7 @@ export async function POST(req: Request) {
     // If matching leads exist in the database satisfying user filters, provide them!
     // ─────────────────────────────────────────────────────────────────────────────
     const existingDbLeads = await findMatchingLeads({
-      dataSource,
+      dataSource: dataSource as DataSourceType,
       businessType,
       location,
       filters,
@@ -177,7 +182,10 @@ export async function POST(req: Request) {
     const controller = new AbortController();
     registerJobController(job.id, controller);
 
-    // Dispatch async execution to backend
+    // Dispatch async execution to backend (preferring distributed queue for live progress & cancellation)
+    const existingDbCount = existingDbLeads.length;
+    const scrapeTarget = existingDbCount > 0 && !forceScrape ? missingCount : maxResults;
+
     after(async () => {
       try {
         const { results } = await executeScrapeWithBackend(
@@ -186,15 +194,16 @@ export async function POST(req: Request) {
             location,
             businessType,
             radius,
-            maxResults,
+            maxResults: scrapeTarget,
             targetLat,
             targetLng,
             filters,
             signal: controller.signal,
           },
           (count, currentItem) => {
+            const totalProgress = existingDbCount > 0 && !forceScrape ? existingDbCount + count : count;
             void updateScrapeJobProgress(job.id, {
-              resultsCount: count,
+              resultsCount: totalProgress,
               progressMessage: currentItem || `Scraping ${count} leads via Obscura Backend...`,
             });
           }
@@ -203,15 +212,17 @@ export async function POST(req: Request) {
         if (controller.signal.aborted) return;
 
         // Save newly scraped leads to database with automatic deduplication
-        const savedLeads = await addScrapedLeads(job.id, results, dataSource);
+        const savedLeads = await addScrapedLeads(job.id, results, dataSource as DataSourceType);
         const duplicatesFiltered = Math.max(0, results.length - savedLeads.length);
+        const totalSatisfied = existingDbCount > 0 && !forceScrape ? existingDbCount + savedLeads.length : savedLeads.length;
+        const dbHitSuffix = existingDbCount > 0 && !forceScrape ? ` + ${existingDbCount} existing DB hits` : '';
         const progressMsg = duplicatesFiltered > 0
-          ? `Completed via Obscura Backend: ${savedLeads.length} unique leads saved (${duplicatesFiltered} duplicate records filtered out by CRM deduplication).`
-          : `Completed via Obscura Backend: ${savedLeads.length} fresh leads extracted and stored in database.`;
+          ? `Completed via Obscura Backend: ${savedLeads.length} fresh leads saved${dbHitSuffix} (${duplicatesFiltered} duplicate records filtered out by CRM deduplication).`
+          : `Completed via Obscura Backend: ${savedLeads.length} fresh leads extracted and stored${dbHitSuffix}.`;
 
         await updateScrapeJobProgress(job.id, {
           status: 'completed',
-          resultsCount: savedLeads.length,
+          resultsCount: totalSatisfied,
           progressMessage: progressMsg,
           completedAt: new Date().toISOString(),
         });

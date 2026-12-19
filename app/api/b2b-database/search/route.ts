@@ -73,6 +73,7 @@ export async function GET(request: NextRequest) {
     const hasWebsite = searchParams.get('hasWebsite') === 'true';
     const hasPhone = searchParams.get('hasPhone') === 'true';
     const minRating = parseOptionalFloat(searchParams.get('minRating'));
+    const minReviews = parseOptionalInt(searchParams.get('minReviews'));
 
     // Tech stack filters (comma-separated: e.g. 'shopify,meta_pixel')
     const techStack = parseTechListParam(searchParams.get('tech'));
@@ -99,6 +100,7 @@ export async function GET(request: NextRequest) {
       hasWebsite,
       hasPhone,
       minRating,
+      minReviews,
       techStack,
       excludeTechStack,
       lat,
