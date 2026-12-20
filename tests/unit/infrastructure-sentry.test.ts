@@ -1,6 +1,7 @@
 // tests/unit/infrastructure-sentry.test.ts — Unit and System Tests for ghost-sentry & Infrastructure Store
 import { infrastructureStore } from '@/lib/infrastructure-store';
-import { execSync } from 'child_process';
+import { execSync, spawn } from 'child_process';
+import http from 'http';
 import path from 'path';
 import fs from 'fs';
 
@@ -20,6 +21,11 @@ export async function runInfrastructureSentryTests(): Promise<{ passed: number; 
 
   console.log('  ▶ Testing Infrastructure & Fleet Telemetry Store...');
 
+  const stateFilePath = path.join(process.cwd(), 'data', 'infrastructure-state.json');
+  const hadStateFile = fs.existsSync(stateFilePath);
+  const previousState = hadStateFile ? fs.readFileSync(stateFilePath) : null;
+
+  try {
   // 1. Node Heartbeat Tracking
   const node = infrastructureStore.recordNodeHeartbeat({
     nodeId: 'test-scraper-vps-01',
@@ -136,17 +142,56 @@ export async function runInfrastructureSentryTests(): Promise<{ passed: number; 
     assert(false, `Rust binary status execution failed: ${err}`);
   }
 
-  // 8. Rust Command Wrapping (exec) Check
+  // 8. Rust Command Wrapping (exec) Check against isolated ephemeral mock server (never mutates live localhost:3000)
+  const mockServer = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+    });
+  });
+
+  await new Promise<void>((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
+  const address = mockServer.address();
+  const mockUrl =
+    address && typeof address === 'object' ? `http://127.0.0.1:${address.port}` : 'http://127.0.0.1:0';
+
   try {
-    const execOutput = execSync(
-      `"${rustBinPath}" exec --job-id "unit-test-exec" --name "Unit Test Exec" -- echo "Rust Exec Verified"`,
-      { encoding: 'utf-8' }
-    );
+    const execOutput = await new Promise<string>((resolve, reject) => {
+      const child = spawn(
+        rustBinPath,
+        ['exec', '--server-url', mockUrl, '--job-id', 'unit-test-exec', '--name', 'Unit Test Exec', '--', 'echo', 'Rust Exec Verified'],
+        { stdio: ['ignore', 'pipe', 'pipe'] }
+      );
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (chunk) => {
+        stdout += chunk.toString();
+      });
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk.toString();
+      });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve(stdout + stderr);
+        else reject(new Error(`ghost-sentry exited with code ${code}: ${stderr}`));
+      });
+    });
     assert(execOutput.includes('Rust Exec Verified'), 'Transparently executes child command and pipes stdout');
     assert(execOutput.includes('Job [unit-test-exec] finished with status=success'), 'Measures and sends finish telemetry');
   } catch (err) {
     assert(false, `Rust binary exec command failed: ${err}`);
+  } finally {
+    await new Promise<void>((resolve) => mockServer.close(() => resolve()));
   }
 
   return { passed, failed };
+  } finally {
+    // Restore original infrastructure-state.json so unit tests never mutate live state
+    if (hadStateFile && previousState !== null) {
+      fs.writeFileSync(stateFilePath, previousState);
+    } else if (!hadStateFile && fs.existsSync(stateFilePath)) {
+      fs.unlinkSync(stateFilePath);
+    }
+  }
 }

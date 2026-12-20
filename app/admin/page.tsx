@@ -82,6 +82,8 @@ const ADMIN_SOURCE_CONFIG: Record<DataSourceType | 'all', { label: string; badge
   apollo: { label: 'Apollo Verified B2B', badge: 'Apollo', color: 'bg-[#a855f7]/15 text-[#a855f7] border-[#a855f7]/30' },
   indeed: { label: 'Indeed Hiring Signals', badge: 'Indeed', color: 'bg-[#818cf8]/15 text-[#818cf8] border-[#818cf8]/30' },
   zillow: { label: 'Zillow Real Estate', badge: 'Zillow', color: 'bg-[#34d399]/15 text-[#34d399] border-[#34d399]/30' },
+  tripadvisor: { label: 'TripAdvisor Hospitality', badge: 'TripAdvisor', color: 'bg-[#34e0a1]/15 text-[#34e0a1] border-[#34e0a1]/30' },
+  linkedin_jobs: { label: 'LinkedIn Jobs Signals', badge: 'LinkedIn Jobs', color: 'bg-[#0a66c2]/15 text-[#60a5fa] border-[#0a66c2]/30' },
   all: { label: 'Dual-Engine (Google + Yelp)', badge: 'Multi-Engine', color: 'bg-[#d4b8e5]/15 text-[#d4b8e5] border-[#d4b8e5]/30' },
 };
 
@@ -671,7 +673,7 @@ export default function AdminDashboardPage() {
                   Batch Scraping Task Runner
                 </h2>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-mono border border-emerald-500/20">
-                  10 Stealth Engines
+                  12 Stealth Engines
                 </span>
               </div>
               <p className="text-xs text-[#8a8999] mt-1">
@@ -750,6 +752,8 @@ export default function AdminDashboardPage() {
                 <option value="apollo">8. Apollo Verified B2B (Direct Contacts)</option>
                 <option value="indeed">9. Indeed Hiring Signals (Active Budgets)</option>
                 <option value="zillow">10. Zillow Real Estate (Realtors & Brokers)</option>
+                <option value="tripadvisor">11. TripAdvisor Hospitality (Hotels & Dining)</option>
+                <option value="linkedin_jobs">12. LinkedIn Jobs Signals (Active Hiring)</option>
                 <option value="all">⚡ Multi-Engine (Google + Yelp)</option>
               </select>
             </div>

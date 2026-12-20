@@ -87,8 +87,23 @@ export async function runRustSearchBridgeTests(): Promise<{ passed: number; fail
     stdio: 'ignore',
   });
 
-  // Wait up to 2s for daemon port
-  await new Promise((r) => setTimeout(r, 400));
+  // Poll /health for up to 5s until daemon is ready
+  const healthUrl = `http://127.0.0.1:${testPort}/health`;
+  const deadline = Date.now() + 5000;
+  let daemonReady = false;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(healthUrl);
+      if (res.ok) {
+        daemonReady = true;
+        break;
+      }
+    } catch {
+      // Daemon not listening yet
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert(daemonReady, `Rust ghost-search daemon became healthy on port ${testPort} within 5s`);
 
   try {
     process.env.GHOST_SEARCH_URL = `http://127.0.0.1:${testPort}`;

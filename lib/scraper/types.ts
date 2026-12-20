@@ -10,7 +10,9 @@ export type DataSourceType =
   | 'indeed'
   | 'zillow'
   | 'yelp'
-  | 'yellowpages';
+  | 'yellowpages'
+  | 'tripadvisor'
+  | 'linkedin_jobs';
 
 export interface ScrapeFilters {
   minRating?: number;
