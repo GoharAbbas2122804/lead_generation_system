@@ -6,14 +6,19 @@ const IV_LENGTH = 12;
 const ENCRYPTED_PREFIX = 'enc:v1:';
 
 /**
- * Derives a 32-byte AES-256 key from existing .env secrets (no extra .env variable required).
+ * Derives a 32-byte AES-256 key from configured environment secrets.
+ * Fails closed when no encryption secret is configured.
  */
 function getEncryptionKey(): Buffer {
   const secret =
     process.env.APP_ENCRYPTION_KEY ||
     process.env.JWT_SECRET ||
-    process.env.ADMIN_SECRET_KEY ||
-    'ghost-lead-hunter-fallback-aes256-key';
+    process.env.ADMIN_SECRET_KEY;
+  if (!secret || !secret.trim()) {
+    throw new Error(
+      'Missing encryption secret: APP_ENCRYPTION_KEY (or fallback JWT_SECRET / ADMIN_SECRET_KEY) must be set.'
+    );
+  }
   return crypto.createHash('sha256').update(secret).digest();
 }
 

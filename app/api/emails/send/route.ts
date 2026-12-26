@@ -3,6 +3,8 @@ import { getAuthUser } from '@/lib/auth/jwt';
 import { isEmailSuppressedAsync } from '@/lib/email/suppression';
 import { sendOutreachEmail } from '@/lib/email/resend-client';
 import { sendGmailMessage } from '@/lib/email/gmail-client';
+import { isOutboundPaused } from '@/lib/security/kill-switch';
+import { checkTenantBudget, recordTenantUsage } from '@/lib/security/usage-budget';
 import {
   updateLeadStage,
   addActivity,
@@ -31,6 +33,30 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: 'Recipient email is suppressed or opted out.', suppressed: true },
         { status: 400 }
+      );
+    }
+
+    const pauseState = isOutboundPaused(userId);
+    if (pauseState.paused) {
+      return NextResponse.json(
+        {
+          error: pauseState.reason || 'Outbound sending is currently paused.',
+          paused: true,
+          scope: pauseState.scope,
+        },
+        { status: 429 }
+      );
+    }
+
+    const budget = await checkTenantBudget(userId, 1, 'email');
+    if (!budget.allowed) {
+      return NextResponse.json(
+        {
+          error: budget.reason || 'Tenant email budget exceeded.',
+          remaining: budget.remaining,
+          limit: budget.limit,
+        },
+        { status: 402 }
       );
     }
 
@@ -86,7 +112,10 @@ export async function POST(req: Request) {
           from: fromEmail,
           subject,
           html: htmlContent,
-          ...(leadId ? { tags: [{ name: 'leadId', value: String(leadId) }] } : {}),
+          tags: [
+            { name: 'userId', value: String(userId) },
+            ...(leadId ? [{ name: 'leadId', value: String(leadId) }] : []),
+          ],
         },
         apiKey
       );
@@ -95,6 +124,11 @@ export async function POST(req: Request) {
     if (!result.success) {
       return NextResponse.json({ error: result.error || 'Failed to dispatch email.' }, { status: 500 });
     }
+
+    await recordTenantUsage(userId, 1, 'email', {
+      provider: useDirectEmail ? 'gmail' : 'resend',
+      leadId: leadId ? String(leadId) : undefined,
+    });
 
     // Log into Campaign History so it immediately shows in the "History" tab
     try {

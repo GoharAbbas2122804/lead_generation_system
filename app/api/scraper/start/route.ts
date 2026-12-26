@@ -15,6 +15,10 @@ import {
   SUPPORTED_BACKEND_SOURCES,
   type BackendSourceType,
 } from '@/lib/backend-client';
+import { getAuthUser } from '@/lib/auth/jwt';
+import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { isOutboundPaused } from '@/lib/security/kill-switch';
+import { checkTenantBudget, recordTenantUsage } from '@/lib/security/usage-budget';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -48,6 +52,36 @@ function optionalText(value: unknown, max = 120) {
 const VALID_DATA_SOURCES: Set<string> = new Set(SUPPORTED_BACKEND_SOURCES);
 
 export async function POST(req: Request) {
+  const authUser = await getAuthUser(req).catch(() => null);
+  const tenantId = authUser?.sub;
+  const rateKey = tenantId ? `scrape:user:${tenantId}` : `scrape:ip:${getClientIp(req.headers)}`;
+  const rateLimit = checkRateLimit(rateKey, 20, 60 * 1000);
+  if (!rateLimit.allowed) {
+    const retryAfter = Math.max(1, Math.ceil((rateLimit.resetAt - Date.now()) / 1000));
+    return NextResponse.json(
+      { error: 'Too many scrape requests. Try again later.' },
+      { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+    );
+  }
+
+  if (tenantId) {
+    const pauseState = isOutboundPaused(tenantId);
+    if (pauseState.paused) {
+      return NextResponse.json(
+        { error: pauseState.reason || 'Outbound operations are currently paused.' },
+        { status: 403 }
+      );
+    }
+
+    const budget = await checkTenantBudget(tenantId, 1, 'scrape');
+    if (!budget.allowed) {
+      return NextResponse.json(
+        { error: budget.reason || 'Tenant scrape budget exceeded.' },
+        { status: 402 }
+      );
+    }
+  }
+
   try {
     const body = (await req.json()) as StartBody;
     const rawDataSource =
@@ -239,6 +273,10 @@ export async function POST(req: Request) {
         unregisterJobController(job.id);
       }
     });
+
+    if (tenantId) {
+      await recordTenantUsage(tenantId, 1, 'scrape');
+    }
 
     return NextResponse.json({
       success: true,

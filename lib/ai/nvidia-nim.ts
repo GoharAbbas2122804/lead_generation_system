@@ -1,4 +1,5 @@
 // lib/ai/nvidia-nim.ts — NVIDIA NIM API Open-Source AI Email Engine
+import { wrapUntrustedBlock } from '@/lib/security/prompt-guard';
 
 export interface LeadMetadataPrompt {
   businessName: string;
@@ -52,14 +53,18 @@ Subject: [Your Subject Line]
 Body:
 [Your Email Body]
 
-${lead.brainContext ? lead.brainContext : ''}`;
+${lead.brainContext ? wrapUntrustedBlock('brain_context', lead.brainContext) : ''}`;
 
-  const userPrompt = `Target Business: ${lead.businessName}
-Category: ${lead.category || 'Local Business'}
-Location: ${lead.city || lead.address || 'your city'}
-Rating: ${lead.rating ? `${lead.rating} stars (${lead.reviewCount || 0} reviews)` : 'highly rated'}
-Website: ${lead.website || 'N/A'}
-Contact Name: ${lead.ownerName || 'Business Owner'}
+  const untrustedLeadFields = [
+    `Target Business: ${lead.businessName}`,
+    `Category: ${lead.category || 'Local Business'}`,
+    `Location: ${lead.city || lead.address || 'your city'}`,
+    `Rating: ${lead.rating ? `${lead.rating} stars (${lead.reviewCount || 0} reviews)` : 'highly rated'}`,
+    `Website: ${lead.website || 'N/A'}`,
+    `Contact Name: ${lead.ownerName || 'Business Owner'}`,
+  ].join('\n');
+
+  const userPrompt = `${wrapUntrustedBlock('lead_metadata', untrustedLeadFields)}
 
 Our Offer / Pitch: ${service}
 Desired Action / Goal: ${goal}

@@ -1,6 +1,8 @@
 // lib/ai/ai-gateway.ts — Universal AI Gateway Engine for Lead Profiling & Service Matching
 import { DEFAULT_SECOND_BRAIN } from '@/lib/brain-store';
 import type { BrainServiceItem } from '@/lib/brain-types';
+import { isOutboundPaused } from '@/lib/security/kill-switch';
+import { checkTenantBudget, recordTenantUsage } from '@/lib/security/usage-budget';
 
 export interface LeadProfileInput {
   id?: string;
@@ -75,6 +77,7 @@ interface GatewayCallOptions {
   gatewayUrl?: string;
   model?: string;
   customServices?: BrainServiceItem[];
+  tenantId?: string;
 }
 
 /**
@@ -97,8 +100,26 @@ export async function analyzeLeadWithAIGateway(
     options.apiKey;
 
   if (apiKey && !apiKey.includes('your-nvidia-nim-api-key-here') && !apiKey.includes('your-key-here')) {
+    const pauseState = isOutboundPaused(options.tenantId);
+    if (pauseState.paused) {
+      return generateDeterministicLeadProfile(lead, customServices);
+    }
+
+    if (options.tenantId) {
+      const budget = await checkTenantBudget(options.tenantId, 1, 'llm');
+      if (!budget.allowed) {
+        return generateDeterministicLeadProfile(lead, customServices);
+      }
+    }
+
     const liveResult = await callLiveAIGateway(lead, customServices, apiKey, options);
     if (liveResult) {
+      if (options.tenantId) {
+        await recordTenantUsage(options.tenantId, 1, 'llm', {
+          model: liveResult.modelUsed,
+          leadId: lead.id,
+        });
+      }
       return liveResult;
     }
   }

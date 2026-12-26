@@ -2,12 +2,15 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { addActivity } from '@/lib/store';
 import { normalizeEmail, suppressEmail } from '@/lib/email/suppression';
+import { recordBounceOutcome } from '@/lib/security/kill-switch';
 
 const SVIX_TOLERANCE_SECONDS = 300;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface ResendWebhookData {
-  tags?: { leadId?: unknown } | Array<{ name?: unknown; value?: unknown }>;
+  tags?: { leadId?: unknown; userId?: unknown; tenantId?: unknown } | Array<{ name?: unknown; value?: unknown }>;
+  userId?: unknown;
+  tenantId?: unknown;
   to?: unknown[] | unknown;
   email?: unknown;
   [key: string]: unknown;
@@ -27,18 +30,31 @@ export interface ResendWebhookResult {
   leadId?: string;
 }
 
-function extractLeadId(tags: unknown): string {
+function extractTagValue(tags: unknown, key: string): string {
   if (tags && typeof tags === 'object' && !Array.isArray(tags)) {
-    const id = (tags as { leadId?: unknown }).leadId;
-    return typeof id === 'string' ? id.trim() : '';
+    const val = (tags as Record<string, unknown>)[key];
+    return typeof val === 'string' ? val.trim() : '';
   }
   if (Array.isArray(tags)) {
     const entry = tags.find(
       (tag): tag is { name?: unknown; value?: unknown } =>
-        Boolean(tag) && typeof tag === 'object' && (tag as { name?: unknown }).name === 'leadId'
+        Boolean(tag) && typeof tag === 'object' && (tag as { name?: unknown }).name === key
     );
     return typeof entry?.value === 'string' ? entry.value.trim() : '';
   }
+  return '';
+}
+
+function extractLeadId(tags: unknown): string {
+  return extractTagValue(tags, 'leadId');
+}
+
+function extractTenantId(data: ResendWebhookData | undefined): string {
+  const fromTags =
+    extractTagValue(data?.tags, 'userId') || extractTagValue(data?.tags, 'tenantId');
+  if (fromTags) return fromTags;
+  if (typeof data?.userId === 'string' && data.userId.trim()) return data.userId.trim();
+  if (typeof data?.tenantId === 'string' && data.tenantId.trim()) return data.tenantId.trim();
   return '';
 }
 
@@ -128,11 +144,21 @@ export async function processResendWebhookEvent(
   const eventType = typeof payload?.type === 'string' ? payload.type : '';
   const data = payload?.data;
   const leadId = extractLeadId(data?.tags);
+  const tenantId = extractTenantId(data);
   const recipient = extractRecipientEmail(data);
 
   if (eventType === 'email.bounced' || eventType === 'email.complained') {
     const reason = eventType === 'email.bounced' ? 'bounce' : 'complaint';
     let suppressed = false;
+
+    if (tenantId) {
+      const outcome = recordBounceOutcome(tenantId, true);
+      if (outcome.tripped) {
+        console.warn(
+          `[KillSwitch] Outbound auto-paused for tenant ${tenantId}: bounce rate ${(outcome.bounceRate * 100).toFixed(1)}% after ${eventType}.`
+        );
+      }
+    }
 
     if (recipient) {
       await suppressEmail(recipient, reason, leadId || undefined);
@@ -169,6 +195,17 @@ export async function processResendWebhookEvent(
       recipient: recipient || undefined,
       leadId: leadId || undefined,
     };
+  }
+
+  if (eventType === 'email.delivered' || eventType === 'email.sent') {
+    if (tenantId) {
+      const outcome = recordBounceOutcome(tenantId, false);
+      if (outcome.tripped) {
+        console.warn(
+          `[KillSwitch] Outbound auto-paused for tenant ${tenantId}: bounce rate ${(outcome.bounceRate * 100).toFixed(1)}% after ${eventType}.`
+        );
+      }
+    }
   }
 
   if (eventType === 'email.opened' || eventType === 'email.clicked' || eventType === 'email.replied') {

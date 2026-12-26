@@ -448,3 +448,33 @@ model AuditLog {
   @@index([userId, createdAt])
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase E: Usage Metering Ledger & Per-Tenant Kill-Switch Controls
+// ─────────────────────────────────────────────────────────────────────────────
+
+model UsageLedger {
+  id               String   @id @default(uuid())
+  organizationId   String?
+  userId           String?
+  kind             String   // "llm" | "scrape" | "email"
+  units            Int
+  estimatedCostUsd Float    @default(0)
+  metadata         String?  // JSON string payload
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([organizationId, createdAt])
+}
+
+model TenantControl {
+  id                 String   @id @default(uuid())
+  organizationId     String?  @unique
+  userId             String?  @unique
+  outboundPaused     Boolean  @default(false)
+  pauseReason        String?
+  monthlyCreditLimit Int      @default(10000)
+  updatedAt          DateTime @updatedAt
+  createdAt          DateTime @default(now())
+}
+
+
