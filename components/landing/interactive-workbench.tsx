@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { RotateCcw, Search } from 'lucide-react';
 import type { B2BFacetCount, B2BSearchResult, GlobalLeadRecord } from '@/lib/b2b/types';
+import { useDebounce } from '@/lib/hooks/use-debounce';
 
 export interface InteractiveWorkbenchProps {
   initialQuery?: string;
@@ -45,7 +46,7 @@ export function InteractiveWorkbench({
 }: InteractiveWorkbenchProps) {
   const prefersReducedMotion = useReducedMotion();
   const [query, setQuery] = useState(initialQuery);
-  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
+  const debouncedQuery = useDebounce(query, 220);
   const [selectedIndustry, setSelectedIndustry] = useState('');
   const [industries, setIndustries] = useState<B2BFacetCount[]>([]);
   const [totalDirectoryLeads, setTotalDirectoryLeads] = useState<number | null>(null);
@@ -67,17 +68,9 @@ export function InteractiveWorkbench({
       lastInitialQueryRef.current = initialQuery;
       lastSearchNonceRef.current = searchNonce;
       setQuery(initialQuery);
-      setDebouncedQuery(initialQuery);
       setRetryTick((tick) => tick + 1);
     }
   }, [initialQuery, searchNonce]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(query);
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [query]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -158,7 +151,6 @@ export function InteractiveWorkbench({
 
   const handleResetFilters = () => {
     setQuery('');
-    setDebouncedQuery('');
     setSelectedIndustry('');
     onQueryChange?.('');
   };
@@ -197,7 +189,7 @@ export function InteractiveWorkbench({
           href={claimHref}
           className="inline-flex h-[44px] shrink-0 items-center justify-center rounded-full bg-[var(--signal-emerald)] px-6 text-sm font-medium text-[var(--signal-emerald-ink)] transition-[transform,opacity] duration-150 hover:opacity-95 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
         >
-          Unlock 50 free leads
+          Claim 50 free leads
         </Link>
       </div>
 

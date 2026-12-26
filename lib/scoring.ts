@@ -159,21 +159,21 @@ export function calculateLeadScore(lead: Partial<LeadRecord>): LeadScoreBreakdow
   const finalScore = Math.max(0, Math.min(100, totalScore));
 
   let tier: LeadScoreBreakdown['tier'] = 'cold';
-  let tierLabel = 'Cold / Incomplete';
-  let badgeColor = 'bg-zinc-800 text-zinc-300 border-zinc-700';
+  let tierLabel = 'Cold / incomplete';
+  let badgeColor = 'bg-[var(--surface-obsidian)] text-[var(--ink-secondary)] border-[var(--surface-hairline)]';
 
   if (finalScore >= 75) {
     tier = 'hot';
-    tierLabel = 'Tier 1 — High Fit';
-    badgeColor = 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60';
+    tierLabel = 'Tier 1: High fit';
+    badgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
   } else if (finalScore >= 55) {
     tier = 'warm';
-    tierLabel = 'Tier 2 — Qualified';
-    badgeColor = 'bg-indigo-950/80 text-indigo-300 border-indigo-700/60';
+    tierLabel = 'Tier 2: Qualified';
+    badgeColor = 'bg-[var(--signal-emerald)]/10 text-[var(--signal-emerald)] border-[var(--signal-emerald)]/25';
   } else if (finalScore >= 35) {
     tier = 'developing';
-    tierLabel = 'Tier 3 — Developing';
-    badgeColor = 'bg-amber-950/80 text-amber-300 border-amber-700/60';
+    tierLabel = 'Tier 3: Developing';
+    badgeColor = 'bg-amber-50 text-[var(--signal-amber)] border-amber-200';
   }
 
   return {

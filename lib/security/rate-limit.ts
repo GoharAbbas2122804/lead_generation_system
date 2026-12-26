@@ -1,5 +1,5 @@
-// lib/security/rate-limit.ts — Sliding-window in-memory rate limiter
-// shortcut: in-memory single-node map; swap for Redis INCR/EXPIRE when scaling past 1 web instance
+// lib/security/rate-limit.ts — Dual-mode rate limiter (Redis atomic INCR/PEXPIRE + in-memory fallback)
+import { incrementRateWindow } from '@/lib/cache/redis';
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -37,6 +37,26 @@ export function checkRateLimit(
     remaining: Math.max(0, limit - timestamps.length),
     resetAt,
   };
+}
+
+/**
+ * Distributed rate limiter backed by Redis when connected; falls back seamlessly to in-memory window.
+ */
+export async function checkRateLimitAsync(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<RateLimitResult> {
+  const redisRes = await incrementRateWindow(key, windowMs);
+  if (redisRes) {
+    const allowed = redisRes.count <= limit;
+    return {
+      allowed,
+      remaining: Math.max(0, limit - redisRes.count),
+      resetAt: Date.now() + redisRes.ttlMs,
+    };
+  }
+  return checkRateLimit(key, limit, windowMs);
 }
 
 export function getClientIp(headers: Headers): string {

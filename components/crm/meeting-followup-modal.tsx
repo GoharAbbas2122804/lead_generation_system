@@ -76,7 +76,7 @@ export function MeetingFollowupModal({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to generate meeting intelligence.');
+      if (!res.ok) throw new Error(data.error || 'Could not generate meeting draft.');
       setResult(data);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Generation failed');
@@ -99,7 +99,7 @@ export function MeetingFollowupModal({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to update meeting time.');
+      if (!res.ok) throw new Error(data.error || 'Could not update meeting time.');
       if (onLeadUpdated && data.lead) {
         onLeadUpdated(data.lead);
       }
@@ -135,96 +135,97 @@ export function MeetingFollowupModal({
       });
       const data = await res.json();
       if (onLeadUpdated && data.lead) onLeadUpdated(data.lead);
-      alert('AI briefing saved to deal notes!');
+      alert('Saved to deal notes.');
     } catch {
-      alert('Could not save note to deal.');
+      alert('Could not save note.');
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-[24px] bg-[#121316] border border-white/10 shadow-2xl p-6 md:p-8 text-white space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--ink-primary)]/30 backdrop-blur-[2px] animate-fadeIn">
+      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] shadow-xl p-6 md:p-8 text-[var(--ink-primary)] space-y-5">
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-white/[0.08] pb-4">
+        <div className="flex items-start justify-between border-b border-[var(--surface-hairline)] pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-white text-[#17191c] flex items-center justify-center font-bold">
+            <div className="w-9 h-9 rounded-full bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)] flex items-center justify-center font-bold">
               <Sparkles size={16} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-white tracking-tight">
-                  AI Meeting Intelligence & Follow-up
+                <h2 className="text-base font-semibold text-[var(--ink-primary)] tracking-tight">
+                  Meeting prep and follow-up
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-white/10 text-white border border-white/20 uppercase">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[var(--surface-obsidian)] text-[var(--ink-secondary)] border border-[var(--surface-hairline)]">
                   {lead.stage}
                 </span>
               </div>
-              <p className="text-xs text-[#979799] font-mono mt-0.5">
-                {lead.businessName} · ${((lead.dealValue || 15000) / 1000).toFixed(1)}k value · {lead.assignedTo || 'Unassigned'}
+              <p className="text-xs text-[var(--ink-secondary)] font-mono mt-0.5">
+                {lead.businessName} · ${((lead.dealValue || 15000) / 1000).toFixed(1)}k · {lead.assignedTo || 'Unassigned'}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full border border-white/15 text-[#979799] hover:text-white hover:border-white/40 transition-colors cursor-pointer"
+            aria-label="Close meeting modal"
+            className="p-2 rounded-full border border-[var(--surface-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-obsidian)] transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Meeting Time Configuration Bar */}
-        <div className="p-3.5 rounded-[16px] bg-[#17191d] border border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
-          <div className="flex items-center gap-2 text-[#d4d6db]">
-            <Calendar size={15} className="text-white" />
-            <span className="font-medium">Scheduled Time:</span>
+        <div className="p-3.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+          <div className="flex items-center gap-2 text-[var(--ink-secondary)]">
+            <Calendar size={15} className="text-[var(--ink-primary)]" />
+            <span className="font-medium text-[var(--ink-primary)]">Meeting time:</span>
             <input
               type="datetime-local"
               value={meetingTime}
               onChange={(e) => setMeetingTime(e.target.value)}
-              className="px-3 py-1.5 rounded-full bg-[#121316] border border-white/15 text-white text-xs font-mono focus:outline-none focus:border-white"
+              className="px-3 py-1.5 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] text-xs font-mono focus:outline-none focus:border-[var(--ink-primary)]"
             />
           </div>
           <button
             type="button"
             onClick={handleSaveMeetingTime}
             disabled={savingTime}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-white/20 hover:border-white/40 text-xs text-white transition-all cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] hover:border-[var(--ink-primary)]/30 text-xs text-[var(--ink-primary)] transition-all cursor-pointer disabled:opacity-50"
           >
             {savingTime ? (
               <Loader2 size={13} className="animate-spin" />
             ) : saveSuccess ? (
               <>
-                <Check size={13} className="text-white" />
-                <span className="text-white">Saved</span>
+                <Check size={13} className="text-[var(--signal-emerald)]" />
+                <span>Saved</span>
               </>
             ) : (
               <>
                 <Save size={13} />
-                <span>Save to Deal</span>
+                <span>Save time</span>
               </>
             )}
           </button>
         </div>
 
-        {/* Mode Selector Tabs (Achromatic Pills) */}
+        {/* Mode Selector Tabs */}
         <div className="space-y-2">
-          <label className="text-xs font-mono uppercase text-[#979799] tracking-wider block">AI Objective</label>
-          <div className="grid grid-cols-3 gap-2 p-1 rounded-full bg-[#17191d] border border-white/10 text-xs font-mono">
+          <label className="text-[11px] font-mono text-[var(--ink-secondary)] font-medium block">Draft type</label>
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-xs font-mono">
             <button
               type="button"
               onClick={() => {
                 setMode('briefing');
                 void handleGenerate('briefing');
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full transition-all cursor-pointer ${
                 mode === 'briefing'
-                  ? 'bg-white text-[#17191c] font-semibold shadow-sm'
-                  : 'text-[#979799] hover:text-white'
+                  ? 'bg-[var(--surface-carbon)] text-[var(--ink-primary)] font-semibold shadow-sm border border-[var(--surface-hairline)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-transparent'
               }`}
             >
               <Brain size={13} />
-              <span>Pre-Call Briefing</span>
+              <span>Pre-call brief</span>
             </button>
             <button
               type="button"
@@ -232,10 +233,10 @@ export function MeetingFollowupModal({
                 setMode('reminder');
                 void handleGenerate('reminder');
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full transition-all cursor-pointer ${
                 mode === 'reminder'
-                  ? 'bg-white text-[#17191c] font-semibold shadow-sm'
-                  : 'text-[#979799] hover:text-white'
+                  ? 'bg-[var(--surface-carbon)] text-[var(--ink-primary)] font-semibold shadow-sm border border-[var(--surface-hairline)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-transparent'
               }`}
             >
               <Bell size={13} />
@@ -247,14 +248,14 @@ export function MeetingFollowupModal({
                 setMode('post_meeting');
                 void handleGenerate('post_meeting');
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full transition-all cursor-pointer ${
                 mode === 'post_meeting'
-                  ? 'bg-white text-[#17191c] font-semibold shadow-sm'
-                  : 'text-[#979799] hover:text-white'
+                  ? 'bg-[var(--surface-carbon)] text-[var(--ink-primary)] font-semibold shadow-sm border border-[var(--surface-hairline)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-transparent'
               }`}
             >
               <FileText size={13} />
-              <span>Post-Call Follow-up</span>
+              <span>Post-call follow-up</span>
             </button>
           </div>
         </div>
@@ -262,45 +263,45 @@ export function MeetingFollowupModal({
         {/* Persona & Tone Fine-tuning */}
         <div className="grid grid-cols-2 gap-3 text-xs font-mono">
           <div>
-            <label className="block text-[#979799] mb-1.5 uppercase text-[10px] font-bold">Industry Persona</label>
+            <label className="block text-[var(--ink-secondary)] mb-1.5 text-[11px] font-medium">Pipeline voice</label>
             <select
               value={persona}
               onChange={(e) => setPersona(e.target.value as typeof persona)}
-              className="w-full px-3.5 py-2 rounded-full bg-[#17191d] border border-white/15 text-white text-xs focus:outline-none focus:border-white"
+              className="w-full px-3.5 py-2 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] text-xs focus:outline-none focus:border-[var(--ink-primary)]"
             >
-              <option value="sales">Sales & Agency Growth</option>
-              <option value="software">Software & Tech Dev</option>
-              <option value="consulting">High-Ticket Consulting</option>
+              <option value="sales">Sales</option>
+              <option value="software">Software</option>
+              <option value="consulting">Consulting</option>
             </select>
           </div>
           <div>
-            <label className="block text-[#979799] mb-1.5 uppercase text-[10px] font-bold">Communication Tone</label>
+            <label className="block text-[var(--ink-secondary)] mb-1.5 text-[11px] font-medium">Tone</label>
             <select
               value={tone}
               onChange={(e) => setTone(e.target.value as typeof tone)}
-              className="w-full px-3.5 py-2 rounded-full bg-[#17191d] border border-white/15 text-white text-xs focus:outline-none focus:border-white"
+              className="w-full px-3.5 py-2 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] text-xs focus:outline-none focus:border-[var(--ink-primary)]"
             >
-              <option value="direct">Direct & Punchy</option>
-              <option value="technical">Technical & Precise</option>
-              <option value="consultative">Consultative & Strategic</option>
-              <option value="friendly">Warm & Relationship-Driven</option>
+              <option value="direct">Direct</option>
+              <option value="technical">Technical</option>
+              <option value="consultative">Consultative</option>
+              <option value="friendly">Friendly</option>
             </select>
           </div>
         </div>
 
         {/* Generate Trigger */}
         {!result && !loading && (
-          <div className="text-center py-8 border border-dashed border-white/15 rounded-[20px] bg-white/[0.02]">
-            <p className="text-xs text-[#979799] mb-4 font-mono">
-              Synthesize live data into a targeted {mode.replace('_', ' ')} for {lead.businessName}.
+          <div className="text-center py-8 border border-dashed border-[var(--surface-hairline)] rounded-[20px] bg-[var(--surface-void)]">
+            <p className="text-xs text-[var(--ink-secondary)] mb-4 font-mono">
+              Draft a {mode.replace('_', ' ')} for {lead.businessName} using deal data.
             </p>
             <button
               type="button"
               onClick={() => void handleGenerate()}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white text-[#17191c] text-xs font-mono font-medium shadow-sm hover:bg-[#f2f2f3] transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)] text-xs font-mono font-medium shadow-sm hover:opacity-90 transition-all cursor-pointer"
             >
               <Sparkles size={14} />
-              <span>Generate AI Material Now</span>
+              <span>Generate draft</span>
             </button>
           </div>
         )}
@@ -308,9 +309,9 @@ export function MeetingFollowupModal({
         {/* Loading Indicator */}
         {loading && (
           <div className="flex flex-col items-center justify-center py-10 space-y-3 font-mono">
-            <Loader2 size={24} className="animate-spin text-white" />
-            <p className="text-xs text-[#979799]">
-              Synthesizing domain intelligence & generating personalized copy…
+            <Loader2 size={24} className="animate-spin text-[var(--signal-emerald)]" />
+            <p className="text-xs text-[var(--ink-secondary)]">
+              Drafting...
             </p>
           </div>
         )}
@@ -318,52 +319,52 @@ export function MeetingFollowupModal({
         {/* Generated Output Area */}
         {result && (
           <div className="space-y-3 font-mono">
-            <div className="flex items-center justify-between text-xs text-[#979799]">
-              <span className="font-semibold text-white flex items-center gap-1.5">
-                <Check size={13} className="text-white" />
+            <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)]">
+              <span className="font-semibold text-[var(--ink-primary)] flex items-center gap-1.5">
+                <Check size={13} className="text-[var(--signal-emerald)]" />
                 {result.title}
               </span>
-              <span className="text-[10px] text-[#777b86]">{result.modelUsed}</span>
+              <span className="text-[10px] text-[var(--ink-tertiary)]">{result.modelUsed}</span>
             </div>
 
             {result.subject && (
-              <div className="p-3 rounded-[14px] bg-[#17191d] border border-white/10 text-xs">
-                <span className="text-[#979799] mr-2">Subject:</span>
-                <span className="text-white font-medium">{result.subject}</span>
+              <div className="p-3 rounded-[14px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-xs">
+                <span className="text-[var(--ink-secondary)] mr-2">Subject:</span>
+                <span className="text-[var(--ink-primary)] font-medium">{result.subject}</span>
               </div>
             )}
 
-            <div className="p-4 rounded-[20px] bg-[#0d0e10] border border-white/10 text-xs leading-relaxed text-[#d4d6db] whitespace-pre-wrap font-sans max-h-72 overflow-y-auto">
+            <div className="p-4 rounded-[20px] bg-[var(--surface-void)] border border-[var(--surface-hairline)] text-xs leading-relaxed text-[var(--ink-primary)] whitespace-pre-wrap font-sans max-h-72 overflow-y-auto">
               {result.content}
             </div>
 
             {/* Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/[0.08]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--surface-hairline)]">
               <button
                 type="button"
                 onClick={handleSaveToDealNotes}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/20 text-xs text-white hover:border-white/50 transition-all cursor-pointer"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full border border-[var(--surface-hairline)] text-xs text-[var(--ink-primary)] hover:bg-[var(--surface-obsidian)] transition-all cursor-pointer"
               >
                 <Save size={13} />
-                <span>Save to Notes</span>
+                <span>Save to notes</span>
               </button>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/20 text-xs text-white hover:border-white/50 transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-full border border-[var(--surface-hairline)] text-xs text-[var(--ink-primary)] hover:bg-[var(--surface-obsidian)] transition-all cursor-pointer"
                 >
-                  {copied ? <Check size={13} className="text-white" /> : <Copy size={13} />}
+                  {copied ? <Check size={13} className="text-[var(--signal-emerald)]" /> : <Copy size={13} />}
                   <span>{copied ? 'Copied' : 'Copy'}</span>
                 </button>
 
                 <a
                   href={`/dashboard/email?to=${encodeURIComponent(lead.email || '')}&subject=${encodeURIComponent(result.subject || 'Follow-up')}`}
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-full bg-white hover:bg-[#f2f2f3] text-[#17191c] text-xs font-medium shadow-sm transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-5 py-2 rounded-full bg-[var(--signal-emerald)] hover:opacity-90 text-[var(--signal-emerald-ink)] text-xs font-medium shadow-sm transition-all cursor-pointer"
                 >
                   <Send size={13} />
-                  <span>Send via Outbound</span>
+                  <span>Send email</span>
                 </a>
               </div>
             </div>

@@ -11,7 +11,6 @@ const inter = Inter({
 const onest = Onest({
   variable: "--font-onest",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
   display: "swap",
 });
 
@@ -27,6 +26,8 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+import { ClerkProvider } from "@clerk/nextjs";
+import { isClerkConfigured } from "@/lib/auth/clerk-config";
 import { Preloader } from "@/components/preloader";
 
 export const metadata: Metadata = {
@@ -35,7 +36,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  return (
+  const body = (
     <html
       lang="en"
       className={`${inter.variable} ${onest.variable} ${newsreader.variable} ${jetbrainsMono.variable} h-full antialiased`}
@@ -45,5 +46,23 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Preloader>{children}</Preloader>
       </body>
     </html>
+  );
+
+  if (!isClerkConfigured()) {
+    return body;
+  }
+
+  return (
+    <ClerkProvider
+      appearance={{
+        variables: {
+          colorPrimary: "#ff7a2f",
+          colorBackground: "#ffffff",
+          borderRadius: "0.75rem",
+        },
+      }}
+    >
+      {body}
+    </ClerkProvider>
   );
 }

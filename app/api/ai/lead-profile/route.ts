@@ -1,7 +1,10 @@
 // app/api/ai/lead-profile/route.ts — AI Gateway Lead Profiler & Service Recommendation API
 import { NextResponse } from 'next/server';
 import { getLeads, updateLead, addActivity, type LeadRecord } from '@/lib/store';
-import { analyzeLeadWithAIGateway, type LeadProfileIntelligence } from '@/lib/ai/ai-gateway';
+import { analyzeLeadWithAIGateway, generateDeterministicLeadProfile, type LeadProfileIntelligence } from '@/lib/ai/ai-gateway';
+import { getAuthUser } from '@/lib/auth/jwt';
+import { isOutboundPaused } from '@/lib/security/kill-switch';
+import { checkTenantBudget, recordTenantUsage } from '@/lib/security/usage-budget';
 
 export async function POST(req: Request) {
   try {
@@ -27,11 +30,27 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Lead details or valid leadId required.' }, { status: 400 });
       }
 
-      const intelligence = await analyzeLeadWithAIGateway(targetLead, {
-        apiKey,
-        gatewayUrl,
-        model,
-      });
+      const authUser = await getAuthUser(req).catch(() => null);
+      const tenantId = authUser?.sub;
+      const pause = isOutboundPaused(tenantId);
+      const budget = tenantId ? await checkTenantBudget(tenantId, 1, 'llm') : { allowed: true };
+
+      const intelligence =
+        pause.paused || !budget.allowed
+          ? generateDeterministicLeadProfile(targetLead)
+          : await analyzeLeadWithAIGateway(targetLead, {
+              apiKey,
+              gatewayUrl,
+              model,
+              tenantId,
+            });
+
+      if (!pause.paused && budget.allowed && tenantId) {
+        await recordTenantUsage(tenantId, 1, 'llm', {
+          model: intelligence.modelUsed,
+          leadId: targetLead.id,
+        });
+      }
 
       let updatedLead: LeadRecord | null = targetLead;
 

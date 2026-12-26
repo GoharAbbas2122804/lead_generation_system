@@ -295,23 +295,23 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
   };
 
   return (
-    <div className="p-4 rounded-xl bg-blue-950/20 border border-blue-500/20 space-y-3">
+    <div className="p-4 rounded-xl bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] space-y-3">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-[#0077b5]/20 border border-[#0077b5]/40 flex items-center justify-center text-[#0a66c2] font-bold text-sm">
+          <div className="w-8 h-8 rounded-lg bg-[#0a66c2]/10 border border-[#0a66c2]/25 flex items-center justify-center text-[#0a66c2] font-bold text-sm">
             in
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-[var(--ink-primary)] flex items-center gap-2">
               LinkedIn Executive Integration
               {status.connected && (
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-normal">
+                <span className="text-[10px] bg-[var(--signal-emerald)]/10 text-[var(--signal-emerald)] border border-[var(--signal-emerald)]/30 px-2 py-0.5 rounded-full font-normal">
                   Active
                 </span>
               )}
             </h3>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-[var(--ink-secondary)]">
               In-app authenticated session via Obscura — bypasses Google limits and queries verified profiles
             </p>
           </div>
@@ -321,7 +321,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
           type="button"
           onClick={fetchStatus}
           disabled={loading}
-          className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
+          className="p-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] rounded-lg hover:bg-[var(--surface-obsidian)] transition-colors"
           title="Refresh LinkedIn Status"
         >
           <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
@@ -331,14 +331,14 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
       {/* Connected State */}
       {status.connected ? (
         <div className="space-y-2">
-          <div className="p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-3 rounded-lg bg-[var(--signal-emerald)]/10 border border-[var(--signal-emerald)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
+              <CheckCircle2 size={16} className="text-[var(--signal-emerald)] shrink-0" />
               <div className="text-xs">
-                <span className="font-semibold text-white">
+                <span className="font-semibold text-[var(--ink-primary)]">
                   {status.name || status.email || 'Authenticated LinkedIn User'}
                 </span>
-                <div className="text-[11px] text-emerald-300/80 flex items-center gap-2 mt-0.5">
+                <div className="text-[11px] text-[var(--ink-secondary)] flex items-center gap-2 mt-0.5">
                   {status.email && <span>{status.email}</span>}
                   {status.maskedCookie && <span>• Cookie: {status.maskedCookie}</span>}
                 </div>
@@ -350,7 +350,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                 type="button"
                 onClick={handleTestLiveConnection}
                 disabled={testingLive}
-                className="px-2.5 py-1 text-xs rounded-md bg-blue-950/50 text-blue-300 border border-blue-500/30 hover:bg-blue-900/40 flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-2.5 py-1 text-xs rounded-md bg-[var(--surface-carbon)] text-[var(--ink-primary)] border border-[var(--surface-hairline)] hover:bg-[var(--surface-obsidian)] flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 {testingLive ? (
                   <>
@@ -367,7 +367,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
               <button
                 type="button"
                 onClick={handleDisconnect}
-                className="px-2.5 py-1 text-xs rounded-md bg-red-950/40 text-red-300 border border-red-500/30 hover:bg-red-900/40 flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-2.5 py-1 text-xs rounded-md bg-[var(--signal-crimson)]/10 text-[var(--signal-crimson)] border border-[var(--signal-crimson)]/30 hover:bg-[var(--signal-crimson)]/15 flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <LogOut size={12} />
                 <span>Disconnect</span>
@@ -379,14 +379,14 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
             <div
               className={`text-[11px] p-2.5 rounded-lg flex items-center gap-2 ${
                 testResult.valid
-                  ? 'bg-emerald-950/40 text-emerald-300 border border-emerald-500/30'
-                  : 'bg-red-950/40 text-red-300 border border-red-500/30'
+                  ? 'bg-[var(--signal-emerald)]/10 text-[var(--signal-emerald)] border border-[var(--signal-emerald)]/30'
+                  : 'bg-[var(--signal-crimson)]/10 text-[var(--signal-crimson)] border border-[var(--signal-crimson)]/30'
               }`}
             >
               {testResult.valid ? (
-                <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
+                <CheckCircle2 size={14} className="text-[var(--signal-emerald)] shrink-0" />
               ) : (
-                <XCircle size={14} className="text-red-400 shrink-0" />
+                <XCircle size={14} className="text-[var(--signal-crimson)] shrink-0" />
               )}
               <span>{testResult.message}</span>
               {testResult.latencyMs !== undefined && (
@@ -397,9 +397,9 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
         </div>
       ) : (
         /* Disconnected State */
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-black/30 border border-white/5">
-          <div className="text-xs text-slate-300">
-            <span className="text-slate-400 block mb-0.5">No LinkedIn session currently attached.</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)]">
+          <div className="text-xs text-[var(--ink-secondary)]">
+            <span className="text-[var(--ink-primary)] font-medium block mb-0.5">No LinkedIn session currently attached.</span>
             Sign in in-app with zero downloads or extensions. Obscura securely captures your session cookie.
           </div>
           <button
@@ -410,7 +410,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
               setSuccessMsg('');
               handleAutofillFromWallet();
             }}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#0a66c2] hover:bg-[#004182] text-white flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors shadow-sm"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--signal-emerald)] hover:opacity-95 text-[var(--signal-emerald-ink)] flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-opacity shadow-sm"
           >
             <KeyRound size={13} />
             <span>Connect LinkedIn</span>
@@ -420,20 +420,20 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
 
       {/* Modal Dialog rendered via Portal to prevent any parent form collision */}
       {isOpenModal && mounted && createPortal(
-        <div className="fixed inset-0 z-[999999] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-[999999] bg-[var(--ink-primary)]/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] shadow-[var(--elevation-modal)] overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/90 shrink-0">
+            <div className="px-5 py-3.5 border-b border-[var(--surface-hairline)] flex items-center justify-between bg-[var(--surface-carbon)] shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-[#0077b5]/20 border border-[#0077b5]/40 flex items-center justify-center text-[#0a66c2] font-bold text-xs">
+                <div className="w-7 h-7 rounded-lg bg-[#0a66c2]/10 border border-[#0a66c2]/25 flex items-center justify-center text-[#0a66c2] font-bold text-xs">
                   in
                 </div>
-                <h3 className="text-sm font-semibold text-white">Connect LinkedIn Account</h3>
+                <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Connect LinkedIn Account</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpenModal(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-md text-sm cursor-pointer"
+                className="text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] p-1 rounded-md text-sm cursor-pointer"
               >
                 ✕
               </button>
@@ -441,7 +441,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
 
             {/* Modal Tabs */}
             {!requires2FA && (
-              <div className="flex border-b border-slate-800 text-xs shrink-0">
+              <div className="flex border-b border-[var(--surface-hairline)] text-xs shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -450,8 +450,8 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                   }}
                   className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
                     activeTab === 'cookie'
-                      ? 'text-blue-400 border-b-2 border-blue-500 bg-blue-500/5'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'text-[var(--signal-emerald)] border-b-2 border-[var(--signal-emerald)] bg-[var(--surface-obsidian)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   Option 1: Session Cookie (Instant & Safe)
@@ -464,8 +464,8 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                   }}
                   className={`flex-1 py-2.5 font-medium transition-colors cursor-pointer text-center ${
                     activeTab === 'login'
-                      ? 'text-blue-400 border-b-2 border-blue-500 bg-blue-500/5'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'text-[var(--signal-emerald)] border-b-2 border-[var(--signal-emerald)] bg-[var(--surface-obsidian)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   Option 2: In-App Password Login
@@ -477,14 +477,14 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
             <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 overscroll-contain">
               {/* Notifications */}
               {errorMsg && (
-                <div className="p-3 rounded-lg bg-red-950/40 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
-                  <XCircle size={15} className="shrink-0 text-red-400" />
+                <div className="p-3 rounded-lg bg-[var(--signal-crimson)]/10 border border-[var(--signal-crimson)]/30 text-[var(--signal-crimson)] text-xs flex items-center gap-2">
+                  <XCircle size={15} className="shrink-0 text-[var(--signal-crimson)]" />
                   <span>{errorMsg}</span>
                 </div>
               )}
               {successMsg && (
-                <div className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
-                  <CheckCircle2 size={15} className="shrink-0 text-emerald-400" />
+                <div className="p-3 rounded-lg bg-[var(--signal-emerald)]/10 border border-[var(--signal-emerald)]/30 text-[var(--signal-emerald)] text-xs flex items-center gap-2">
+                  <CheckCircle2 size={15} className="shrink-0 text-[var(--signal-emerald)]" />
                   <span>{successMsg}</span>
                 </div>
               )}
@@ -501,16 +501,16 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                   }}
                   className="space-y-4"
                 >
-                  <div className="p-3 rounded-lg bg-amber-950/30 border border-amber-500/30 text-amber-200 text-xs flex items-start gap-2.5">
-                    <ShieldCheck size={16} className="text-amber-400 mt-0.5 shrink-0" />
+                  <div className="p-3 rounded-lg bg-[var(--signal-amber)]/10 border border-[var(--signal-amber)]/35 text-[var(--ink-secondary)] text-xs flex items-start gap-2.5">
+                    <ShieldCheck size={16} className="text-[var(--signal-amber)] mt-0.5 shrink-0" />
                     <div>
-                      <strong className="block text-white mb-0.5">Two-Factor Authentication Required</strong>
+                      <strong className="block text-[var(--ink-primary)] mb-0.5">Two-Factor Authentication Required</strong>
                       {challengeMsg}
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-[var(--ink-primary)] mb-1">
                       Enter 6-Digit Verification PIN
                     </label>
                     <input
@@ -521,7 +521,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                       value={pin}
                       onChange={(e) => setPin(e.target.value)}
                       placeholder="e.g. 849201"
-                      className="w-full px-3 py-2 text-center text-lg tracking-widest font-mono rounded-lg bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 text-center text-lg tracking-widest font-mono rounded-lg bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--signal-emerald)]"
                     />
                   </div>
 
@@ -529,7 +529,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                     <button
                       type="button"
                       onClick={() => setRequires2FA(false)}
-                      className="px-3 py-2 text-xs text-slate-400 hover:text-white rounded-lg border border-slate-700 transition-colors"
+                      className="px-3 py-2 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] rounded-lg border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] transition-colors"
                     >
                       Cancel
                     </button>
@@ -541,7 +541,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                         handleVerify2FA(e);
                       }}
                       disabled={pinSubmitting || !pin.trim()}
-                      className="flex-1 py-2 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                      className="flex-1 py-2 rounded-lg text-xs font-medium bg-[var(--signal-emerald)] hover:opacity-95 text-[var(--signal-emerald-ink)] disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer transition-opacity"
                     >
                       {pinSubmitting ? (
                         <>
@@ -567,12 +567,12 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                   className="space-y-3.5"
                 >
                   {/* 1-Click Interactive Login Window Button (Bypasses Cloudflare & Works with All Password Managers) */}
-                  <div className="space-y-1.5 p-3 rounded-xl bg-blue-950/40 border border-blue-500/30">
+                  <div className="space-y-1.5 p-3 rounded-xl bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)]">
                     <button
                       type="button"
                       onClick={handleInteractiveLogin}
                       disabled={interactiveSubmitting}
-                      className="w-full py-2.5 px-3 rounded-lg bg-[#0a66c2] hover:bg-[#004182] text-white font-medium text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                      className="w-full py-2.5 px-3 rounded-lg bg-[var(--signal-emerald)] hover:opacity-95 text-[var(--signal-emerald-ink)] font-medium text-xs flex items-center justify-center gap-2 shadow-sm transition-opacity cursor-pointer"
                     >
                       {interactiveSubmitting ? (
                         <>
@@ -586,15 +586,15 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                         </>
                       )}
                     </button>
-                    <p className="text-[10px] text-slate-400 text-center">
+                    <p className="text-[10px] text-[var(--ink-tertiary)] text-center">
                       Opens real desktop window. Bypasses Cloudflare & autofills saved passwords. Window auto-closes upon login!
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 my-1 text-[10px] text-slate-500 uppercase tracking-wider">
-                    <div className="flex-1 h-px bg-slate-800" />
+                  <div className="flex items-center gap-2 my-1 text-[10px] text-[var(--ink-tertiary)] uppercase tracking-wider">
+                    <div className="flex-1 h-px bg-[var(--surface-hairline)]" />
                     <span>Or Sign In Below</span>
-                    <div className="flex-1 h-px bg-slate-800" />
+                    <div className="flex-1 h-px bg-[var(--surface-hairline)]" />
                   </div>
 
                   {/* Browser Wallet / Password Manager Quick Fill Button */}
@@ -602,15 +602,15 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                     <button
                       type="button"
                       onClick={handleAutofillFromWallet}
-                      className="w-full py-1.5 px-3 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-[11px] text-blue-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="w-full py-1.5 px-3 rounded-lg bg-[var(--surface-obsidian)] hover:bg-[var(--surface-void)] border border-[var(--surface-hairline)] text-[11px] text-[var(--ink-primary)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <Sparkles size={13} className="text-blue-400" />
+                      <Sparkles size={13} className="text-[var(--signal-emerald)]" />
                       <span>Autofill from Browser Password Manager / Wallet</span>
                     </button>
                   )}
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1" htmlFor="linkedin-username">
+                    <label className="block text-xs font-medium text-[var(--ink-primary)] mb-1" htmlFor="linkedin-username">
                       LinkedIn Email / Phone
                     </label>
                     <input
@@ -622,16 +622,16 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="your.email@example.com"
-                      className="w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--signal-emerald)]"
                     />
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-medium text-slate-300" htmlFor="linkedin-password">
+                      <label className="block text-xs font-medium text-[var(--ink-primary)]" htmlFor="linkedin-password">
                         LinkedIn Password
                       </label>
-                      <span className="text-[10px] text-slate-500">Auto-fills from Google / 1Password / Keychain</span>
+                      <span className="text-[10px] text-[var(--ink-tertiary)]">Auto-fills from Google / 1Password / Keychain</span>
                     </div>
                     <input
                       id="linkedin-password"
@@ -642,7 +642,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••••••"
-                      className="w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--signal-emerald)]"
                     />
                   </div>
 
@@ -654,7 +654,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                       handleLogin(e);
                     }}
                     disabled={submitting || !email.trim() || !password.trim()}
-                    className="w-full py-2.5 rounded-lg text-xs font-medium bg-[#0a66c2] hover:bg-[#004182] text-white disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm mt-2"
+                    className="w-full py-2.5 rounded-lg text-xs font-medium bg-[var(--signal-emerald)] hover:opacity-95 text-[var(--signal-emerald-ink)] disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer transition-opacity shadow-sm mt-2"
                   >
                     {submitting ? (
                       <>
@@ -681,44 +681,44 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                   }}
                   className="space-y-3.5"
                 >
-                  <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 space-y-2">
-                    <div className="flex items-center gap-1.5 text-slate-100 font-semibold text-xs">
-                      <CheckCircle2 size={14} className="text-emerald-400" />
+                  <div className="p-3 rounded-xl bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-xs text-[var(--ink-secondary)] space-y-2">
+                    <div className="flex items-center gap-1.5 text-[var(--ink-primary)] font-semibold text-xs">
+                      <CheckCircle2 size={14} className="text-[var(--signal-emerald)]" />
                       <span>How to get your session cookie in 10 seconds:</span>
                     </div>
-                    <ol className="space-y-1.5 text-[11px] text-slate-400 pl-1">
+                    <ol className="space-y-1.5 text-[11px] text-[var(--ink-secondary)] pl-1">
                       <li className="flex items-start gap-2">
-                        <span className="w-4 h-4 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">1</span>
-                        <span>Open <a href="https://www.linkedin.com" target="_blank" rel="noopener noreferrer" className="text-blue-400 underline">linkedin.com</a> in your browser where you are already logged in.</span>
+                        <span className="w-4 h-4 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">1</span>
+                        <span>Open <a href="https://www.linkedin.com" target="_blank" rel="noopener noreferrer" className="text-[var(--signal-emerald)] underline">linkedin.com</a> in your browser where you are already logged in.</span>
                       </li>
                       <li className="flex items-start gap-2">
-                        <span className="w-4 h-4 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">2</span>
-                        <span>Press <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-200 font-mono text-[10px]">F12</kbd> (or right-click anywhere &gt; <b>Inspect</b>).</span>
+                        <span className="w-4 h-4 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">2</span>
+                        <span>Press <kbd className="px-1.5 py-0.5 rounded bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] font-mono text-[10px]">F12</kbd> (or right-click anywhere &gt; <b>Inspect</b>).</span>
                       </li>
                       <li className="flex items-start gap-2">
-                        <span className="w-4 h-4 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">3</span>
+                        <span className="w-4 h-4 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">3</span>
                         <span>Go to <b>Application</b> tab &gt; <b>Cookies</b> &gt; <code>https://www.linkedin.com</code>.</span>
                       </li>
                       <li className="flex items-start gap-2">
-                        <span className="w-4 h-4 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">4</span>
+                        <span className="w-4 h-4 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">4</span>
                         <span>Find <b><code>li_at</code></b>, double-click its <b>Value</b>, copy, and paste below.</span>
                       </li>
                     </ol>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1">Account Email (Optional)</label>
+                    <label className="block text-xs font-medium text-[var(--ink-primary)] mb-1">Account Email (Optional)</label>
                     <input
                       type="email"
                       value={cookieEmail}
                       onChange={(e) => setCookieEmail(e.target.value)}
                       placeholder="user@example.com"
-                      className="w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 text-xs rounded-lg bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--signal-emerald)]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1">
+                    <label className="block text-xs font-medium text-[var(--ink-primary)] mb-1">
                       LinkedIn <code>li_at</code> Session Cookie
                     </label>
                     <textarea
@@ -727,7 +727,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                       value={manualCookie}
                       onChange={(e) => setManualCookie(e.target.value)}
                       placeholder="AQEDA..."
-                      className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--signal-emerald)]"
                     />
                   </div>
 
@@ -739,7 +739,7 @@ export function LinkedInAccountCard({ onStatusChange }: { onStatusChange?: (stat
                       handleSaveCookie(e);
                     }}
                     disabled={cookieSubmitting || !manualCookie.trim()}
-                    className="w-full py-2.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm mt-2"
+                    className="w-full py-2.5 rounded-lg text-xs font-medium bg-[var(--signal-emerald)] hover:opacity-95 text-[var(--signal-emerald-ink)] disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer transition-opacity shadow-sm mt-2"
                   >
                     {cookieSubmitting ? (
                       <>

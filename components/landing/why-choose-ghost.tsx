@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useId } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
@@ -14,7 +14,6 @@ import {
   BrainCircuit,
   ArrowUpRight,
   CheckCircle2,
-  Lock,
   Flame,
   Globe2,
   Sparkles,
@@ -46,6 +45,9 @@ export function WaveTerrainCanvas({ className = "" }: WaveTerrainCanvasProps) {
     let width = 0;
     let height = 0;
     let time = 0;
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -54,7 +56,7 @@ export function WaveTerrainCanvas({ className = "" }: WaveTerrainCanvasProps) {
       height = rect.height;
       canvas.width = width * dpr;
       canvas.height = height * dpr;
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
     resize();
@@ -69,10 +71,14 @@ export function WaveTerrainCanvas({ className = "" }: WaveTerrainCanvasProps) {
     };
 
     const container = canvas.parentElement;
-    container?.addEventListener("pointermove", handlePointerMove);
+    if (!prefersReducedMotion) {
+      container?.addEventListener("pointermove", handlePointerMove);
+    }
 
-    const render = () => {
-      time += 0.018;
+    const renderFrame = () => {
+      if (!prefersReducedMotion) {
+        time += 0.018;
+      }
 
       // Smooth mouse easing
       mouseRef.current.x += (mouseRef.current.targetX - mouseRef.current.x) * 0.06;
@@ -124,7 +130,7 @@ export function WaveTerrainCanvas({ className = "" }: WaveTerrainCanvasProps) {
           }
         }
 
-        // Color gradient for the wave line: Emerald to Cyan highlight
+        // Color gradient for the wave line: Emerald highlight
         const alpha = 0.12 + depth * 0.55;
         const isCrest = i === lines - 3 || i === lines - 1;
 
@@ -152,19 +158,30 @@ export function WaveTerrainCanvas({ className = "" }: WaveTerrainCanvasProps) {
         width * 0.55
       );
       glowGrad.addColorStop(0, "rgba(52, 211, 153, 0.18)");
-      glowGrad.addColorStop(0.5, "rgba(56, 189, 248, 0.06)");
+      glowGrad.addColorStop(0.5, "rgba(52, 211, 153, 0.05)");
       glowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glowGrad;
       ctx.fillRect(0, 0, width, height);
 
-      animId = requestAnimationFrame(render);
+      if (!prefersReducedMotion) {
+        animId = requestAnimationFrame(renderFrame);
+      }
     };
 
-    render();
+    renderFrame();
+
+    const handleResizeRedraw = () => {
+      resize();
+      if (prefersReducedMotion) {
+        renderFrame();
+      }
+    };
+    window.removeEventListener("resize", resize);
+    window.addEventListener("resize", handleResizeRedraw);
 
     return () => {
       cancelAnimationFrame(animId);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", handleResizeRedraw);
       container?.removeEventListener("pointermove", handlePointerMove);
     };
   }, []);
@@ -229,7 +246,7 @@ export function BentoCard({
       ref={cardRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[rgba(23,23,23,0.08)] bg-white p-6 sm:p-7 shadow-[0_1px_2px_rgba(60,50,40,0.04),0_14px_34px_-18px_rgba(90,78,62,0.22)] transition-shadow duration-300 hover:border-[rgba(255,122,47,0.35)] hover:shadow-[0_12px_36px_rgba(60,50,40,0.1),0_0_24px_rgba(255,122,47,0.12)] ${span} ${className}`}
+      className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] p-6 sm:p-7 shadow-[0_1px_2px_rgba(60,50,40,0.04),0_14px_34px_-18px_rgba(90,78,62,0.22)] transition-[transform,opacity,border-color,box-shadow] duration-300 hover:border-[var(--signal-emerald)]/40 hover:shadow-[0_12px_36px_rgba(60,50,40,0.1)] ${span} ${className}`}
       style={{ transformStyle: "preserve-3d" }}
     >
       {/* Interactive Cursor Spotlight Glow */}
@@ -321,17 +338,17 @@ export function WhyChooseGhost() {
 
           {/* Headline */}
           <h2 className="text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl md:text-5xl lg:text-[46px] lg:leading-[1.15]">
-            Engineered to Replace Stale Databases with{" "}
+            Replace stale databases with{" "}
             <span className="text-[#ff7a2f]">
-              Autonomous Intelligence
+              live verified leads
             </span>
           </h2>
 
           {/* Subtext */}
           <p className="max-w-2xl text-base leading-relaxed text-[#5c5852] sm:text-lg">
-            Stop paying thousands for recycled Apollo lists, blocked scrapers, and
-            domain-burning cold emails. Deploy self-healing phantom agents that
-            hunt, enrich, and convert B2B buyers while you sleep.
+            Stop paying for recycled contact spreadsheets, blocked scrapers, and
+            bounced cold emails. Run automated workers that discover, verify,
+            and prepare B2B outreach on a schedule.
           </p>
         </div>
 
@@ -345,22 +362,22 @@ export function WhyChooseGhost() {
           {/* ── CARD 1: Obscura CDP Anti-Bot Stealth (Span 1) ── */}
           <BentoCard span="lg:col-span-1">
             <div className="flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl border border-[rgba(243,244,246,0.1)] bg-[rgba(255,255,255,0.04)] text-[#34d399] transition-transform duration-300 group-hover:scale-110 group-hover:border-[#34d399]">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--signal-emerald)] transition-[transform,border-color] duration-300 group-hover:scale-110 group-hover:border-[var(--signal-emerald)]">
                 <Bot className="size-5" />
               </div>
-              <span className="rounded-md border border-[rgba(52,211,153,0.2)] bg-[rgba(52,211,153,0.1)] px-2 py-0.5 font-mono text-[11px] font-medium text-[#34d399]">
-                0% CAPTCHAS
+              <span className="rounded-md border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--signal-emerald)]">
+                Stealth rotation
               </span>
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="text-[11px] font-bold tracking-wider text-[#34d399] uppercase">
+              <div className="text-[11px] font-bold tracking-wider text-[var(--signal-emerald)] uppercase">
                 Stealth Extraction
               </div>
-              <h3 className="text-lg font-semibold tracking-tight text-[#f3f4f6]">
+              <h3 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)]">
                 Obscura CDP Engine
               </h3>
-              <p className="text-sm leading-relaxed text-[#9ca3af]">
+              <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
                 Chrome DevTools Protocol cluster with WebGL & canvas fingerprint
                 spoofing. Bypasses Cloudflare & DataDome with zero paid scraper
                 API fees.
@@ -371,22 +388,22 @@ export function WhyChooseGhost() {
           {/* ── CARD 2: Multi-Source Intel & X-Ray (Span 1) ── */}
           <BentoCard span="lg:col-span-1">
             <div className="flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl border border-[rgba(243,244,246,0.1)] bg-[rgba(255,255,255,0.04)] text-[#38bdf8] transition-transform duration-300 group-hover:scale-110 group-hover:border-[#38bdf8]">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--signal-emerald)] transition-[transform,border-color] duration-300 group-hover:scale-110 group-hover:border-[var(--signal-emerald)]">
                 <ScanSearch className="size-5" />
               </div>
-              <span className="flex items-center gap-1 font-mono text-[11px] text-[#9ca3af]">
-                <Globe2 className="size-3 text-[#38bdf8]" /> 4 Sources
+              <span className="flex items-center gap-1 font-mono text-[11px] text-[var(--ink-secondary)]">
+                <Globe2 className="size-3 text-[var(--signal-emerald)]" /> 4 Sources
               </span>
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="text-[11px] font-bold tracking-wider text-[#38bdf8] uppercase">
+              <div className="text-[11px] font-bold tracking-wider text-[var(--signal-emerald)] uppercase">
                 Deep Web Dorking
               </div>
-              <h3 className="text-lg font-semibold tracking-tight text-[#f3f4f6]">
+              <h3 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)]">
                 Multi-Source Intel
               </h3>
-              <p className="text-sm leading-relaxed text-[#9ca3af]">
+              <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
                 Queries Google Maps, LinkedIn Executive directories, Clutch &
                 Yelp simultaneously. Extracts verified executive direct lines
                 locked behind walls.
@@ -397,22 +414,22 @@ export function WhyChooseGhost() {
           {/* ── CARD 3: Zero-Bounce Waterfall Validation (Span 1) ── */}
           <BentoCard span="lg:col-span-1">
             <div className="flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl border border-[rgba(243,244,246,0.1)] bg-[rgba(255,255,255,0.04)] text-[#34d399] transition-transform duration-300 group-hover:scale-110 group-hover:border-[#34d399]">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--signal-emerald)] transition-[transform,border-color] duration-300 group-hover:scale-110 group-hover:border-[var(--signal-emerald)]">
                 <ShieldCheck className="size-5" />
               </div>
-              <span className="rounded-md border border-[rgba(52,211,153,0.2)] bg-[rgba(52,211,153,0.1)] px-2 py-0.5 font-mono text-[11px] font-medium text-[#34d399]">
-                99.8% ACCURACY
+              <span className="rounded-md border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--signal-emerald)]">
+                Verified data
               </span>
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="text-[11px] font-bold tracking-wider text-[#34d399] uppercase">
+              <div className="text-[11px] font-bold tracking-wider text-[var(--signal-emerald)] uppercase">
                 Inbox Protection
               </div>
-              <h3 className="text-lg font-semibold tracking-tight text-[#f3f4f6]">
+              <h3 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)]">
                 Waterfall Verification
               </h3>
-              <p className="text-sm leading-relaxed text-[#9ca3af]">
+              <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
                 Real-time MX, DNS, and SMTP socket handshakes across a 3-tier
                 waterfall. Eliminates catch-alls to safeguard your sender domain
                 reputation.
@@ -421,7 +438,7 @@ export function WhyChooseGhost() {
           </BentoCard>
 
           {/* ── CARD 4: HERO Topographic Wave & Speed (Span 2) ── */}
-          <div className="group relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-2xl border border-[rgba(243,244,246,0.1)] bg-[#0c0d11] p-7 transition-all duration-300 hover:border-[rgba(52,211,153,0.4)] hover:shadow-[0_16px_48px_rgba(0,0,0,0.8),0_0_32px_rgba(52,211,153,0.18)] sm:min-h-[320px] lg:col-span-2">
+          <div className="group relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-2xl border border-[rgba(243,244,246,0.1)] bg-[#0c0d11] p-7 transition-[transform,opacity,border-color] duration-300 hover:border-[rgba(52,211,153,0.4)] hover:shadow-[0_16px_48px_rgba(0,0,0,0.65)] sm:min-h-[320px] lg:col-span-2">
             {/* Interactive WebGL/Canvas Wave Shader */}
             <div className="absolute inset-0">
               <WaveTerrainCanvas />
@@ -437,8 +454,8 @@ export function WhyChooseGhost() {
                 <Zap className="size-6 text-[#34d399]" />
               </div>
               <div className="flex items-center gap-2 rounded-full border border-[rgba(52,211,153,0.3)] bg-[rgba(10,12,15,0.85)] px-3 py-1 font-mono text-xs text-[#34d399] backdrop-blur-md">
-                <span className="size-2 animate-ping rounded-full bg-[#34d399]" />
-                <span>12.4x Faster Output</span>
+                <span className="size-2 rounded-full bg-[#34d399]" aria-hidden="true" />
+                <span>High throughput</span>
               </div>
             </div>
 
@@ -453,7 +470,7 @@ export function WhyChooseGhost() {
               </h3>
               <p className="max-w-md text-sm leading-relaxed text-[#d1d5db]">
                 Parallel scraping workers with Obscura stealth process thousands
-                of high-intent leads in minutes. 10x cheaper than ZoomInfo, with
+                of high-intent leads in minutes. A fraction of legacy seat-based pricing, with
                 fresh, real-time data that never decays.
               </p>
             </div>
@@ -462,57 +479,53 @@ export function WhyChooseGhost() {
           {/* ── CARD 5: ReAct AI Agents: Scout & Closer (Span 1) ── */}
           <BentoCard span="lg:col-span-1">
             <div className="flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl border border-[rgba(243,244,246,0.1)] bg-[rgba(255,255,255,0.04)] text-[#a855f7] transition-transform duration-300 group-hover:scale-110 group-hover:border-[#a855f7]">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--signal-emerald)] transition-[transform,border-color] duration-300 group-hover:scale-110 group-hover:border-[var(--signal-emerald)]">
                 <BrainCircuit className="size-5" />
               </div>
-              <span className="rounded-md border border-[rgba(168,85,247,0.2)] bg-[rgba(168,85,247,0.1)] px-2 py-0.5 font-mono text-[11px] font-medium text-[#c084fc]">
-                AUTONOMOUS
+              <span className="rounded-md border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--signal-emerald)]">
+                AUTOMATED
               </span>
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="text-[11px] font-bold tracking-wider text-[#c084fc] uppercase">
+              <div className="text-[11px] font-bold tracking-wider text-[var(--signal-emerald)] uppercase">
                 Reasoning + Acting
               </div>
-              <h3 className="text-lg font-semibold tracking-tight text-[#f3f4f6]">
+              <h3 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)]">
                 ReAct AI Agents
               </h3>
-              <p className="text-sm leading-relaxed text-[#9ca3af]">
-                Ghost-Scout audits target tech stacks & hiring trends.
-                Ghost-Closer crafts 3 hyper-personalized pitch tiers with verified
-                pain-point hooks.
+              <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                Ghost-Scout checks target tech stacks and hiring signals.
+                Ghost-Closer drafts 3 outreach angles grounded in verified
+                company findings.
               </p>
             </div>
           </BentoCard>
 
           {/* ── CARD 6: 50K+ Pre-Indexed B2B Global Directory (Span 2) ── */}
-          <BentoCard
-            span="lg:col-span-2"
-            glowColor="rgba(56, 189, 248, 0.18)"
-            className="border-[rgba(56,189,248,0.18)]"
-          >
+          <BentoCard span="lg:col-span-2">
             <div className="flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl border border-[rgba(56,189,248,0.25)] bg-[rgba(56,189,248,0.08)] text-[#38bdf8] transition-transform duration-300 group-hover:scale-110">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--signal-emerald)] transition-[transform,border-color] duration-300 group-hover:scale-110 group-hover:border-[var(--signal-emerald)]">
                 <Database className="size-5" />
               </div>
               <div className="flex items-center gap-2">
-                <span className="rounded-full border border-[rgba(243,244,246,0.12)] bg-[#181b20] px-2.5 py-0.5 font-mono text-xs text-[#9ca3af]">
+                <span className="rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-2.5 py-0.5 font-mono text-xs text-[var(--ink-secondary)]">
                   50,000+ Pre-Indexed
                 </span>
-                <span className="rounded-full border border-[rgba(52,211,153,0.3)] bg-[rgba(52,211,153,0.1)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#34d399]">
+                <span className="rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--signal-emerald)]">
                   1-Click Claim
                 </span>
               </div>
             </div>
 
             <div className="flex flex-col gap-2.5">
-              <div className="text-[11px] font-bold tracking-wider text-[#38bdf8] uppercase">
+              <div className="text-[11px] font-bold tracking-wider text-[var(--signal-emerald)] uppercase">
                 Instant Cold Pipeline
               </div>
-              <h3 className="text-xl font-bold tracking-tight text-[#f3f4f6]">
+              <h3 className="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
                 Global Directory & Built-In CRM
               </h3>
-              <p className="max-w-xl text-sm leading-relaxed text-[#9ca3af]">
+              <p className="max-w-xl text-sm leading-relaxed text-[var(--ink-secondary)]">
                 Search 50,000+ enriched B2B decision-makers filtered by
                 geography, revenue, and verified tech stacks (Shopify, WordPress,
                 Next.js). Claim instantly to your private CRM with SHA-256
@@ -520,12 +533,12 @@ export function WhyChooseGhost() {
               </p>
 
               {/* Live Preview Mini Mockup Pill */}
-              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[rgba(243,244,246,0.06)] bg-[#0d0e12] p-2.5 font-mono text-[11px]">
-                <span className="text-[#34d399]">✓ Verified CEO / Founder</span>
-                <span className="text-[#6b7280]">•</span>
-                <span className="text-[#9ca3af]">Direct Mobile + Work Email</span>
-                <span className="text-[#6b7280]">•</span>
-                <span className="text-[#38bdf8]">Next.js + Stripe Detected</span>
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] p-2.5 font-mono text-[11px]">
+                <span className="text-[var(--signal-emerald)]">✓ Verified CEO / Founder</span>
+                <span className="text-[var(--ink-tertiary)]">•</span>
+                <span className="text-[var(--ink-secondary)]">Direct Mobile + Work Email</span>
+                <span className="text-[var(--ink-tertiary)]">•</span>
+                <span className="text-[var(--ink-primary)]">Next.js + Stripe Detected</span>
               </div>
             </div>
           </BentoCard>
@@ -533,22 +546,22 @@ export function WhyChooseGhost() {
           {/* ── CARD 7: Safe Multi-Inbox Spintax Pool (Span 1) ── */}
           <BentoCard span="lg:col-span-1">
             <div className="flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl border border-[rgba(243,244,246,0.1)] bg-[rgba(255,255,255,0.04)] text-[#fbbf24] transition-transform duration-300 group-hover:scale-110 group-hover:border-[#fbbf24]">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--signal-emerald)] transition-[transform,border-color] duration-300 group-hover:scale-110 group-hover:border-[var(--signal-emerald)]">
                 <Send className="size-5" />
               </div>
-              <span className="rounded-md border border-[rgba(251,191,36,0.2)] bg-[rgba(251,191,36,0.1)] px-2 py-0.5 font-mono text-[11px] font-medium text-[#fbbf24]">
+              <span className="rounded-md border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--signal-emerald)]">
                 SAFE POOLING
               </span>
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="text-[11px] font-bold tracking-wider text-[#fbbf24] uppercase">
+              <div className="text-[11px] font-bold tracking-wider text-[var(--signal-emerald)] uppercase">
                 Outbound Engine
               </div>
-              <h3 className="text-lg font-semibold tracking-tight text-[#f3f4f6]">
+              <h3 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)]">
                 Multi-Inbox Spintax
               </h3>
-              <p className="text-sm leading-relaxed text-[#9ca3af]">
+              <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
                 Rotates outbound across sender inboxes with strict 40/day safety
                 caps. Nested spintax syntax generates unique message hashes to
                 avoid spam filters.
@@ -559,61 +572,95 @@ export function WhyChooseGhost() {
           {/* ── CARD 8: Ghost-Sentry Rust Supervisor (Span 1) ── */}
           <BentoCard span="lg:col-span-1">
             <div className="flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl border border-[rgba(243,244,246,0.1)] bg-[rgba(255,255,255,0.04)] text-[#f87171] transition-transform duration-300 group-hover:scale-110 group-hover:border-[#f87171]">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--signal-emerald)] transition-[transform,border-color] duration-300 group-hover:scale-110 group-hover:border-[var(--signal-emerald)]">
                 <Activity className="size-5" />
               </div>
-              <span className="rounded-md border border-[rgba(248,113,113,0.2)] bg-[rgba(248,113,113,0.1)] px-2 py-0.5 font-mono text-[11px] font-medium text-[#f87171]">
+              <span className="rounded-md border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--signal-emerald)]">
                 &lt;8MB RAM
               </span>
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="text-[11px] font-bold tracking-wider text-[#f87171] uppercase">
-                Self-Healing Daemon
+              <div className="text-[11px] font-bold tracking-wider text-[var(--signal-emerald)] uppercase">
+                Supervisor Daemon
               </div>
-              <h3 className="text-lg font-semibold tracking-tight text-[#f3f4f6]">
+              <h3 className="text-lg font-semibold tracking-tight text-[var(--ink-primary)]">
                 Ghost-Sentry Rust
               </h3>
-              <p className="text-sm leading-relaxed text-[#9ca3af]">
-                Ultra-lightweight compiled Rust daemon running sub-10ms
-                telemetry. Auto-detects scraper 429 hazards, CAPTCHAs, and triggers
+              <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                Lightweight compiled Rust daemon running sub-10ms telemetry.
+                Detects scraper 429 rate limits and CAPTCHAs, and triggers
                 deadman switch recovery.
               </p>
             </div>
           </BentoCard>
         </div>
 
-        {/* Bottom Proof Strip & CTA */}
-        <div className="mt-14 flex flex-col items-center justify-between gap-6 rounded-2xl border border-[rgba(23,23,23,0.08)] bg-white p-6 shadow-[0_1px_2px_rgba(60,50,40,0.04),0_14px_34px_-18px_rgba(90,78,62,0.22)] sm:flex-row sm:p-8">
-          <div className="flex flex-col gap-1 text-center sm:text-left">
-            <div className="flex items-center justify-center gap-2 sm:justify-start">
+        {/* Claim Free Leads Strip + Subtle "Old Way" Receipt Meme */}
+        <div className="mt-14 grid grid-cols-1 items-center gap-8 rounded-2xl border border-[rgba(23,23,23,0.08)] bg-white p-6 shadow-[0_1px_2px_rgba(60,50,40,0.04),0_14px_34px_-18px_rgba(90,78,62,0.22)] sm:p-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex flex-col gap-3 text-center lg:text-left">
+            <div className="flex items-center justify-center gap-2 lg:justify-start">
               <CheckCircle2 className="size-4 text-[#ff7a2f]" />
-              <span className="font-mono text-xs font-semibold text-[#ff7a2f] uppercase">
-                Zero Setup Friction
+              <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[#ff7a2f]">
+                Claim Your Free Leads
               </span>
             </div>
-            <h4 className="text-base font-semibold text-[#171717] sm:text-lg">
-              Ready to replace Apollo, ZoomInfo & Clay with autonomous scraping?
+            <h4 className="font-display text-2xl font-normal leading-[1.18] tracking-[-0.02em] text-[#171717] [text-wrap:balance] sm:text-3xl">
+              Claim 100 verified leads, no &quot;book a demo&quot; tax.
             </h4>
-            <p className="text-xs text-[#5c5852] sm:text-sm">
-              Deploy your first lead hunting cluster in under 60 seconds. No credit card required.
+            <p className="mx-auto max-w-[52ch] text-sm leading-[1.55] text-[#5c5852] lg:mx-0">
+              Freshly discovered, SMTP-checked, and waiting in your pipeline in under 60 seconds. No credit card, no annual seat lock-in.
             </p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+              <a
+                href="/signup"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#ff7a2f] px-6 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(255,122,47,0.28)] transition-[transform,background-color,box-shadow] duration-200 hover:bg-[#ea6a22] hover:shadow-[0_6px_24px_rgba(255,122,47,0.4)] active:scale-[0.98]"
+              >
+                <span>Claim 100 Free Leads</span>
+                <ArrowUpRight className="size-4" />
+              </a>
+              <a
+                href="/dashboard/database"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-5 text-sm font-medium text-[#171717] transition-colors hover:border-[#ff7a2f] hover:bg-white"
+              >
+                Search Directory
+              </a>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="/signup"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#ff7a2f] px-6 text-sm font-semibold text-white shadow-[0_4px_16px_rgba(255,122,47,0.28)] transition-all duration-200 hover:bg-[#ea6a22] hover:shadow-[0_6px_24px_rgba(255,122,47,0.4)] active:scale-[0.98]"
-            >
-              <span>Start Free (100 Leads)</span>
-              <ArrowUpRight className="size-4" />
-            </a>
-            <a
-              href="/dashboard/database"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#d9d6d0] bg-[#f8f7f3] px-5 text-sm font-medium text-[#171717] transition-colors hover:border-[#ff7a2f] hover:bg-white"
-            >
-              Search Directory
-            </a>
+          {/* Indirect roast receipt meme — zero competitor names */}
+          <div
+            aria-label="Comparison meme receipt contrasting the old way with Ghost's free leads"
+            className="mx-auto w-full max-w-[320px] -rotate-1 rounded-xl border border-dashed border-[rgba(23,23,23,0.16)] bg-[#f8f7f3] p-4 font-mono text-[11px] leading-[1.6] text-[#5c5852] shadow-[0_6px_18px_-10px_rgba(23,23,23,0.14)] transition-transform duration-300 hover:rotate-0"
+          >
+            <div className="flex items-center justify-between border-b border-dashed border-[rgba(23,23,23,0.14)] pb-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#171717]">
+              <span>Receipt · &ldquo;The Old Way&rdquo;</span>
+              <span className="rounded bg-[#ff7a2f]/12 px-1.5 py-0.5 text-[#ff7a2f]">
+                Skip this
+              </span>
+            </div>
+            <div className="space-y-1 py-2.5">
+              <div className="flex justify-between gap-2">
+                <span>Recycled CSV (from 2022)</span>
+                <span className="tabular-nums text-[#171717]">$12,000/yr</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>&ldquo;Quick&rdquo; discovery call</span>
+                <span className="tabular-nums text-[#171717]">45 min</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Bounced emails (38%)</span>
+                <span className="tabular-nums text-[#dc2626]">Free</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Per-row credit anxiety</span>
+                <span className="tabular-nums text-[#171717]">Priceless</span>
+              </div>
+            </div>
+            <div className="flex items-center justify-between border-t border-dashed border-[rgba(23,23,23,0.14)] pt-2 text-[11px]">
+              <span className="font-semibold text-[#171717]">With Ghost (today)</span>
+              <span className="font-semibold text-[#16a34a]">100 leads · $0</span>
+            </div>
           </div>
         </div>
       </div>

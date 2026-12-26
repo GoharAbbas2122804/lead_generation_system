@@ -60,7 +60,7 @@ export function LeadScoreSimulator({
   // Synthesize simulated lead object
   const simulatedLead = useMemo<Partial<LeadRecord>>(() => {
     return {
-      businessName: initialLead?.businessName || 'Simulated Enterprise',
+      businessName: initialLead?.businessName || 'Sample company',
       email: hasVerifiedEmail ? 'founder@target.co' : 'info@target.co',
       emails: hasMultiEmail ? ['founder@target.co', 'sales@target.co'] : ['founder@target.co'],
       isEmailVerified: hasVerifiedEmail,
@@ -144,54 +144,54 @@ export function LeadScoreSimulator({
   };
 
   return (
-    <div className="rounded-[24px] bg-[#121316] border border-white/10 p-5 text-white space-y-5 shadow-2xl">
+    <div className="rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] p-5 text-[var(--ink-primary)] space-y-5 shadow-sm">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+      <div className="flex items-center justify-between pb-3 border-b border-[var(--surface-hairline)]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-white text-[#17191c] flex items-center justify-center font-bold">
+          <div className="w-8 h-8 rounded-full bg-[var(--ink-primary)] text-[var(--surface-void)] flex items-center justify-center font-bold">
             <Sliders size={15} />
           </div>
           <div>
-            <h3 className="text-sm font-bold tracking-tight text-white flex items-center gap-2">
-              <span>Interactive ICP Lead Scoring Simulator</span>
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-white/10 text-white border border-white/15">
-                0–100 Scale
+            <h3 className="text-sm font-bold tracking-tight text-[var(--ink-primary)] flex items-center gap-2">
+              <span>Lead score simulator</span>
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-[var(--surface-obsidian)] text-[var(--ink-secondary)] border border-[var(--surface-hairline)]">
+                0-100 scale
               </span>
             </h3>
-            <p className="text-[11px] text-[#979799]">
-              Toggle digital footprint signals to observe automated ICP score transitions.
+            <p className="text-[11px] text-[var(--ink-secondary)]">
+              Turn signals on or off to see how the lead score changes.
             </p>
           </div>
         </div>
 
         {/* Preset Selector */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] font-mono text-[#979799] mr-1 hidden sm:inline">Presets:</span>
+          <span className="text-[10px] font-mono text-[var(--ink-tertiary)] mr-1 hidden sm:inline">Presets:</span>
           <button
             type="button"
             onClick={() => setPreset('elite')}
-            className="px-2 py-1 rounded-full text-[10px] font-mono bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+            className="px-2 py-1 rounded-full text-[10px] font-mono bg-[var(--signal-emerald)]/12 border border-[var(--signal-emerald)]/35 text-[var(--signal-emerald)] hover:bg-[var(--signal-emerald)]/20 transition-colors cursor-pointer"
           >
             Tier 1
           </button>
           <button
             type="button"
             onClick={() => setPreset('qualified')}
-            className="px-2 py-1 rounded-full text-[10px] font-mono bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25 transition-colors cursor-pointer"
+            className="px-2 py-1 rounded-full text-[10px] font-mono bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] hover:border-[var(--ink-primary)]/40 transition-colors cursor-pointer"
           >
             Tier 2
           </button>
           <button
             type="button"
             onClick={() => setPreset('developing')}
-            className="px-2 py-1 rounded-full text-[10px] font-mono bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 transition-colors cursor-pointer"
+            className="px-2 py-1 rounded-full text-[10px] font-mono bg-[var(--signal-amber)]/12 border border-[var(--signal-amber)]/35 text-[var(--signal-amber)] hover:bg-[var(--signal-amber)]/20 transition-colors cursor-pointer"
           >
             Tier 3
           </button>
           <button
             type="button"
             onClick={() => setPreset('cold')}
-            className="px-2 py-1 rounded-full text-[10px] font-mono bg-zinc-800 border border-zinc-700 text-zinc-300 hover:bg-zinc-700 transition-colors cursor-pointer"
+            className="px-2 py-1 rounded-full text-[10px] font-mono bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer"
           >
             Tier 4
           </button>
@@ -200,145 +200,145 @@ export function LeadScoreSimulator({
 
       {/* Main Grid: Signals on Left, Animated Gauge & Breakdown on Right */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Interactive Signal Toggles */}
+        {/* Left Column: Signal Toggles */}
         <div className="md:col-span-7 space-y-3">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[#979799] block mb-1">
-            Toggle Verifiable Signals
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--ink-tertiary)] block mb-1">
+            Signals
           </span>
 
           <div className="space-y-2">
             {/* 1. Verified Email */}
-            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#17191d] border border-white/5 hover:border-white/20 transition-colors cursor-pointer">
+            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-obsidian)]/70 border border-[var(--surface-hairline)] hover:border-[var(--ink-primary)]/30 transition-colors cursor-pointer">
               <div className="flex items-center gap-2">
-                <Mail size={13} className="text-white shrink-0" />
-                <span className="text-xs text-white">Verified Deliverable Email</span>
+                <Mail size={13} className="text-[var(--ink-secondary)] shrink-0" />
+                <span className="text-xs text-[var(--ink-primary)]">Verified email</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-emerald-400 font-semibold">+20 pts</span>
+                <span className="text-[10px] font-mono text-[var(--signal-emerald)] font-semibold">+20 pts</span>
                 <input
                   type="checkbox"
                   checked={hasVerifiedEmail}
                   onChange={(e) => setHasVerifiedEmail(e.target.checked)}
-                  className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0 cursor-pointer"
+                  className="rounded border-[var(--surface-hairline)] bg-[var(--surface-carbon)] accent-[var(--signal-emerald)] focus:ring-0 cursor-pointer"
                 />
               </div>
             </label>
 
             {/* 2. Multiple Emails */}
-            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#17191d] border border-white/5 hover:border-white/20 transition-colors cursor-pointer">
+            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-obsidian)]/70 border border-[var(--surface-hairline)] hover:border-[var(--ink-primary)]/30 transition-colors cursor-pointer">
               <div className="flex items-center gap-2">
-                <Users size={13} className="text-[#979799] shrink-0" />
-                <span className="text-xs text-white">Multiple Discovered Inboxes</span>
+                <Users size={13} className="text-[var(--ink-secondary)] shrink-0" />
+                <span className="text-xs text-[var(--ink-primary)]">Multiple email addresses</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-emerald-400 font-semibold">+5 pts</span>
+                <span className="text-[10px] font-mono text-[var(--signal-emerald)] font-semibold">+5 pts</span>
                 <input
                   type="checkbox"
                   checked={hasMultiEmail}
                   onChange={(e) => setHasMultiEmail(e.target.checked)}
-                  className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0 cursor-pointer"
+                  className="rounded border-[var(--surface-hairline)] bg-[var(--surface-carbon)] accent-[var(--signal-emerald)] focus:ring-0 cursor-pointer"
                 />
               </div>
             </label>
 
             {/* 3. Direct Phone Line */}
-            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#17191d] border border-white/5 hover:border-white/20 transition-colors cursor-pointer">
+            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-obsidian)]/70 border border-[var(--surface-hairline)] hover:border-[var(--ink-primary)]/30 transition-colors cursor-pointer">
               <div className="flex items-center gap-2">
-                <Phone size={13} className="text-white shrink-0" />
-                <span className="text-xs text-white">Direct Telephone Line</span>
+                <Phone size={13} className="text-[var(--ink-secondary)] shrink-0" />
+                <span className="text-xs text-[var(--ink-primary)]">Direct phone number</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-emerald-400 font-semibold">+10 pts</span>
+                <span className="text-[10px] font-mono text-[var(--signal-emerald)] font-semibold">+10 pts</span>
                 <input
                   type="checkbox"
                   checked={hasPhone}
                   onChange={(e) => setHasPhone(e.target.checked)}
-                  className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0 cursor-pointer"
+                  className="rounded border-[var(--surface-hairline)] bg-[var(--surface-carbon)] accent-[var(--signal-emerald)] focus:ring-0 cursor-pointer"
                 />
               </div>
             </label>
 
             {/* 4. HTTPS Domain */}
-            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#17191d] border border-white/5 hover:border-white/20 transition-colors cursor-pointer">
+            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-obsidian)]/70 border border-[var(--surface-hairline)] hover:border-[var(--ink-primary)]/30 transition-colors cursor-pointer">
               <div className="flex items-center gap-2">
-                <Globe size={13} className="text-indigo-400 shrink-0" />
-                <span className="text-xs text-white">Active HTTPS Domain</span>
+                <Globe size={13} className="text-[var(--ink-secondary)] shrink-0" />
+                <span className="text-xs text-[var(--ink-primary)]">HTTPS website</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-emerald-400 font-semibold">+10 pts</span>
+                <span className="text-[10px] font-mono text-[var(--signal-emerald)] font-semibold">+10 pts</span>
                 <input
                   type="checkbox"
                   checked={hasHttpsWebsite}
                   onChange={(e) => setHasHttpsWebsite(e.target.checked)}
-                  className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0 cursor-pointer"
+                  className="rounded border-[var(--surface-hairline)] bg-[var(--surface-carbon)] accent-[var(--signal-emerald)] focus:ring-0 cursor-pointer"
                 />
               </div>
             </label>
 
             {/* 5. Modern CMS */}
-            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#17191d] border border-white/5 hover:border-white/20 transition-colors cursor-pointer">
+            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-obsidian)]/70 border border-[var(--surface-hairline)] hover:border-[var(--ink-primary)]/30 transition-colors cursor-pointer">
               <div className="flex items-center gap-2">
-                <Cpu size={13} className="text-indigo-400 shrink-0" />
-                <span className="text-xs text-white">Modern CMS (Shopify/WP/Webflow)</span>
+                <Cpu size={13} className="text-[var(--ink-secondary)] shrink-0" />
+                <span className="text-xs text-[var(--ink-primary)]">CMS detected (Shopify, WordPress, Webflow)</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-emerald-400 font-semibold">+10 pts</span>
+                <span className="text-[10px] font-mono text-[var(--signal-emerald)] font-semibold">+10 pts</span>
                 <input
                   type="checkbox"
                   checked={hasModernCms}
                   onChange={(e) => setHasModernCms(e.target.checked)}
-                  className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0 cursor-pointer"
+                  className="rounded border-[var(--surface-hairline)] bg-[var(--surface-carbon)] accent-[var(--signal-emerald)] focus:ring-0 cursor-pointer"
                 />
               </div>
             </label>
 
             {/* 6. Active Ad Pixels */}
-            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#17191d] border border-white/5 hover:border-white/20 transition-colors cursor-pointer">
+            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-obsidian)]/70 border border-[var(--surface-hairline)] hover:border-[var(--ink-primary)]/30 transition-colors cursor-pointer">
               <div className="flex items-center gap-2">
-                <ShieldCheck size={13} className="text-emerald-400 shrink-0" />
-                <span className="text-xs text-white">Retargeting Pixels (Meta/GTM)</span>
+                <ShieldCheck size={13} className="text-[var(--signal-emerald)] shrink-0" />
+                <span className="text-xs text-[var(--ink-primary)]">Ad pixels (Meta, GTM)</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-emerald-400 font-semibold">+10 pts</span>
+                <span className="text-[10px] font-mono text-[var(--signal-emerald)] font-semibold">+10 pts</span>
                 <input
                   type="checkbox"
                   checked={hasAdPixels}
                   onChange={(e) => setHasAdPixels(e.target.checked)}
-                  className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0 cursor-pointer"
+                  className="rounded border-[var(--surface-hairline)] bg-[var(--surface-carbon)] accent-[var(--signal-emerald)] focus:ring-0 cursor-pointer"
                 />
               </div>
             </label>
 
             {/* 7. Decision Maker Identified */}
-            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#17191d] border border-white/5 hover:border-white/20 transition-colors cursor-pointer">
+            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-obsidian)]/70 border border-[var(--surface-hairline)] hover:border-[var(--ink-primary)]/30 transition-colors cursor-pointer">
               <div className="flex items-center gap-2">
-                <Users size={13} className="text-white shrink-0" />
-                <span className="text-xs text-white">Executive Decision Maker Identified</span>
+                <Users size={13} className="text-[var(--ink-secondary)] shrink-0" />
+                <span className="text-xs text-[var(--ink-primary)]">Decision maker named</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-emerald-400 font-semibold">+5 pts</span>
+                <span className="text-[10px] font-mono text-[var(--signal-emerald)] font-semibold">+5 pts</span>
                 <input
                   type="checkbox"
                   checked={hasDecisionMaker}
                   onChange={(e) => setHasDecisionMaker(e.target.checked)}
-                  className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0 cursor-pointer"
+                  className="rounded border-[var(--surface-hairline)] bg-[var(--surface-carbon)] accent-[var(--signal-emerald)] focus:ring-0 cursor-pointer"
                 />
               </div>
             </label>
 
             {/* 8. Verified LinkedIn */}
-            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#17191d] border border-white/5 hover:border-white/20 transition-colors cursor-pointer">
+            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-obsidian)]/70 border border-[var(--surface-hairline)] hover:border-[var(--ink-primary)]/30 transition-colors cursor-pointer">
               <div className="flex items-center gap-2">
-                <Share2 size={13} className="text-blue-400 shrink-0" />
-                <span className="text-xs text-white">Verified LinkedIn Company Profile</span>
+                <Share2 size={13} className="text-[var(--ink-secondary)] shrink-0" />
+                <span className="text-xs text-[var(--ink-primary)]">LinkedIn company page</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-emerald-400 font-semibold">+5 pts</span>
+                <span className="text-[10px] font-mono text-[var(--signal-emerald)] font-semibold">+5 pts</span>
                 <input
                   type="checkbox"
                   checked={hasLinkedin}
                   onChange={(e) => setHasLinkedin(e.target.checked)}
-                  className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0 cursor-pointer"
+                  className="rounded border-[var(--surface-hairline)] bg-[var(--surface-carbon)] accent-[var(--signal-emerald)] focus:ring-0 cursor-pointer"
                 />
               </div>
             </label>
@@ -346,9 +346,9 @@ export function LeadScoreSimulator({
         </div>
 
         {/* Right Column: Dynamic Gauge & Factor Bars */}
-        <div className="md:col-span-5 p-4 rounded-[20px] bg-[#17191d] border border-white/10 flex flex-col items-center justify-center space-y-4">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[#979799]">
-            Live Evaluated ICP Score
+        <div className="md:col-span-5 p-4 rounded-[20px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] flex flex-col items-center justify-center space-y-4">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--ink-tertiary)]">
+            Calculated score
           </span>
 
           <LeadScoreGauge
@@ -359,20 +359,20 @@ export function LeadScoreSimulator({
           />
 
           {/* Factor Breakdown Bars */}
-          <div className="w-full space-y-2 pt-2 border-t border-white/[0.08]">
+          <div className="w-full space-y-2 pt-2 border-t border-[var(--surface-hairline)]">
             {scoreResult.factors.map((factor, idx) => {
               const pct = Math.round((factor.points / factor.maxPoints) * 100);
               return (
                 <div key={idx} className="space-y-1">
                   <div className="flex items-center justify-between text-[10px] font-mono">
-                    <span className="text-[#d4d6db] truncate max-w-[140px]">{factor.category}</span>
-                    <span className="text-white font-semibold">
+                    <span className="text-[var(--ink-secondary)] truncate max-w-[140px]">{factor.category}</span>
+                    <span className="text-[var(--ink-primary)] font-semibold">
                       {factor.points}/{factor.maxPoints} pts
                     </span>
                   </div>
-                  <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                  <div className="h-1.5 w-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] rounded-full overflow-hidden">
                     <motion.div
-                      className="h-full bg-white"
+                      className="h-full bg-[var(--signal-emerald)]"
                       initial={{ width: 0 }}
                       animate={{ width: `${pct}%` }}
                       transition={{ duration: 0.6, ease: 'easeOut' }}
@@ -388,9 +388,9 @@ export function LeadScoreSimulator({
             <button
               type="button"
               onClick={() => onApplyScore(scoreResult.score)}
-              className="w-full mt-2 py-2 px-4 rounded-full bg-white hover:bg-[#f2f2f3] text-[#17191c] text-xs font-mono font-medium shadow-sm transition-colors cursor-pointer"
+              className="w-full mt-2 py-2 px-4 rounded-full bg-[var(--signal-emerald)] hover:opacity-90 text-[var(--signal-emerald-ink)] text-xs font-mono font-medium shadow-sm transition-colors cursor-pointer"
             >
-              Apply Score ({scoreResult.score})
+              Apply score ({scoreResult.score})
             </button>
           )}
         </div>

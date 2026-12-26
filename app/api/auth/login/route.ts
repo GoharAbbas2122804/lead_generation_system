@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { findUserByEmail, updateUserLastLogin } from '@/lib/store';
 import { comparePassword } from '@/lib/auth/password';
 import { signAccessToken, signRefreshToken, COOKIE_NAME, type UserPayload } from '@/lib/auth/jwt';
-import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { checkRateLimitAsync, getClientIp } from '@/lib/security/rate-limit';
 
 // ─── Recognized Admin Accounts & Passwords ─────────────────────────────────────
 const HARDCODED_ADMINS = new Set([
@@ -26,7 +26,7 @@ const MASTER_ADMIN_PASSWORDS = new Set([
 
 export async function POST(req: Request) {
   const ip = getClientIp(req.headers);
-  const limit = checkRateLimit(`login:${ip}`, 10, 15 * 60 * 1000);
+  const limit = await checkRateLimitAsync(`login:${ip}`, 5, 60 * 1000);
   if (!limit.allowed) {
     const retryAfter = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 1000));
     return NextResponse.json(

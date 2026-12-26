@@ -21,7 +21,7 @@ export function TwentyAIBuilderWidget({
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [logs, setLogs] = useState<string[]>([
-    'Twenty AI Engine ready. Workspace schema loaded with 11 objects.',
+    'Assistant ready. Loaded 11 workspace objects.',
   ]);
 
   const handleExecuteAI = async (textToRun = prompt) => {
@@ -52,14 +52,14 @@ export function TwentyAIBuilderWidget({
             domain: 'vercel.com',
             contactPerson: 'Guillermo Rauch',
             contactRole: 'CEO',
-            notes: 'AI Copilot auto-scaffolded from natural language prompt.',
+            notes: 'Created from assistant prompt.',
           }),
         });
         const data = await res.json();
         if (data.lead) onLeadAdded(data.lead);
         setLogs((prev) => [
           ...prev,
-          `Scaffolded new enterprise deal: Vercel Edge Acceleration Corp ($95K) in stage PROPOSAL.`,
+          'Created deal: Vercel Edge Acceleration Corp ($95K) in proposal.',
         ]);
       } else {
         const res = await fetch('/api/ai/crm', {
@@ -68,12 +68,12 @@ export function TwentyAIBuilderWidget({
           body: JSON.stringify({ action: 'copilot_chat', query: userInstruction }),
         });
         const data = await res.json();
-        setLogs((prev) => [...prev, data.reply || 'AI execution complete.']);
+        setLogs((prev) => [...prev, data.reply || 'Done.']);
       }
     } catch (err) {
       setLogs((prev) => [
         ...prev,
-        `Error executing command: ${err instanceof Error ? err.message : 'Failed'}`,
+        `Command failed: ${err instanceof Error ? err.message : 'Failed'}`,
       ]);
     } finally {
       setLoading(false);
@@ -86,33 +86,33 @@ export function TwentyAIBuilderWidget({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="ml-auto flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-[#17191c] font-medium text-xs font-mono shadow-xl hover:bg-[#f2f2f3] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+          className="ml-auto flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)] font-medium text-xs font-mono shadow-lg hover:opacity-90 active:scale-95 transition-all cursor-pointer"
         >
           <Sparkles size={14} />
-          <span>Twenty AI Assistant</span>
+          <span>CRM assistant</span>
         </button>
       ) : (
-        <div className="rounded-[24px] bg-[#121316] border border-white/10 shadow-2xl overflow-hidden text-xs text-white animate-fadeIn flex flex-col font-mono">
+        <div className="rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] shadow-xl overflow-hidden text-xs text-[var(--ink-primary)] animate-fadeIn flex flex-col font-mono">
           {/* Window Chrome Titlebar */}
-          <div className="flex items-center justify-between px-4 py-3 bg-[#17191d] border-b border-white/[0.08]">
+          <div className="flex items-center justify-between px-4 py-3 bg-[var(--surface-obsidian)] border-b border-[var(--surface-hairline)]">
             <div className="flex items-center gap-1.5">
               <span
                 onClick={() => setIsOpen(false)}
-                className="w-2.5 h-2.5 rounded-full bg-white/20 cursor-pointer hover:bg-white"
+                className="w-2.5 h-2.5 rounded-full bg-[var(--ink-tertiary)]/35 cursor-pointer hover:bg-[var(--signal-crimson)]"
               />
-              <span className="w-2.5 h-2.5 rounded-full bg-white/20" />
-              <span className="w-2.5 h-2.5 rounded-full bg-white/20" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--ink-tertiary)]/35" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--ink-tertiary)]/35" />
             </div>
 
             {/* Mode Tabs */}
-            <div className="flex items-center gap-1 p-0.5 rounded-full bg-[#121316] border border-white/10 text-[11px]">
+            <div className="flex items-center gap-1 p-0.5 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[11px]">
               <button
                 type="button"
                 onClick={() => setActiveTab('editor')}
-                className={`flex items-center gap-1 px-3 py-1 rounded-full transition-all ${
+                className={`flex items-center gap-1 px-3 py-1 rounded-full transition-all cursor-pointer ${
                   activeTab === 'editor'
-                    ? 'bg-white text-[#17191c] font-semibold'
-                    : 'text-[#979799] hover:text-white'
+                    ? 'bg-[var(--ink-primary)] text-[var(--surface-void)] font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 <Code size={11} />
@@ -121,38 +121,38 @@ export function TwentyAIBuilderWidget({
               <button
                 type="button"
                 onClick={() => setActiveTab('ai_chat')}
-                className={`flex items-center gap-1 px-3 py-1 rounded-full transition-all ${
+                className={`flex items-center gap-1 px-3 py-1 rounded-full transition-all cursor-pointer ${
                   activeTab === 'ai_chat'
-                    ? 'bg-white text-[#17191c] font-semibold'
-                    : 'text-[#979799] hover:text-white'
+                    ? 'bg-[var(--ink-primary)] text-[var(--surface-void)] font-semibold'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 <Sparkles size={11} />
-                <span>AI Chat</span>
+                <span>Chat</span>
               </button>
             </div>
 
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="text-[#979799] hover:text-white"
+              className="text-[var(--ink-tertiary)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               <Minimize2 size={13} />
             </button>
           </div>
 
           {/* Quick Action Chips */}
-          <div className="p-3 bg-[#121316] border-b border-white/[0.06] flex flex-wrap gap-1.5">
+          <div className="p-3 bg-[var(--surface-carbon)] border-b border-[var(--surface-hairline)] flex flex-wrap gap-1.5">
             {[
-              'Scaffold cloud migration enterprise deal',
-              'Evaluate ICP fit for accounts',
-              'Generate 3 follow-ups for stale leads',
+              'Create deal for cloud migration',
+              'Check ICP fit for accounts',
+              'Draft 3 follow-ups for stale leads',
             ].map((chip, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => void handleExecuteAI(chip)}
-                className="px-3 py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[10px] text-[#d4d6db] hover:text-white text-left transition-colors cursor-pointer"
+                className="px-3 py-1 rounded-full bg-[var(--surface-obsidian)] hover:opacity-80 border border-[var(--surface-hairline)] text-[10px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] text-left transition-colors cursor-pointer"
               >
                 {chip}
               </button>
@@ -160,19 +160,19 @@ export function TwentyAIBuilderWidget({
           </div>
 
           {/* Logs / Console Output Area */}
-          <div className="p-4 max-h-48 overflow-y-auto space-y-2 text-[11px] text-[#d4d6db] bg-[#0d0e10]">
+          <div className="p-4 max-h-48 overflow-y-auto space-y-2 text-[11px] text-[var(--ink-secondary)] bg-[var(--surface-void)]">
             {logs.map((log, i) => (
               <div
                 key={i}
-                className={log.startsWith('>') ? 'text-white font-bold' : 'text-[#979799]'}
+                className={log.startsWith('>') ? 'text-[var(--ink-primary)] font-semibold' : 'text-[var(--ink-secondary)]'}
               >
                 {log}
               </div>
             ))}
             {loading && (
-              <div className="flex items-center gap-1.5 text-xs text-white">
+              <div className="flex items-center gap-1.5 text-xs text-[var(--ink-primary)]">
                 <Loader2 size={12} className="animate-spin" />
-                <span>Executing AI instructions…</span>
+                <span>Running...</span>
               </div>
             )}
           </div>
@@ -183,14 +183,14 @@ export function TwentyAIBuilderWidget({
               e.preventDefault();
               void handleExecuteAI();
             }}
-            className="p-3 bg-[#17191d] border-t border-white/[0.08] space-y-2"
+            className="p-3 bg-[var(--surface-obsidian)] border-t border-[var(--surface-hairline)] space-y-2"
           >
-            <div className="flex items-center justify-between text-[10px] text-[#777b86] px-1 font-mono">
+            <div className="flex items-center justify-between text-[10px] text-[var(--ink-tertiary)] px-1 font-mono">
               <span className="flex items-center gap-1">
-                <Folder size={11} className="text-white" />
+                <Folder size={11} className="text-[var(--ink-primary)]" />
                 ~/lead_generation_system
               </span>
-              <span>AI Engine Connected</span>
+              <span>Connected</span>
             </div>
 
             <div className="relative flex items-center">
@@ -198,13 +198,13 @@ export function TwentyAIBuilderWidget({
                 type="text"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Scaffold a deal or audit pipeline..."
-                className="w-full pl-4 pr-10 py-2 rounded-full bg-[#121316] border border-white/15 text-white text-xs placeholder-[#777b86] focus:outline-none focus:border-white font-mono"
+                placeholder="Create a deal or check the pipeline..."
+                className="w-full pl-4 pr-10 py-2 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] text-xs placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--ink-primary)] font-mono"
               />
               <button
                 type="submit"
                 disabled={!prompt.trim() || loading}
-                className="absolute right-1.5 w-7 h-7 rounded-full bg-white text-[#17191c] hover:bg-[#f2f2f3] flex items-center justify-center transition-all cursor-pointer disabled:opacity-30"
+                className="absolute right-1.5 w-7 h-7 rounded-full bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)] hover:opacity-90 flex items-center justify-center transition-all cursor-pointer disabled:opacity-30"
               >
                 <ArrowUp size={13} />
               </button>

@@ -290,7 +290,7 @@ const DEFAULT_GHOST_CREW: CrewMember[] = [
     offset: 0,
     name: "Phantom Core",
     role: "Intelligence Engine",
-    says: "Waterfall enrichment active: 0% bounce, 100% verified emails! ⚡",
+    says: "Waterfall enrichment active: Deliverability-first outbound.",
   },
   {
     kind: "cat",
@@ -318,39 +318,39 @@ const DEFAULT_GHOST_COLUMNS: FooterColumn[] = [
     title: "Platform",
     links: [
       { label: "Autonomous Lead Hunter", href: "/dashboard/database", badge: "AI" },
-      { label: "Ghost Sentry Intent Radar", href: "/features/sentry" },
-      { label: "Waterfall Email Enrichment", href: "/features/enrichment" },
-      { label: "Chrome Sales Extension", href: "#" },
-      { label: "API & Webhook Engine", href: "/docs" },
+      { label: "Ghost Sentry Intent Radar", href: "#why-ghost" },
+      { label: "Waterfall Email Enrichment", href: "#deliverability" },
+      { label: "Live B2B Directory", href: "#directory" },
+      { label: "Sequence Studio", href: "#sequences" },
     ],
   },
   {
     title: "Data Sources",
     links: [
-      { label: "Google Maps Local Intel", href: "#" },
-      { label: "LinkedIn Executive Finder", href: "#" },
-      { label: "Clutch & Yelp Deep Scrapes", href: "#" },
-      { label: "Tech Stack Profiler", href: "#" },
-      { label: "Verified SMTP Ping Engine", href: "#" },
+      { label: "Google Maps Local Intel", href: "#directory" },
+      { label: "LinkedIn Executive Finder", href: "#directory" },
+      { label: "Clutch & Yelp Deep Scrapes", href: "#directory" },
+      { label: "Tech Stack Profiler", href: "#why-ghost" },
+      { label: "Verified SMTP Ping Engine", href: "#deliverability" },
     ],
   },
   {
     title: "Resources",
     links: [
-      { label: "Documentation", href: "/docs" },
-      { label: "Cold Outbound Playbook", href: "#" },
-      { label: "Deliverability Standards", href: "#" },
-      { label: "API Reference", href: "/docs/api" },
-      { label: "Live System Health", href: "#" },
+      { label: "Deliverability Flow", href: "#deliverability" },
+      { label: "Cold Outbound Studio", href: "#sequences" },
+      { label: "Sign In", href: "/login" },
+      { label: "Create Account", href: "/signup" },
+      { label: "Open Dashboard", href: "/dashboard" },
     ],
   },
   {
     title: "Company",
     links: [
-      { label: "About Ghost AI", href: "#" },
-      { label: "Customer Stories", href: "#" },
-      { label: "Security & SOC-2", href: "#" },
-      { label: "Privacy Commitment", href: "#" },
+      { label: "Why Ghost AI", href: "#why-ghost" },
+      { label: "Workspace", href: "/dashboard" },
+      { label: "Deliverability Standards", href: "#deliverability" },
+      { label: "Start Free", href: "/signup" },
       { label: "Contact Engineering", href: "mailto:support@ghost-search.ai" },
     ],
   },
@@ -359,7 +359,7 @@ const DEFAULT_GHOST_COLUMNS: FooterColumn[] = [
 const DEFAULT_GHOST_ACTIONS: FooterAction[] = [
   {
     label: "Deploy Ghost Free",
-    href: "/auth/sign-up",
+    href: "/signup",
     icon: "bolt",
     variant: "solid",
   },
@@ -775,10 +775,10 @@ export function GhostDoodleFooter({
   actions = DEFAULT_GHOST_ACTIONS,
   copyright = "© 2026 Ghost AI Inc. Built for revenue teams who move like phantoms.",
   legal = [
-    { label: "Privacy Policy", href: "#" },
-    { label: "Terms of Service", href: "#" },
-    { label: "Security & SOC-2", href: "#" },
-    { label: "Ethics & Compliance", href: "#" },
+    { label: "Platform", href: "#why-ghost" },
+    { label: "Directory", href: "#directory" },
+    { label: "Deliverability", href: "#deliverability" },
+    { label: "Sequences", href: "#sequences" },
   ],
   socials = [
     { label: "GitHub", href: "https://github.com" },
@@ -1722,7 +1722,6 @@ const CSS = `
   border-radius: 50%;
   background: var(--dcf-accent);
   box-shadow: 0 0 8px var(--dcf-accent);
-  animation: dcf-pulse 2s infinite ease-in-out;
 }
 
 .dcf-status-tag {
@@ -2103,7 +2102,7 @@ const CSS = `
   border: 1px solid rgba(243, 244, 246, 0.12);
   background: rgba(255, 255, 255, 0.02);
   color: var(--dcf-soft);
-  transition: all 0.2s;
+  transition: color 0.2s, border-color 0.2s, transform 0.2s;
 }
 
 .dcf-totop svg {

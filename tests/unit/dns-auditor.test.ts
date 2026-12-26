@@ -1,4 +1,5 @@
 // tests/unit/dns-auditor.test.ts — Unit Tests for Live DNS Auditor & Deliverability Scoring
+process.env.APP_ENCRYPTION_KEY ||= '0000000000000000000000000000000000000000000000000000000000000001';
 import { NextRequest } from 'next/server';
 import {
   type DnsAuditChecks,

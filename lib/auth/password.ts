@@ -1,22 +1,43 @@
-// lib/auth/password.ts — Cryptographic Password Hashing & Security Verification
+// lib/auth/password.ts — Argon2id password hashing with backwards-compatible bcrypt verification
 
+import { hash as argon2Hash, verify as argon2Verify } from '@node-rs/argon2';
 import bcrypt from 'bcryptjs';
 
-const SALT_ROUNDS = 10;
+// OWASP-recommended baseline for interactive logins (algorithm: 2 === Argon2id)
+const ARGON2_OPTIONS = {
+  algorithm: 2,
+  memoryCost: 19_456, // 19 MiB
+  timeCost: 2,
+  parallelism: 1,
+};
 
 /**
- * Hashes a plaintext password using bcrypt
+ * Hashes a plaintext password using Argon2id
  */
 export async function hashPassword(password: string): Promise<string> {
-  return await bcrypt.hash(password, SALT_ROUNDS);
+  return argon2Hash(password, ARGON2_OPTIONS);
 }
 
 /**
- * Compares plaintext password against a bcrypt hash
+ * Returns true if the stored hash uses a legacy algorithm (bcrypt) and should be upgraded on login
+ */
+export function needsPasswordRehash(hash: string): boolean {
+  return !hash.startsWith('$argon2id$');
+}
+
+/**
+ * Compares plaintext password against an Argon2id or legacy bcrypt hash
  */
 export async function comparePassword(password: string, hash: string): Promise<boolean> {
   if (!password || !hash) return false;
-  return await bcrypt.compare(password, hash);
+  if (hash.startsWith('$argon2')) {
+    try {
+      return await argon2Verify(hash, password);
+    } catch {
+      return false;
+    }
+  }
+  return bcrypt.compare(password, hash);
 }
 
 /**

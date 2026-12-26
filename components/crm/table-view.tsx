@@ -50,21 +50,21 @@ export function TableView({
   };
 
   return (
-    <div className="w-full rounded-[24px] bg-[#121316] border border-white/10 overflow-hidden text-xs shadow-sm font-mono">
+    <div className="w-full rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] overflow-hidden text-xs shadow-sm font-mono">
       {/* Table Header */}
-      <div className="grid grid-cols-12 gap-2 px-5 py-3.5 bg-[#17191d] border-b border-white/[0.08] text-[11px] font-medium text-[#979799] uppercase tracking-wider">
+      <div className="grid grid-cols-12 gap-2 px-5 py-3.5 bg-[var(--surface-obsidian)] border-b border-[var(--surface-hairline)] text-[11px] font-medium text-[var(--ink-secondary)] uppercase tracking-wider">
         <div className="col-span-4 flex items-center gap-2">
-          <span>Company & Deal</span>
+          <span>Company &amp; deal</span>
         </div>
-        <div className="col-span-2">Stage & Track</div>
+        <div className="col-span-2">Stage &amp; track</div>
         <div className="col-span-2">Owner</div>
-        <div className="col-span-2">Win Probability</div>
-        <div className="col-span-1 text-center">Idle Age</div>
+        <div className="col-span-2">Win probability</div>
+        <div className="col-span-1 text-center">Idle age</div>
         <div className="col-span-1 text-right">Value</div>
       </div>
 
       {/* Stage Groups */}
-      <div className="divide-y divide-white/[0.06]">
+      <div className="divide-y divide-[var(--surface-hairline)]">
         {stages.map((stage) => {
           const stageLeads = leads.filter((l) => l.stage === stage.key);
           const stageTotal = stageLeads.reduce((acc, l) => acc + (l.dealValue || 15000), 0);
@@ -75,7 +75,7 @@ export function TableView({
               {/* Collapsible Group Header */}
               <div
                 onClick={() => toggleCollapse(stage.key)}
-                className="flex items-center justify-between px-5 py-3 bg-[#17191d]/60 hover:bg-[#17191d] cursor-pointer transition-colors border-b border-white/[0.04] select-none"
+                className="flex items-center justify-between px-5 py-3 bg-[var(--surface-void)] hover:bg-[var(--surface-obsidian)] cursor-pointer transition-colors border-b border-[var(--surface-hairline)] select-none"
               >
                 <div className="flex items-center gap-2.5">
                   <button
@@ -84,38 +84,39 @@ export function TableView({
                       e.stopPropagation();
                       toggleSelectAllInStage(stageLeads);
                     }}
-                    className="text-[#979799] hover:text-white"
+                    className="text-[var(--ink-tertiary)] hover:text-[var(--ink-primary)]"
                   >
                     {stageLeads.length > 0 && stageLeads.every((l) => selectedIds.has(l.id)) ? (
-                      <CheckSquare size={13} className="text-white" />
+                      <CheckSquare size={13} className="text-[var(--signal-emerald)]" />
                     ) : (
                       <Square size={13} />
                     )}
                   </button>
 
-                  <span className="text-[#979799]">
+                  <span className="text-[var(--ink-tertiary)]">
                     {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                   </span>
 
                   <span
-                    className="w-2 h-2 rounded-full bg-white"
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: stage.dotColor }}
                   />
-                  <span className="font-semibold text-white tracking-tight">
+                  <span className="font-semibold text-[var(--ink-primary)] tracking-tight">
                     {stage.label}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] text-[#979799] bg-white/[0.06] border border-white/10">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] text-[var(--ink-secondary)] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)]">
                     {stageLeads.length}
                   </span>
                 </div>
 
-                <div className="font-mono font-bold text-white text-xs">
+                <div className="font-mono font-bold text-[var(--ink-primary)] text-xs">
                   ${(stageTotal / 1000).toFixed(1)}K
                 </div>
               </div>
 
               {/* Group Rows */}
               {!isCollapsed && (
-                <div className="divide-y divide-white/[0.04]">
+                <div className="divide-y divide-[var(--surface-hairline)]">
                   {stageLeads.map((lead) => {
                     const isSelected = selectedIds.has(lead.id);
                     const idle = lead.idleDays ?? 2;
@@ -124,8 +125,8 @@ export function TableView({
                     return (
                       <div
                         key={lead.id}
-                        className={`grid grid-cols-12 gap-2 items-center px-5 py-3 hover:bg-white/[0.03] transition-colors ${
-                          isSelected ? 'bg-white/[0.06]' : ''
+                        className={`grid grid-cols-12 gap-2 items-center px-5 py-3 hover:bg-[var(--surface-void)] transition-colors ${
+                          isSelected ? 'bg-[var(--surface-obsidian)]' : ''
                         }`}
                       >
                         {/* Col 1: Name & Company (4 cols) */}
@@ -133,29 +134,29 @@ export function TableView({
                           <button
                             type="button"
                             onClick={() => toggleSelect(lead.id)}
-                            className="text-[#979799] hover:text-white"
+                            className="text-[var(--ink-tertiary)] hover:text-[var(--ink-primary)]"
                           >
                             {isSelected ? (
-                              <CheckSquare size={13} className="text-white" />
+                              <CheckSquare size={13} className="text-[var(--signal-emerald)]" />
                             ) : (
                               <Square size={13} />
                             )}
                           </button>
 
-                          <div className="w-7 h-7 rounded-full bg-white text-[#17191c] flex items-center justify-center text-xs font-bold shrink-0">
+                          <div className="w-7 h-7 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] flex items-center justify-center text-xs font-bold shrink-0">
                             {lead.businessName.slice(0, 1)}
                           </div>
 
                           <div className="truncate">
-                            <div className="font-semibold text-white truncate flex items-center gap-1.5 font-sans">
+                            <div className="font-semibold text-[var(--ink-primary)] truncate flex items-center gap-1.5 font-sans">
                               <span>{lead.businessName}</span>
                               {lead.priority === 'urgent' && (
-                                <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-white text-[#17191c] uppercase">
+                                <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-red-50 text-[var(--signal-crimson)] border border-red-200 uppercase">
                                   Urgent
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-[#979799] truncate">
+                            <div className="text-[11px] text-[var(--ink-tertiary)] truncate">
                               {lead.city || 'Remote'} · {lead.category}
                             </div>
                           </div>
@@ -164,13 +165,13 @@ export function TableView({
                         {/* Col 2: Stage & Industry (2 cols) */}
                         <div className="col-span-2 space-y-1">
                           <span
-                            className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-white/10 text-white border border-white/20"
+                            className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-[var(--surface-obsidian)] text-[var(--ink-primary)] border border-[var(--surface-hairline)]"
                           >
                             {stage.label}
                           </span>
-                          <div className="text-[10px] text-[#979799] truncate">
+                          <div className="text-[10px] text-[var(--ink-tertiary)] truncate">
                             {lead.pipelineType === 'software'
-                              ? 'Dev Studio'
+                              ? 'Dev studio'
                               : lead.pipelineType === 'consulting'
                               ? 'Consulting'
                               : 'Sales'}
@@ -179,10 +180,10 @@ export function TableView({
 
                         {/* Col 3: Owner (2 cols) */}
                         <div className="col-span-2 flex items-center gap-2">
-                          <div className="w-5 h-5 rounded-full bg-white text-[#17191c] flex items-center justify-center text-[9px] font-bold uppercase shrink-0">
+                          <div className="w-5 h-5 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] flex items-center justify-center text-[9px] font-bold uppercase shrink-0">
                             {(lead.assignedTo || 'HW').slice(0, 2)}
                           </div>
-                          <span className="text-[#d4d6db] truncate">
+                          <span className="text-[var(--ink-secondary)] truncate">
                             {lead.assignedTo || 'Henry Wilson'}
                           </span>
                         </div>
@@ -190,13 +191,13 @@ export function TableView({
                         {/* Col 4: Probability & Meeting (2 cols) */}
                         <div className="col-span-2 space-y-1">
                           <div className="flex items-center gap-2">
-                            <div className="flex-1 h-1 rounded-full bg-white/10 overflow-hidden">
+                            <div className="flex-1 h-1 rounded-full bg-[var(--surface-obsidian)] overflow-hidden">
                               <div
-                                className="h-full bg-white"
+                                className="h-full bg-[var(--signal-emerald)]"
                                 style={{ width: `${lead.probability ?? 50}%` }}
                               />
                             </div>
-                            <span className="font-mono text-[10px] text-white">
+                            <span className="font-mono text-[10px] text-[var(--ink-primary)]">
                               {lead.probability ?? 50}%
                             </span>
                           </div>
@@ -204,7 +205,7 @@ export function TableView({
                             <button
                               type="button"
                               onClick={() => onOpenMeetingModal(lead)}
-                              className="text-[10px] text-white underline hover:text-[#d4d6db] flex items-center gap-1 cursor-pointer truncate"
+                              className="text-[10px] text-[var(--signal-emerald)] underline hover:opacity-80 flex items-center gap-1 cursor-pointer truncate"
                             >
                               <Calendar size={10} />
                               <span className="truncate">
@@ -215,14 +216,18 @@ export function TableView({
                               </span>
                             </button>
                           ) : (
-                            <span className="text-[10px] text-[#777b86]">No meeting set</span>
+                            <span className="text-[10px] text-[var(--ink-tertiary)]">No meeting set</span>
                           )}
                         </div>
 
                         {/* Col 5: Idle Age (1 col) */}
                         <div className="col-span-1 text-center">
                           <span
-                            className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/[0.04] border border-white/10 text-white"
+                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                              isStale
+                                ? 'bg-amber-50 border-amber-200 text-[var(--signal-amber)]'
+                                : 'bg-[var(--surface-obsidian)] border-[var(--surface-hairline)] text-[var(--ink-secondary)]'
+                            }`}
                           >
                             {idle}d
                           </span>
@@ -230,22 +235,22 @@ export function TableView({
 
                         {/* Col 6: Value & Action (1 col) */}
                         <div className="col-span-1 text-right flex items-center justify-end gap-1.5">
-                          <span className="font-mono font-bold text-white">
+                          <span className="font-mono font-bold text-[var(--ink-primary)]">
                             ${((lead.dealValue || 15000) / 1000).toFixed(0)}k
                           </span>
                           <button
                             type="button"
                             onClick={() => onOpenMeetingModal(lead)}
-                            className="p-1 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer"
-                            title="AI Meeting Briefing & Follow-up"
+                            className="p-1 rounded-full bg-[var(--signal-emerald)] hover:opacity-90 text-[var(--signal-emerald-ink)] transition-all cursor-pointer"
+                            title="Meeting briefing and follow-up"
                           >
                             <Sparkles size={11} />
                           </button>
                           <button
                             type="button"
                             onClick={() => onOpenEditModal(lead)}
-                            className="p-1 rounded-full bg-white/5 hover:bg-white/15 text-[#979799] hover:text-white transition-all cursor-pointer"
-                            title="Edit Deal"
+                            className="p-1 rounded-full bg-[var(--surface-obsidian)] hover:bg-[var(--surface-void)] border border-[var(--surface-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-all cursor-pointer"
+                            title="Edit deal"
                           >
                             <Edit3 size={11} />
                           </button>
@@ -255,7 +260,7 @@ export function TableView({
                   })}
 
                   {stageLeads.length === 0 && (
-                    <div className="py-3 px-5 text-xs text-[#777b86] italic">
+                    <div className="py-3 px-5 text-xs text-[var(--ink-tertiary)] italic">
                       No records in {stage.label}
                     </div>
                   )}

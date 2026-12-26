@@ -99,26 +99,26 @@ export function TwentyCompaniesTable({
   const avgDeal = filteredLeads.length > 0 ? Math.round(totalVolume / filteredLeads.length) : 0;
 
   return (
-    <div className="rounded-[24px] bg-[#121316] border border-white/10 overflow-hidden shadow-sm text-xs text-white">
-      {/* ── Top Table Action Bar ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-[#17191d] border-b border-white/[0.08]">
+    <div className="rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] overflow-hidden shadow-sm text-xs text-[var(--ink-primary)]">
+      {/* Top table action bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-[var(--surface-obsidian)] border-b border-[var(--surface-hairline)]">
         {/* Saved View Dropdown */}
         <div className="flex items-center gap-3">
           <div className="relative">
             <select
               value={activeView}
               onChange={(e) => setActiveView(e.target.value as typeof activeView)}
-              className="appearance-none pl-4 pr-9 py-2 rounded-full bg-[#121316] border border-white/15 text-white font-medium text-xs focus:outline-none focus:border-white cursor-pointer"
+              className="appearance-none pl-4 pr-9 py-2 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] font-medium text-xs focus:outline-none focus:border-[var(--ink-primary)] cursor-pointer"
             >
-              <option value="all">All Companies ({leads.length})</option>
-              <option value="icp">Ideal Customer Profile ({leads.filter((l) => l.icp).length})</option>
-              <option value="high_value">High-Value Enterprise (&gt;$40K)</option>
-              <option value="meetings">With Scheduled Meetings</option>
+              <option value="all">All companies ({leads.length})</option>
+              <option value="icp">Ideal customer profile ({leads.filter((l) => l.icp).length})</option>
+              <option value="high_value">High value (&gt;$40K)</option>
+              <option value="meetings">Meetings scheduled</option>
             </select>
-            <ChevronDown size={13} className="absolute right-3.5 top-3 text-[#979799] pointer-events-none" />
+            <ChevronDown size={13} className="absolute right-3.5 top-3 text-[var(--ink-tertiary)] pointer-events-none" />
           </div>
 
-          <span className="text-[11px] font-mono text-[#979799] hidden sm:inline">
+          <span className="text-[11px] font-mono text-[var(--ink-tertiary)] hidden sm:inline">
             {selectedIds.size > 0 ? `${selectedIds.size} selected` : `${filteredLeads.length} records`}
           </span>
         </div>
@@ -135,30 +135,30 @@ export function TwentyCompaniesTable({
                 setSortOrder('desc');
               }
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-white/15 text-[11px] font-mono text-[#d4d6db] hover:text-white hover:border-white/40 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[11px] font-mono text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--ink-primary)]/40 transition-all cursor-pointer"
           >
-            <ArrowUpDown size={12} className="text-[#979799]" />
-            <span>Sort: Value ({sortOrder})</span>
+            <ArrowUpDown size={12} className="text-[var(--ink-tertiary)]" />
+            <span>Sort: value ({sortOrder})</span>
           </button>
 
           {/* Add Column trigger */}
           <button
             type="button"
             onClick={() => setIsAddingColumn(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-white/15 text-[11px] font-mono text-[#d4d6db] hover:text-white hover:border-white/40 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[11px] font-mono text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--ink-primary)]/40 transition-all cursor-pointer"
           >
             <Plus size={12} />
-            <span>Add Field</span>
+            <span>Add field</span>
           </button>
 
-          {/* New Record Primary (White Pill) */}
+          {/* New Record Primary */}
           <button
             type="button"
             onClick={onOpenAddModal}
-            className="flex items-center gap-1.5 px-5 py-2 rounded-full bg-white hover:bg-[#f2f2f3] text-[#17191c] text-xs font-mono font-medium shadow-sm transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-5 py-2 rounded-full bg-[var(--signal-emerald)] hover:opacity-90 text-[var(--signal-emerald-ink)] text-xs font-mono font-medium shadow-sm transition-all cursor-pointer"
           >
             <Plus size={13} />
-            <span>New Record</span>
+            <span>New record</span>
           </button>
         </div>
       </div>
@@ -167,90 +167,90 @@ export function TwentyCompaniesTable({
       {isAddingColumn && (
         <form
           onSubmit={handleAddColumn}
-          className="flex items-center gap-2.5 p-3.5 bg-[#17191d] border-b border-white/15 text-xs"
+          className="flex items-center gap-2.5 p-3.5 bg-[var(--surface-obsidian)] border-b border-[var(--surface-hairline)] text-xs"
         >
-          <span className="text-white font-mono font-medium">New Field Name:</span>
+          <span className="text-[var(--ink-primary)] font-mono font-medium">Field name:</span>
           <input
             type="text"
             required
             autoFocus
             value={newColumnName}
             onChange={(e) => setNewColumnName(e.target.value)}
-            placeholder="e.g. ARR, Tech Stack, SLA Tier"
-            className="px-3.5 py-1.5 rounded-full bg-[#121316] border border-white/20 text-white text-xs focus:outline-none focus:border-white"
+            placeholder="e.g. ARR, tech stack, SLA tier"
+            className="px-3.5 py-1.5 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] text-xs focus:outline-none focus:border-[var(--ink-primary)]"
           />
           <button
             type="submit"
-            className="px-4 py-1.5 rounded-full bg-white text-[#17191c] text-xs font-mono font-medium hover:bg-[#f2f2f3] cursor-pointer"
+            className="px-4 py-1.5 rounded-full bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)] text-xs font-mono font-medium hover:opacity-90 cursor-pointer"
           >
             Add
           </button>
           <button
             type="button"
             onClick={() => setIsAddingColumn(false)}
-            className="px-3 py-1.5 text-[#979799] hover:text-white text-xs font-mono cursor-pointer"
+            className="px-3 py-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] text-xs font-mono cursor-pointer"
           >
             Cancel
           </button>
         </form>
       )}
 
-      {/* ── Table Container ── */}
+      {/* Table container */}
       <div className="overflow-x-auto scrollbar-thin">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-white/[0.08] bg-[#17191d] text-[11px] font-mono font-medium text-[#979799] uppercase tracking-wider">
+            <tr className="border-b border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[11px] font-mono font-medium text-[var(--ink-tertiary)] uppercase tracking-wider">
               <th className="p-3.5 w-10 text-center">
-                <button type="button" onClick={toggleSelectAll} className="hover:text-white cursor-pointer">
+                <button type="button" onClick={toggleSelectAll} className="hover:text-[var(--ink-primary)] cursor-pointer">
                   {selectedIds.size === filteredLeads.length && filteredLeads.length > 0 ? (
-                    <CheckSquare size={14} className="text-white" />
+                    <CheckSquare size={14} className="text-[var(--ink-primary)]" />
                   ) : (
                     <Square size={14} />
                   )}
                 </button>
               </th>
-              <th className="p-3.5 font-semibold text-white min-w-[200px]">
+              <th className="p-3.5 font-semibold text-[var(--ink-primary)] min-w-[200px]">
                 <div className="flex items-center gap-1.5">
-                  <Building2 size={13} className="text-white" />
+                  <Building2 size={13} className="text-[var(--ink-secondary)]" />
                   <span>Company</span>
                 </div>
               </th>
               <th className="p-3.5 min-w-[140px]">
                 <div className="flex items-center gap-1.5">
-                  <Globe size={13} className="text-white" />
+                  <Globe size={13} className="text-[var(--ink-secondary)]" />
                   <span>Website</span>
                 </div>
               </th>
               <th className="p-3.5 min-w-[130px]">
                 <div className="flex items-center gap-1.5">
-                  <User size={13} className="text-white" />
-                  <span>Created By</span>
+                  <User size={13} className="text-[var(--ink-secondary)]" />
+                  <span>Created by</span>
                 </div>
               </th>
               <th className="p-3.5 min-w-[160px]">
                 <div className="flex items-center gap-1.5">
-                  <MapPin size={13} className="text-white" />
+                  <MapPin size={13} className="text-[var(--ink-secondary)]" />
                   <span>Address</span>
                 </div>
               </th>
               <th className="p-3.5 min-w-[140px]">
                 <div className="flex items-center gap-1.5">
-                  <User size={13} className="text-white" />
+                  <User size={13} className="text-[var(--ink-secondary)]" />
                   <span>Owner</span>
                 </div>
               </th>
               <th className="p-3.5 min-w-[90px]">
                 <div className="flex items-center gap-1.5">
-                  <Target size={13} className="text-white" />
-                  <span>ICP Fit</span>
+                  <Target size={13} className="text-[var(--ink-secondary)]" />
+                  <span>ICP fit</span>
                 </div>
               </th>
-              <th className="p-3.5 min-w-[100px] text-right">Deal Value</th>
+              <th className="p-3.5 min-w-[100px] text-right">Deal value</th>
               <th className="p-3.5 min-w-[100px]">Stage</th>
 
               {/* Dynamic Custom Columns */}
               {customColumns.map((col) => (
-                <th key={col} className="p-3.5 min-w-[120px] text-[#979799]">
+                <th key={col} className="p-3.5 min-w-[120px] text-[var(--ink-tertiary)]">
                   {col}
                 </th>
               ))}
@@ -258,7 +258,7 @@ export function TwentyCompaniesTable({
               <th className="p-3.5 w-16 text-center">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/[0.05]">
+          <tbody className="divide-y divide-[var(--surface-hairline)]">
             {filteredLeads.map((lead) => {
               const isSelected = selectedIds.has(lead.id);
               const domain =
@@ -269,8 +269,8 @@ export function TwentyCompaniesTable({
                 <tr
                   key={lead.id}
                   onClick={() => onSelectCompany(lead)}
-                  className={`hover:bg-white/[0.04] transition-colors cursor-pointer group ${
-                    isSelected ? 'bg-white/[0.06]' : ''
+                  className={`hover:bg-[var(--surface-obsidian)]/60 transition-colors cursor-pointer group ${
+                    isSelected ? 'bg-[var(--surface-obsidian)]' : ''
                   }`}
                 >
                   {/* Select Checkbox */}
@@ -278,10 +278,10 @@ export function TwentyCompaniesTable({
                     <button
                       type="button"
                       onClick={() => toggleSelect(lead.id)}
-                      className="text-[#979799] hover:text-white cursor-pointer"
+                      className="text-[var(--ink-tertiary)] hover:text-[var(--ink-primary)] cursor-pointer"
                     >
                       {isSelected ? (
-                        <CheckSquare size={13} className="text-white" />
+                        <CheckSquare size={13} className="text-[var(--ink-primary)]" />
                       ) : (
                         <Square size={13} />
                       )}
@@ -291,53 +291,53 @@ export function TwentyCompaniesTable({
                   {/* Company Name & Icon */}
                   <td className="p-3.5">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-full bg-white text-[#17191c] flex items-center justify-center font-bold text-xs shrink-0">
+                      <div className="w-7 h-7 rounded-full bg-[var(--ink-primary)] text-[var(--surface-void)] flex items-center justify-center font-bold text-xs shrink-0">
                         {lead.businessName.slice(0, 1)}
                       </div>
                       <div className="truncate">
-                        <div className="font-semibold text-white group-hover:text-white transition-colors truncate">
+                        <div className="font-semibold text-[var(--ink-primary)] transition-colors truncate">
                           {lead.businessName}
                         </div>
-                        <div className="text-[11px] text-[#979799] truncate font-mono">{lead.category}</div>
+                        <div className="text-[11px] text-[var(--ink-tertiary)] truncate font-mono">{lead.category}</div>
                       </div>
                     </div>
                   </td>
 
                   {/* Url Domain Chip */}
                   <td className="p-3.5">
-                    <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[11px] font-mono bg-white/[0.04] border border-white/10 text-[#d4d6db]">
+                    <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[11px] font-mono bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-secondary)]">
                       {domain}
                     </span>
                   </td>
 
                   {/* Created By */}
                   <td className="p-3.5">
-                    <div className="flex items-center gap-1.5 text-[#d4d6db]">
-                      <div className="w-4 h-4 rounded-full bg-white/10 flex items-center justify-center text-[9px] text-white">
+                    <div className="flex items-center gap-1.5 text-[var(--ink-secondary)]">
+                      <div className="w-4 h-4 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] flex items-center justify-center text-[9px] text-[var(--ink-primary)]">
                         {lead.source?.slice(0, 1).toUpperCase() || 'S'}
                       </div>
                       <span className="truncate max-w-[100px] text-[11px] font-mono">
                         {lead.source === 'google_maps'
-                          ? 'Google Scraper'
+                          ? 'Google scraper'
                           : lead.source === 'Twenty CRM'
-                          ? 'Twenty System'
+                          ? 'Twenty system'
                           : lead.source || 'Direct API'}
                       </span>
                     </div>
                   </td>
 
                   {/* Address */}
-                  <td className="p-3.5 text-[#979799] truncate max-w-[180px] font-mono">
+                  <td className="p-3.5 text-[var(--ink-tertiary)] truncate max-w-[180px] font-mono">
                     {lead.address || `${lead.city || 'San Francisco'}, ${lead.state || 'CA'}`}
                   </td>
 
                   {/* Account Owner */}
                   <td className="p-3.5">
                     <div className="flex items-center gap-2">
-                      <div className="w-5 h-5 rounded-full bg-white text-[#17191c] flex items-center justify-center text-[9px] font-bold uppercase">
+                      <div className="w-5 h-5 rounded-full bg-[var(--ink-primary)] text-[var(--surface-void)] flex items-center justify-center text-[9px] font-bold uppercase">
                         {(lead.assignedTo || 'HW').slice(0, 2)}
                       </div>
-                      <span className="text-[#d4d6db] truncate max-w-[95px]">
+                      <span className="text-[var(--ink-secondary)] truncate max-w-[95px]">
                         {lead.assignedTo || 'Henry Wilson'}
                       </span>
                     </div>
@@ -348,11 +348,11 @@ export function TwentyCompaniesTable({
                     <button
                       type="button"
                       onClick={() => void onToggleICP(lead)}
-                      title="Click to toggle ICP fit"
+                      title="Toggle ICP fit"
                       className={`inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[11px] font-mono font-semibold transition-all cursor-pointer ${
                         lead.icp
-                          ? 'bg-white text-[#17191c]'
-                          : 'bg-transparent text-[#979799] border border-white/20 hover:text-white'
+                          ? 'bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)]'
+                          : 'bg-transparent text-[var(--ink-tertiary)] border border-[var(--surface-hairline)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
                       {lead.icp ? (
@@ -370,13 +370,13 @@ export function TwentyCompaniesTable({
                   </td>
 
                   {/* Deal Value */}
-                  <td className="p-3.5 text-right font-mono font-bold text-white">
+                  <td className="p-3.5 text-right font-mono font-bold text-[var(--ink-primary)]">
                     ${(lead.dealValue || 15000).toLocaleString()}
                   </td>
 
                   {/* Stage Pill */}
                   <td className="p-3.5">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-white/10 text-white border border-white/20">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-[var(--surface-obsidian)] text-[var(--ink-primary)] border border-[var(--surface-hairline)]">
                       {lead.stage}
                     </span>
                   </td>
@@ -389,9 +389,9 @@ export function TwentyCompaniesTable({
                         ? lead.tags?.[0] || 'Next.js'
                         : col === 'Contract Type'
                         ? 'Annual SLA'
-                        : '—');
+                        : '-');
                     return (
-                      <td key={col} className="p-3.5 text-[#d4d6db] text-[11px] font-mono">
+                      <td key={col} className="p-3.5 text-[var(--ink-secondary)] text-[11px] font-mono">
                         {String(val)}
                       </td>
                     );
@@ -403,16 +403,16 @@ export function TwentyCompaniesTable({
                       <button
                         type="button"
                         onClick={() => onOpenMeetingModal(lead)}
-                        className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer"
-                        title="AI Meeting Prep & Follow-up"
+                        className="p-1.5 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] hover:bg-[var(--signal-emerald)]/15 text-[var(--ink-primary)] transition-all cursor-pointer"
+                        title="Meeting prep and follow-up"
                       >
                         <Sparkles size={12} />
                       </button>
                       <button
                         type="button"
                         onClick={() => onOpenEditModal(lead)}
-                        className="p-1.5 rounded-full bg-white/5 hover:bg-white/15 text-[#979799] hover:text-white transition-all cursor-pointer"
-                        title="Edit Record"
+                        className="p-1.5 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] hover:bg-[var(--ink-primary)]/10 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-all cursor-pointer"
+                        title="Edit record"
                       >
                         <Building2 size={12} />
                       </button>
@@ -424,8 +424,8 @@ export function TwentyCompaniesTable({
 
             {filteredLeads.length === 0 && (
               <tr>
-                <td colSpan={10 + customColumns.length} className="text-center py-12 text-[#979799] font-mono">
-                  No company records match this filter view.
+                <td colSpan={10 + customColumns.length} className="text-center py-12 text-[var(--ink-tertiary)] font-mono">
+                  No companies match this filter.
                 </td>
               </tr>
             )}
@@ -433,21 +433,21 @@ export function TwentyCompaniesTable({
         </table>
       </div>
 
-      {/* ── Bottom Formula Summary Bar ── */}
-      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3 bg-[#17191d] border-t border-white/[0.08] text-[11px] font-mono text-[#979799]">
+      {/* Bottom formula summary bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3 bg-[var(--surface-obsidian)] border-t border-[var(--surface-hairline)] text-[11px] font-mono text-[var(--ink-tertiary)]">
         <div className="flex items-center gap-6">
           <span>
-            Total Records: <strong className="text-white">{filteredLeads.length}</strong>
+            Records: <strong className="text-[var(--ink-primary)]">{filteredLeads.length}</strong>
           </span>
           <span>
-            ICP Fit: <strong className="text-white">{icpCount}</strong> ({icpRate}%)
+            ICP fit: <strong className="text-[var(--ink-primary)]">{icpCount}</strong> ({icpRate}%)
           </span>
           <span>
-            Avg Deal: <strong className="text-white">${avgDeal.toLocaleString()}</strong>
+            Average deal: <strong className="text-[var(--ink-primary)]">${avgDeal.toLocaleString()}</strong>
           </span>
         </div>
         <div>
-          Total Pipeline Volume: <strong className="text-white text-xs">${totalVolume.toLocaleString()}</strong>
+          Pipeline total: <strong className="text-[var(--ink-primary)] text-xs">${totalVolume.toLocaleString()}</strong>
         </div>
       </div>
     </div>

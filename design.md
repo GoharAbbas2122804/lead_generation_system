@@ -1,12 +1,12 @@
-# Ghost Lead Hunter — Obsidian Command-Center Design System
+# Ghost Lead Hunter — Warm Paper Editorial Design System
 
-> Precision editorial telemetry on obsidian surfaces
+> Precision editorial telemetry on warm paper surfaces
 
-**Theme:** dark  
-**Approach:** Approach A — Obsidian Command-Center Tokenized  
+**Theme:** light  
+**Approach:** Unified Warm Paper Editorial (matching the landing page)  
 **Target Stack:** Next.js 16, React 19, Tailwind CSS v4, GSAP, Framer Motion, Lenis
 
-Ghost Lead Hunter pairs editorial restraint (`Newsreader` display serif at regular 400 weight, `Inter` body sans, `JetBrains Mono` telemetry) with an obsidian dark command-center surface hierarchy (`#0a0c0f` void, `#121316` carbon, `#181b20` obsidian). Color is strictly rationed: 95% achromatic obsidian surfaces and bone/slate ink, with `#34d399` emerald signal reserved for primary actions and verified telemetry within a strict 5% viewport budget.
+Ghost Lead Hunter pairs editorial restraint (`Newsreader` display serif at regular 400 weight, `Onest` body sans, `JetBrains Mono` telemetry) with a warm paper surface hierarchy (`#f8f7f3` paper canvas, `#ffffff` crisp cards, `#f2efe9` warm sand elevated fills). Color is strictly rationed: achromatic paper surfaces and charcoal/slate ink, with `#ff7a2f` signature orange reserved for primary accents and live telemetry.
 
 ---
 
@@ -14,22 +14,22 @@ Ghost Lead Hunter pairs editorial restraint (`Newsreader` display serif at regul
 
 | Token | Value | Role |
 |---|---|---|
-| `--surface-void` | `#0a0c0f` | Primary canvas / void background |
-| `--surface-carbon` | `#121316` | Card surfaces, feature panels, secondary backgrounds |
-| `--surface-obsidian` | `#181b20` | Elevated drawers, popovers, interactive controls, input fills |
-| `--surface-hairline` | `rgba(243, 244, 246, 0.08)` | 1px structural borders and dividers |
-| `--ink-primary` | `#f3f4f6` | Bone ink — display headings, primary body copy, active states |
-| `--ink-secondary` | `#9ca3af` | Slate ink — muted copy, metadata, secondary navigation |
-| `--ink-tertiary` | `#6b7280` | Tertiary labels, placeholders, disabled text |
+| `--surface-void` | `#f8f7f3` | Primary warm paper canvas |
+| `--surface-carbon` | `#ffffff` | Crisp card surfaces, sidebar, topbar |
+| `--surface-obsidian` | `#f2efe9` | Warm sand elevated drawers, popovers, inputs, hover fills |
+| `--surface-hairline` | `rgba(23, 23, 23, 0.09)` | 1px structural borders and dividers |
+| `--ink-primary` | `#171717` | Charcoal ink — display headings, primary body copy, active states |
+| `--ink-secondary` | `#5c5852` | Warm slate ink — muted copy, metadata, secondary navigation |
+| `--ink-tertiary` | `#74716c` | Stone labels, placeholders, disabled text |
 
-## Tokens — Signal Palette (Strict 5% Viewport Budget)
+## Tokens — Signal Palette
 
 | Token | Value | Role |
 |---|---|---|
-| `--signal-emerald` | `#34d399` | Primary CTA fill, live verified SMTP/DNS indicator |
-| `--signal-emerald-ink` | `#052e16` | High-contrast ink on `--signal-emerald` fill (≥ 7:1 contrast) |
-| `--signal-amber` | `#fbbf24` | Catch-all SMTP / partial DNS warning |
-| `--signal-crimson` | `#f87171` | Bounce / complaint / missing DNS error |
+| `--signal-emerald` | `#ff7a2f` | Signature orange accent & live active indicator |
+| `--signal-emerald-ink` | `#ffffff` | High-contrast text on `--signal-emerald` fill |
+| `--signal-amber` | `#d97706` | Catch-all SMTP / partial DNS warning |
+| `--signal-crimson` | `#dc2626` | Bounce / complaint / missing DNS error |
 
 ## Legacy Compatibility Aliases
 

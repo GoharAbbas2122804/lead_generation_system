@@ -5,21 +5,19 @@ import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
-  Database,
-  Filter,
-  LayoutGrid,
   Loader2,
   MapPin,
   Play,
   RefreshCw,
   Search,
-  Square,
-  X,
+  Terminal,
 } from 'lucide-react';
 import { findLocationPreset, LOCATION_PRESETS } from '@/lib/location-presets';
 import {
@@ -33,13 +31,14 @@ import type { ScrapeJobRecord } from '@/lib/store';
 import type { BackendHealthResponse, BackendSourceType } from '@/lib/backend-client';
 import { LinkedInAccountCard } from '@/components/integrations/linkedin-account-card';
 import { LiveTelemetryPanel } from '@/components/scraper/live-telemetry-panel';
+import { LiveAgentActivity } from '@/components/scraper/live-agent-activity';
 import {
   SOURCE_DETAILS,
   SOURCE_ICONS,
-  WaterfallSourceMatrix,
 } from '@/components/scraper/waterfall-source-matrix';
 
 type Job = ScrapeJobRecord;
+type WizardStep = 1 | 2 | 3;
 
 type FilterState = {
   minRating: number;
@@ -47,20 +46,6 @@ type FilterState = {
   hasPhone: boolean;
   hasEmail: boolean;
   hasWebsite: boolean;
-  hourlyRate: string;
-  minProjectSize: string;
-  jobTitle: string;
-  fundingStage: string;
-  hiringRole: string;
-  propertyType: string;
-};
-
-type RunMeta = {
-  jobId: string;
-  quota: number;
-  existingDbCount: number;
-  neededCount: number;
-  fromDatabase: boolean;
 };
 
 const DEFAULT_LOCATION = LOCATION_PRESETS[0];
@@ -71,34 +56,24 @@ const DEFAULT_FILTERS: FilterState = {
   hasPhone: false,
   hasEmail: false,
   hasWebsite: false,
-  hourlyRate: '',
-  minProjectSize: '',
-  jobTitle: '',
-  fundingStage: '',
-  hiringRole: '',
-  propertyType: '',
 };
+
+const CATEGORY_TABS = ['all', 'Local Search', 'Decision Makers', 'B2B & Tech', 'High-Intent'] as const;
+const RESULT_PRESETS = [10, 25, 50, 100];
 
 const STATUS_LABELS: Record<Job['status'], string> = {
-  pending: 'Queued',
-  running: 'Running',
-  completed: 'Completed',
+  pending: 'Waiting',
+  running: 'Searching',
+  completed: 'Done',
   failed: 'Failed',
-  cancelled: 'Cancelled',
+  cancelled: 'Stopped',
 };
 
-const FOCUS_RING =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]';
-
-const INPUT_CLASS =
-  `w-full h-10 px-3 rounded-[10px] bg-[var(--surface-void)] border border-[var(--surface-hairline)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] transition-colors hover:border-[var(--ink-secondary)]/40 ${FOCUS_RING}`;
-
-function formatTimestamp(iso?: string): string {
-  if (!iso) return '—';
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return '—';
-  return parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
+const SOURCE_NOTE: Partial<Record<BackendSourceType, string>> = {
+  google: 'No API key',
+  linkedin: 'X-Ray',
+  linkedin_jobs: 'Fast API',
+};
 
 function formatDateShort(iso?: string): string {
   if (!iso) return '—';
@@ -112,29 +87,30 @@ function formatDateShort(iso?: string): string {
   });
 }
 
-function statusPillClasses(status: Job['status']): string {
+function statusClasses(status: Job['status']): string {
   switch (status) {
     case 'running':
     case 'pending':
-      return 'bg-[var(--signal-emerald)]/15 text-[var(--signal-emerald)] border-[var(--signal-emerald)]/35';
+      return 'border-[var(--signal-emerald)]/35 bg-[var(--signal-emerald)]/10 text-[var(--signal-emerald)]';
     case 'completed':
-      return 'bg-[var(--surface-obsidian)] text-[var(--signal-emerald)] border-[var(--signal-emerald)]/30';
+      return 'border-emerald-600/25 bg-emerald-500/10 text-emerald-700';
     case 'failed':
-      return 'bg-[var(--signal-crimson)]/15 text-[var(--signal-crimson)] border-[var(--signal-crimson)]/35';
+      return 'border-[var(--signal-crimson)]/30 bg-[var(--signal-crimson)]/10 text-[var(--signal-crimson)]';
     case 'cancelled':
-      return 'bg-[var(--signal-amber)]/15 text-[var(--signal-amber)] border-[var(--signal-amber)]/35';
+      return 'border-[var(--signal-amber)]/35 bg-[var(--signal-amber)]/10 text-[var(--signal-amber)]';
   }
 }
 
 export default function ScraperHubPage() {
-  const shouldReduceMotion = useReducedMotion();
+  const reduced = useReducedMotion();
 
-  // Workbench configuration state
-  const [dataSource, setDataSource] = useState<BackendSourceType>('google');
-  const [sourceCategory, setSourceCategory] = useState<string>('all');
-  const [matrixOpen, setMatrixOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  // View state: null = Apollo tool cards grid; source = 3-step guided wizard
+  const [selectedTool, setSelectedTool] = useState<BackendSourceType | null>(null);
+  const [step, setStep] = useState<WizardStep>(1);
+  const [category, setCategory] = useState<(typeof CATEGORY_TABS)[number]>('all');
+  const [logsOpen, setLogsOpen] = useState(false);
 
+  // Query state
   const [businessType, setBusinessType] = useState('');
   const [location, setLocation] = useState(DEFAULT_LOCATION.label);
   const [target, setTarget] = useState({
@@ -147,115 +123,80 @@ export default function ScraperHubPage() {
   const [forceScrape, setForceScrape] = useState(false);
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
 
-  // Autocomplete dropdown state
-  const [showBusinessDropdown, setShowBusinessDropdown] = useState(false);
-  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
-  const [locationResults, setLocationResults] = useState<WorldLocationOption[]>(
-    WORLD_CITIES_AND_COUNTRIES.slice(0, 12)
+  // Autocomplete
+  const [showBizDropdown, setShowBizDropdown] = useState(false);
+  const [showLocDropdown, setShowLocDropdown] = useState(false);
+  const [locResults, setLocResults] = useState<WorldLocationOption[]>(
+    WORLD_CITIES_AND_COUNTRIES.slice(0, 8)
   );
-  const [searchingLocation, setSearchingLocation] = useState(false);
-  const businessDropdownRef = useRef<HTMLDivElement>(null);
-  const locationDropdownRef = useRef<HTMLDivElement>(null);
+  const [searchingLoc, setSearchingLoc] = useState(false);
 
-  // Jobs, telemetry & health state (single poller)
+  // Jobs, logs, health
   const [jobs, setJobs] = useState<Job[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
-  const [runMetaByJobId, setRunMetaByJobId] = useState<Record<string, RunMeta>>({});
   const [selectedJobLogs, setSelectedJobLogs] = useState<string[]>([]);
   const [backendLogs, setBackendLogs] = useState<string[]>([]);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [pollingPaused, setPollingPaused] = useState(false);
   const [pollWarning, setPollWarning] = useState<string | null>(null);
-
   const [backendHealth, setBackendHealth] = useState<BackendHealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
-  const offlineFailuresRef = useRef(0);
 
-  // Action feedback state (separate from background polling errors)
   const [launching, setLaunching] = useState(false);
   const [cancellingJobId, setCancellingJobId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const activeSourceMeta = SOURCE_DETAILS[dataSource];
-  const ActiveSourceIcon = SOURCE_ICONS[dataSource];
+  const offlineFailuresRef = useRef(0);
+  const allSources = useMemo(() => Object.keys(SOURCE_DETAILS) as BackendSourceType[], []);
 
-  const activeJob = useMemo(() => {
-    if (!selectedJobId) return null;
-    return jobs.find((item) => item.id === selectedJobId) || null;
-  }, [jobs, selectedJobId]);
+  const visibleSources = useMemo(() => {
+    if (category === 'all') return allSources;
+    return allSources.filter((key) => SOURCE_DETAILS[key].category === category);
+  }, [allSources, category]);
 
-  const activeJobMeta = activeJob ? runMetaByJobId[activeJob.id] : undefined;
-  const isRunning = activeJob?.status === 'running' || activeJob?.status === 'pending';
+  const activeMeta = selectedTool ? SOURCE_DETAILS[selectedTool] : null;
+  const activeJob = useMemo(
+    () => jobs.find((j) => j.id === selectedJobId) || jobs[0] || null,
+    [jobs, selectedJobId]
+  );
+  const isRunning = useMemo(
+    () => jobs.some((j) => j.status === 'running' || j.status === 'pending'),
+    [jobs]
+  );
 
-  // Use the job's saved quota as progress denominator instead of the live slider value
-  const activeJobQuota = activeJobMeta?.quota ?? null;
-  const progressPercent = useMemo(() => {
-    if (!activeJob) return 0;
-    if (activeJob.status === 'completed') return 100;
-    if (activeJob.status === 'failed' || activeJob.status === 'cancelled') {
-      if (activeJobQuota && activeJobQuota > 0) {
-        return Math.min(100, Math.round((activeJob.resultsCount / activeJobQuota) * 100));
-      }
-      return 0;
-    }
-    if (activeJobQuota && activeJobQuota > 0) {
-      return Math.min(98, Math.round((activeJob.resultsCount / activeJobQuota) * 100));
-    }
-    return activeJob.resultsCount > 0 ? Math.min(95, activeJob.resultsCount * 4) : 0;
-  }, [activeJob, activeJobQuota]);
+  const bizSuggestions = useMemo(() => {
+    const pool = activeMeta
+      ? [...activeMeta.suggestions, ...BUSINESS_NICHE_CATALOG]
+      : BUSINESS_NICHE_CATALOG;
+    return filterPrefixFirst(Array.from(new Set(pool)), businessType, (item) => item, 6);
+  }, [activeMeta, businessType]);
 
-  const nicheSuggestions = useMemo(() => {
-    const merged = Array.from(new Set([...activeSourceMeta.suggestions, ...BUSINESS_NICHE_CATALOG]));
-    if (!businessType.trim()) return activeSourceMeta.suggestions;
-    return filterPrefixFirst(merged, businessType, (item) => item, 10);
-  }, [activeSourceMeta.suggestions, businessType]);
+  const activeFilterCount = useMemo(() => {
+    let n = 0;
+    if (filters.hasEmail) n += 1;
+    if (filters.hasPhone) n += 1;
+    if (filters.hasWebsite) n += 1;
+    if (filters.minRating > 0) n += 1;
+    return n;
+  }, [filters]);
 
-  // Outside click handlers for autocomplete dropdowns
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const node = event.target as Node;
-      if (businessDropdownRef.current && !businessDropdownRef.current.contains(node)) {
-        setShowBusinessDropdown(false);
-      }
-      if (locationDropdownRef.current && !locationDropdownRef.current.contains(node)) {
-        setShowLocationDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Escape key closes source matrix drawer
-  useEffect(() => {
-    if (!matrixOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMatrixOpen(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [matrixOpen]);
-
-  // Debounced world location search
   const runLocationSearch = useCallback(async (query: string) => {
-    setSearchingLocation(true);
+    setSearchingLoc(true);
     try {
       const results = await searchWorldLocations(query);
-      setLocationResults(results);
+      setLocResults(results);
     } finally {
-      setSearchingLocation(false);
+      setSearchingLoc(false);
     }
   }, []);
 
   useEffect(() => {
-    if (!showLocationDropdown) return;
-    const timer = window.setTimeout(() => {
-      void runLocationSearch(location);
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [location, showLocationDropdown, runLocationSearch]);
+    if (!showLocDropdown) return;
+    const t = window.setTimeout(() => void runLocationSearch(location), 180);
+    return () => window.clearTimeout(t);
+  }, [location, showLocDropdown, runLocationSearch]);
 
-  // Backend health check
   const checkHealth = useCallback(async (manual = false) => {
     if (manual) {
       setHealthLoading(true);
@@ -265,11 +206,9 @@ export default function ScraperHubPage() {
       const res = await fetch('/api/backend-health', { cache: 'no-store' });
       const data = (await res.json()) as BackendHealthResponse;
       setBackendHealth(data);
-      if (data.online) {
-        offlineFailuresRef.current = 0;
-      } else {
-        offlineFailuresRef.current = Math.min(offlineFailuresRef.current + 1, 4);
-      }
+      offlineFailuresRef.current = data.online
+        ? 0
+        : Math.min(offlineFailuresRef.current + 1, 4);
     } catch {
       setBackendHealth({ online: false, url: 'http://localhost:4000', mode: 'standalone_backend' });
       offlineFailuresRef.current = Math.min(offlineFailuresRef.current + 1, 4);
@@ -278,9 +217,8 @@ export default function ScraperHubPage() {
     }
   }, []);
 
-  // Single unified poller for jobs + backend logs + health (with offline backoff)
   const pollJobsAndLogs = useCallback(async (focusJobId?: string | null) => {
-    const targetJobId = focusJobId !== undefined ? focusJobId : selectedJobId;
+    const targetId = focusJobId !== undefined ? focusJobId : selectedJobId;
     try {
       const [jobsRes, logsRes] = await Promise.allSettled([
         fetch('/api/scraper/jobs', { cache: 'no-store' }),
@@ -292,23 +230,19 @@ export default function ScraperHubPage() {
         if (Array.isArray(jobsData.jobs)) {
           setJobs(jobsData.jobs);
           setPollWarning(null);
-          // Only auto-attach if there is a currently running/pending job and user hasn't picked another
-          setSelectedJobId((current) => {
-            if (current) return current;
+          setSelectedJobId((cur) => {
+            if (cur) return cur;
             const live = jobsData.jobs?.find((j) => j.status === 'running' || j.status === 'pending');
             return live ? live.id : null;
           });
-          if (targetJobId) {
-            const matched = jobsData.jobs.find((j) => j.id === targetJobId);
-            if (matched?.logs && matched.logs.length > 0) {
-              setSelectedJobLogs(matched.logs);
-            } else if (matched?.progressMessage) {
-              setSelectedJobLogs([matched.progressMessage]);
-            }
+          if (targetId) {
+            const matched = jobsData.jobs.find((j) => j.id === targetId);
+            if (matched?.logs?.length) setSelectedJobLogs(matched.logs);
+            else if (matched?.progressMessage) setSelectedJobLogs([matched.progressMessage]);
           }
         }
       } else if (jobsRes.status === 'rejected') {
-        setPollWarning('Job sync paused — unable to reach /api/scraper/jobs.');
+        setPollWarning('Unable to refresh recent searches.');
       }
 
       if (logsRes.status === 'fulfilled' && logsRes.value.ok) {
@@ -321,7 +255,7 @@ export default function ScraperHubPage() {
         }
       }
     } catch {
-      setPollWarning('Telemetry sync interrupted. Will retry automatically.');
+      setPollWarning('Sync interrupted. Retrying automatically.');
     }
   }, [selectedJobId]);
 
@@ -330,82 +264,58 @@ export default function ScraperHubPage() {
     void pollJobsAndLogs();
   }, [checkHealth, pollJobsAndLogs]);
 
-  // Adaptive polling schedule with exponential backoff when backend is offline
   useEffect(() => {
     if (pollingPaused) return;
-
-    const isOnline = Boolean(backendHealth?.online);
     const delayMs = isRunning
       ? 2000
-      : isOnline
+      : backendHealth?.online
         ? 10000
         : Math.min(60000, 10000 * Math.pow(2, Math.max(0, offlineFailuresRef.current - 1)));
-
     const timer = window.setTimeout(() => {
       void pollJobsAndLogs();
       void checkHealth(false);
     }, delayMs);
-
     return () => window.clearTimeout(timer);
   }, [backendHealth?.online, isRunning, pollingPaused, pollJobsAndLogs, checkHealth, lastSyncedAt, jobs]);
 
-  const handleSelectSource = (nextSource: BackendSourceType) => {
-    setDataSource(nextSource);
-    const meta = SOURCE_DETAILS[nextSource];
-    if (!businessType.trim() && meta.suggestions.length > 0) {
-      setBusinessType(meta.suggestions[0]);
+  const openTool = (source: BackendSourceType) => {
+    setSelectedTool(source);
+    setStep(1);
+    setError(null);
+    setNotice(null);
+    const suggestion = SOURCE_DETAILS[source].suggestions[0];
+    if (!businessType.trim() && suggestion) {
+      setBusinessType(suggestion);
     }
   };
 
   const selectPresetLocation = (label: string) => {
     setLocation(label);
     const preset = findLocationPreset(label);
-    if (preset) {
-      setTarget({ lat: preset.lat, lng: preset.lng, label: preset.label });
-    }
+    if (preset) setTarget({ lat: preset.lat, lng: preset.lng, label: preset.label });
   };
 
-  const updateFilter = <K extends keyof FilterState>(key: K, value: FilterState[K]) => {
-    setFilters((current) => ({ ...current, [key]: value }));
-  };
-
-  const activeFilterCount = useMemo(() => {
-    let count = 0;
-    if (filters.hasEmail) count += 1;
-    if (filters.hasPhone) count += 1;
-    if (filters.hasWebsite) count += 1;
-    if (filters.minRating > 0) count += 1;
-    if (filters.minReviews > 0) count += 1;
-    if (filters.hourlyRate.trim()) count += 1;
-    if (filters.minProjectSize.trim()) count += 1;
-    if (filters.jobTitle.trim()) count += 1;
-    if (filters.fundingStage.trim()) count += 1;
-    if (filters.hiringRole.trim()) count += 1;
-    if (filters.propertyType.trim()) count += 1;
-    return count;
-  }, [filters]);
-
-  const startScrape = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!businessType.trim() || !location.trim() || isRunning || launching) return;
+  const startScrape = async (event?: FormEvent) => {
+    if (event) event.preventDefault();
+    if (!selectedTool || !businessType.trim() || !location.trim() || isRunning || launching) return;
 
     setLaunching(true);
     setError(null);
     setNotice(null);
-    setSelectedJobLogs([`Dispatching ${activeSourceMeta.label} query for "${businessType.trim()}" in "${location.trim()}"...`]);
-
-    const submittedQuota = maxResults;
+    setSelectedJobLogs([
+      `Starting ${SOURCE_DETAILS[selectedTool].label} search for "${businessType.trim()}" in "${location.trim()}"...`,
+    ]);
 
     try {
       const response = await fetch('/api/scraper/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          dataSource,
+          dataSource: selectedTool,
           businessType: businessType.trim(),
           location: location.trim(),
           radius: radiusKm,
-          maxResults: submittedQuota,
+          maxResults,
           targetLat: target.lat,
           targetLng: target.lng,
           forceScrape,
@@ -427,44 +337,25 @@ export default function ScraperHubPage() {
       };
 
       if (!response.ok) {
-        throw new Error(data.error || 'Unable to launch scrape job.');
+        throw new Error(data.error || 'Could not start search.');
       }
 
       if (data.job) {
-        const job = data.job;
-        setJobs((prev) => [job, ...prev.filter((item) => item.id !== job.id)]);
-        setSelectedJobId(job.id);
-        setRunMetaByJobId((prev) => ({
-          ...prev,
-          [job.id]: {
-            jobId: job.id,
-            quota: submittedQuota,
-            existingDbCount: data.fromDatabase ? data.count || 0 : data.existingDbCount || 0,
-            neededCount: data.fromDatabase ? 0 : data.neededCount ?? submittedQuota,
-            fromDatabase: Boolean(data.fromDatabase),
-          },
-        }));
+        setJobs((prev) => [data.job!, ...prev.filter((item) => item.id !== data.job!.id)]);
+        setSelectedJobId(data.job.id);
       }
 
       if (data.fromDatabase) {
-        const hitCount = data.count ?? 0;
-        setNotice(`Retrieved ${hitCount} matching leads directly from database cache.`);
-        setSelectedJobLogs([
-          `[DB-CACHE] Returned ${hitCount} verified matches for "${businessType.trim()}" in "${location.trim()}".`,
-          '[COMPLETE] No backend crawler needed; leads are ready in Leads Portal.',
-        ]);
+        setNotice(`Found ${data.count ?? 0} matching leads instantly from your database.`);
       } else {
-        const existing = data.existingDbCount ?? 0;
-        const needed = data.neededCount ?? submittedQuota;
         setNotice(
-          existing > 0
-            ? `Found ${existing} DB matches; dispatched ${activeSourceMeta.label} for ${needed} additional leads.`
-            : `Dispatched ${activeSourceMeta.label} for ${needed} leads in ${location.trim()}.`
+          `Started ${SOURCE_DETAILS[selectedTool].label} for up to ${data.neededCount ?? maxResults} leads in ${location.trim()}.`
         );
         void pollJobsAndLogs(data.job?.id);
       }
-    } catch (startErr) {
-      const msg = startErr instanceof Error ? startErr.message : 'Unable to start discovery session.';
+      setSelectedTool(null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to start search.';
       setError(msg);
       setSelectedJobLogs([`ERROR: ${msg}`]);
     } finally {
@@ -477,804 +368,692 @@ export default function ScraperHubPage() {
     setCancellingJobId(jobId);
     setError(null);
     try {
-      const response = await fetch('/api/scraper/jobs', {
+      const res = await fetch('/api/scraper/jobs', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ jobId }),
       });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error || 'Unable to cancel scrape job.');
-      setNotice('Cancellation requested for active job.');
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(data.error || 'Unable to stop search.');
+      setNotice('Stop requested.');
       void pollJobsAndLogs(jobId);
-    } catch (cancelErr) {
-      setError(cancelErr instanceof Error ? cancelErr.message : 'Unable to cancel scrape job.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to stop search.');
     } finally {
       setCancellingJobId(null);
     }
   };
 
-  const handleInspectJob = (job: Job) => {
-    setSelectedJobId(job.id);
-    if (job.logs && job.logs.length > 0) {
-      setSelectedJobLogs(job.logs);
-    } else if (job.progressMessage) {
-      setSelectedJobLogs([job.progressMessage]);
-    } else {
-      setSelectedJobLogs([]);
-    }
-  };
-
-  const healthLabel = healthLoading && !backendHealth
-    ? 'Checking backend...'
-    : backendHealth?.online
-      ? `Backend online${backendHealth.proxyPool ? ` · ${backendHealth.proxyPool.healthyCount}/${backendHealth.proxyPool.totalProxies} proxies` : ''}`
-      : 'Backend offline (port 4000)';
-
   const backendOnline = Boolean(backendHealth?.online);
-  const allSources = Object.keys(SOURCE_DETAILS) as BackendSourceType[];
+  const progressRatio = activeJob
+    ? activeJob.status === 'completed'
+      ? 1
+      : activeJob.status === 'pending'
+        ? 0.15
+        : Math.max(0.18, Math.min(0.95, (activeJob.resultsCount ?? 0) / Math.max(1, maxResults)))
+    : 0;
 
   return (
-    <div className="min-h-screen bg-[var(--surface-void)] text-[var(--ink-primary)]">
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        {/* Header */}
-        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--surface-hairline)]">
-          <div>
-            <h1 className="font-serif font-normal text-3xl sm:text-4xl tracking-[-0.02em] text-[var(--ink-primary)]">
-              Lead Discovery Workbench
-            </h1>
-            <p className="text-sm text-[var(--ink-secondary)] mt-1">
-              Query 12 verified sources via database-first lookup and the Obscura backend queue.
-            </p>
-          </div>
+    <div className="space-y-8">
+      {/* Clean Header */}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--surface-hairline)] pb-6">
+        <div className="max-w-xl">
+          <h1 className="font-serif text-3xl font-normal tracking-[-0.02em] text-[var(--ink-primary)] sm:text-4xl">
+            Lead Finder
+          </h1>
+          <p className="mt-2 text-sm text-[var(--ink-secondary)] sm:text-base">
+            Pick a source tool, enter who you want to reach, and let Ghost collect verified leads in 3 simple steps.
+          </p>
+        </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <div
-              role="status"
-              aria-live="polite"
-              className="h-9 px-3 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] flex items-center gap-2 font-mono text-xs text-[var(--ink-secondary)]"
-            >
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${
-                  healthLoading && !backendHealth
-                    ? 'bg-[var(--ink-tertiary)]'
-                    : backendOnline
-                      ? 'bg-[var(--signal-emerald)]'
-                      : 'bg-[var(--signal-amber)]'
-                }`}
-              />
-              <span className="text-[var(--ink-primary)]">{healthLabel}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 font-mono text-xs ${
+              backendOnline
+                ? 'border-emerald-600/25 bg-emerald-500/10 text-emerald-700'
+                : 'border-[var(--signal-amber)]/35 bg-[var(--signal-amber)]/10 text-[var(--signal-amber)]'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                backendOnline ? 'bg-emerald-600' : 'bg-[var(--signal-amber)]'
+              }`}
+              aria-hidden="true"
+            />
+            {healthLoading && !backendHealth
+              ? 'Checking engine'
+              : backendOnline
+                ? 'Engine ready'
+                : 'Engine offline'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              void checkHealth(true);
+              void pollJobsAndLogs();
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] px-3.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+          >
+            <RefreshCw size={13} aria-hidden="true" />
+            Refresh
+          </button>
+        </div>
+      </header>
+
+      {/* Feedback notices */}
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-2xl border border-[var(--signal-crimson)]/30 bg-[var(--signal-crimson)]/10 px-4 py-3 text-sm text-[var(--signal-crimson)]"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle size={16} aria-hidden="true" />
+            {error}
+          </span>
+          <button type="button" onClick={() => setError(null)} className="text-xs underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {notice && (
+        <div className="flex items-start justify-between gap-3 rounded-2xl border border-emerald-600/25 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 size={16} aria-hidden="true" />
+            {notice}
+          </span>
+          <Link href="/dashboard/leads" className="shrink-0 text-xs font-medium underline">
+            View leads
+          </Link>
+        </div>
+      )}
+
+      {/* Live animated Ghost Agent visual stage (replaces flat progress bar) */}
+      {activeJob && (activeJob.status === 'running' || activeJob.status === 'pending') && (
+        <LiveAgentActivity
+          query={activeJob.query || 'Searching leads...'}
+          sourceLabel={activeMeta?.label || 'Source'}
+          status={activeJob.status}
+          progressMessage={activeJob.progressMessage}
+          resultsCount={activeJob.resultsCount ?? 0}
+          targetCount={maxResults}
+          stopping={cancellingJobId === activeJob.id}
+          onStop={() => void cancelScrape(activeJob.id)}
+        />
+      )}
+
+      {/* Main area: Apollo Tool Grid OR 3-Step Guided Wizard */}
+      <AnimatePresence mode="wait">
+        {!selectedTool ? (
+          <motion.section
+            key="tool-grid"
+            initial={reduced ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="space-y-5"
+          >
+            {/* Simple category pills */}
+            <div className="flex flex-wrap items-center gap-2">
+              {CATEGORY_TABS.map((tab) => {
+                const active = category === tab;
+                const count =
+                  tab === 'all'
+                    ? allSources.length
+                    : allSources.filter((k) => SOURCE_DETAILS[k].category === tab).length;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setCategory(tab)}
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-xs font-medium transition-colors ${
+                      active
+                        ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white'
+                        : 'border-[var(--surface-hairline)] bg-[var(--surface-carbon)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {tab === 'all' ? 'All tools' : tab}
+                    <span className="font-mono text-[10px] opacity-70">{count}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            <button
-              type="button"
-              onClick={() => void checkHealth(true)}
-              disabled={healthLoading}
-              aria-label="Refresh backend health"
-              className={`h-9 px-3 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-xs font-mono text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--ink-secondary)]/50 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${FOCUS_RING}`}
-            >
-              <RefreshCw
-                size={13}
-                className={healthLoading ? 'animate-spin motion-reduce:animate-none' : ''}
-              />
-              <span>Retry</span>
-            </button>
-          </div>
-        </header>
+            {/* Separate clean Apollo-style card per scraper tool */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleSources.map((sourceKey) => {
+                const meta = SOURCE_DETAILS[sourceKey];
+                const Icon = SOURCE_ICONS[sourceKey];
+                const note = SOURCE_NOTE[sourceKey];
+                return (
+                  <button
+                    key={sourceKey}
+                    type="button"
+                    onClick={() => openTool(sourceKey)}
+                    className="group flex h-full flex-col justify-between rounded-3xl border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] p-5 text-left shadow-[var(--elevation-card)] transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-[var(--signal-emerald)]/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--ink-primary)] transition-colors group-hover:text-[var(--signal-emerald)]">
+                          <Icon size={18} aria-hidden="true" />
+                        </span>
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] ${
+                            sourceKey === 'google'
+                              ? 'border-[var(--signal-emerald)]/35 bg-[var(--signal-emerald)]/10 text-[var(--signal-emerald)]'
+                              : 'border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--ink-secondary)]'
+                          }`}
+                        >
+                          {note || meta.category}
+                        </span>
+                      </div>
 
-        {/* Explicit Severity Alerts */}
-        <AnimatePresence initial={false}>
-          {error && (
-            <motion.div
-              key="scraper-error"
-              role="alert"
-              initial={shouldReduceMotion ? false : { opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
-              transition={{ duration: 0.16 }}
-              className="px-4 py-3 rounded-[14px] bg-[var(--signal-crimson)]/10 border border-[var(--signal-crimson)]/40 text-sm text-[var(--signal-crimson)] flex items-start justify-between gap-3"
-            >
-              <div className="flex items-start gap-2.5">
-                <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                <span>{error}</span>
-              </div>
-              <button
-                type="button"
-                aria-label="Dismiss error alert"
-                onClick={() => setError(null)}
-                className={`p-1 rounded-md text-[var(--signal-crimson)] hover:bg-[var(--signal-crimson)]/15 transition-colors cursor-pointer ${FOCUS_RING}`}
-              >
-                <X size={15} />
-              </button>
-            </motion.div>
-          )}
+                      <h2 className="mt-4 text-base font-medium text-[var(--ink-primary)]">
+                        {meta.label}
+                      </h2>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                        {meta.description}
+                      </p>
+                    </div>
 
-          {notice && !error && (
-            <motion.div
-              key="scraper-notice"
-              role="status"
-              initial={shouldReduceMotion ? false : { opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
-              transition={{ duration: 0.16 }}
-              className="px-4 py-3 rounded-[14px] bg-[var(--signal-emerald)]/10 border border-[var(--signal-emerald)]/35 text-sm text-[var(--ink-primary)] flex items-start justify-between gap-3"
-            >
-              <div className="flex items-start gap-2.5">
-                <CheckCircle2 size={16} className="shrink-0 mt-0.5 text-[var(--signal-emerald)]" />
-                <span>{notice}</span>
-              </div>
-              <button
-                type="button"
-                aria-label="Dismiss notification"
-                onClick={() => setNotice(null)}
-                className={`p-1 rounded-md text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-obsidian)] transition-colors cursor-pointer ${FOCUS_RING}`}
-              >
-                <X size={15} />
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Two-Column Command Workbench */}
-        <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-6 items-start">
-          {/* LEFT RAIL: Query Configuration */}
-          <form
-            onSubmit={startScrape}
-            className="rounded-[20px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] p-5 space-y-5"
+                    <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--surface-hairline)] pt-3.5">
+                      <span className="truncate font-mono text-[11px] text-[var(--ink-tertiary)]">
+                        {meta.suggestions.slice(0, 2).join(', ')}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--ink-primary)] group-hover:text-[var(--signal-emerald)]">
+                        Use tool
+                        <ArrowRight size={13} aria-hidden="true" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </motion.section>
+        ) : (
+          <motion.section
+            key={`wizard-${selectedTool}`}
+            initial={reduced ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="mx-auto max-w-3xl rounded-3xl border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] p-6 shadow-[var(--elevation-card)] sm:p-8"
           >
-            {/* Source Selector */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="scraper-source-select" className="text-sm font-medium text-[var(--ink-primary)]">
-                  Data Source
-                </label>
+            {/* Wizard header */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--surface-hairline)] pb-5">
+              <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setMatrixOpen(true)}
-                  className={`text-xs font-mono text-[var(--signal-emerald)] hover:underline flex items-center gap-1 cursor-pointer rounded ${FOCUS_RING}`}
+                  onClick={() => setSelectedTool(null)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-3 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
                 >
-                  <LayoutGrid size={12} />
-                  <span>Compare 12 engines</span>
+                  <ArrowLeft size={13} aria-hidden="true" />
+                  All tools
                 </button>
+                <div className="min-w-0">
+                  <h2 className="truncate font-serif text-2xl font-normal tracking-[-0.02em] text-[var(--ink-primary)]">
+                    {activeMeta?.label}
+                  </h2>
+                  {selectedTool === 'google' && (
+                    <p className="text-xs text-[var(--signal-emerald)]">
+                      No Google Maps API key required
+                    </p>
+                  )}
+                </div>
               </div>
 
-              <div className="relative">
-                <select
-                  id="scraper-source-select"
-                  value={dataSource}
-                  onChange={(e) => handleSelectSource(e.target.value as BackendSourceType)}
-                  className={`${INPUT_CLASS} pr-9 cursor-pointer`}
-                >
-                  {allSources.map((key) => (
-                    <option key={key} value={key} className="bg-[var(--surface-obsidian)] text-[var(--ink-primary)]">
-                      {SOURCE_DETAILS[key].label} — {SOURCE_DETAILS[key].category}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2.5 pt-1 text-xs text-[var(--ink-secondary)]">
-                <ActiveSourceIcon size={14} className="text-[var(--signal-emerald)] shrink-0" />
-                <span className="truncate">{activeSourceMeta.targetAudience}</span>
-              </div>
-            </div>
-
-            <div className="h-px bg-[var(--surface-hairline)]" />
-
-            {/* Niche / Target Query */}
-            <div className="space-y-2 relative" ref={businessDropdownRef}>
-              <label htmlFor="scraper-niche-input" className="block text-sm font-medium text-[var(--ink-primary)]">
-                Target Niche or Role
-              </label>
-              <div className="relative">
-                <Search
-                  size={14}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-tertiary)]"
-                />
-                <input
-                  id="scraper-niche-input"
-                  type="text"
-                  value={businessType}
-                  onChange={(e) => {
-                    setBusinessType(e.target.value);
-                    setShowBusinessDropdown(true);
-                  }}
-                  onFocus={() => setShowBusinessDropdown(true)}
-                  placeholder={activeSourceMeta.placeholder}
-                  autoComplete="off"
-                  required
-                  className={`${INPUT_CLASS} pl-9`}
-                />
-              </div>
-
-              {showBusinessDropdown && nicheSuggestions.length > 0 && (
-                <ul
-                  role="listbox"
-                  aria-label="Target niche suggestions"
-                  className="absolute z-20 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-[12px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] py-1 shadow-[var(--shadow-subtle-2)]"
-                >
-                  {nicheSuggestions.map((item) => (
-                    <li key={item}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBusinessType(item);
-                          setShowBusinessDropdown(false);
-                        }}
-                        className={`w-full text-left px-3 py-2 text-xs text-[var(--ink-primary)] hover:bg-[var(--surface-carbon)] transition-colors cursor-pointer ${FOCUS_RING}`}
-                      >
-                        {item}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {/* Location Input */}
-            <div className="space-y-2 relative" ref={locationDropdownRef}>
-              <label htmlFor="scraper-location-input" className="block text-sm font-medium text-[var(--ink-primary)]">
-                Location
-              </label>
-              <div className="relative">
-                <MapPin
-                  size={14}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-tertiary)]"
-                />
-                <input
-                  id="scraper-location-input"
-                  type="text"
-                  value={location}
-                  onChange={(e) => {
-                    setLocation(e.target.value);
-                    setShowLocationDropdown(true);
-                  }}
-                  onFocus={() => setShowLocationDropdown(true)}
-                  placeholder="City, region, or country"
-                  autoComplete="off"
-                  required
-                  className={`${INPUT_CLASS} pl-9`}
-                />
-              </div>
-
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {LOCATION_PRESETS.slice(0, 4).map((preset) => {
-                  const selected = location === preset.label;
+              {/* 3-step indicator */}
+              <div className="flex items-center gap-1.5" role="navigation" aria-label="Search steps">
+                {([1, 2, 3] as WizardStep[]).map((num) => {
+                  const labels: Record<WizardStep, string> = {
+                    1: 'Target',
+                    2: 'Filters',
+                    3: 'Launch',
+                  };
+                  const current = step === num;
+                  const done = step > num;
                   return (
                     <button
-                      key={preset.label}
+                      key={num}
                       type="button"
-                      aria-pressed={selected}
-                      onClick={() => selectPresetLocation(preset.label)}
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-mono border transition-colors cursor-pointer ${FOCUS_RING} ${
-                        selected
-                          ? 'bg-[var(--ink-primary)] text-[var(--surface-void)] border-[var(--ink-primary)]'
-                          : 'bg-[var(--surface-void)] text-[var(--ink-secondary)] border-[var(--surface-hairline)] hover:text-[var(--ink-primary)]'
+                      onClick={() => setStep(num)}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                        current
+                          ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white'
+                          : done
+                            ? 'border-[var(--signal-emerald)]/35 bg-[var(--signal-emerald)]/10 text-[var(--signal-emerald)]'
+                            : 'border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--ink-tertiary)]'
                       }`}
                     >
-                      {preset.label.split(',')[0]}
+                      {done ? <Check size={12} aria-hidden="true" /> : <span className="font-mono">{num}</span>}
+                      <span>{labels[num]}</span>
                     </button>
                   );
                 })}
               </div>
+            </div>
 
-              {showLocationDropdown && (
-                <ul
-                  role="listbox"
-                  aria-label="Location suggestions"
-                  className="absolute z-20 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-[12px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] py-1 shadow-[var(--shadow-subtle-2)]"
-                >
-                  {searchingLocation ? (
-                    <li className="px-3 py-2 text-xs text-[var(--ink-tertiary)] font-mono">
-                      Searching locations...
-                    </li>
-                  ) : locationResults.length > 0 ? (
-                    locationResults.map((opt) => (
-                      <li key={opt.label}>
+            <form onSubmit={startScrape} className="mt-6 space-y-6">
+              {/* Step 1: What & Where */}
+              {step === 1 && (
+                <div className="space-y-5">
+                  <div className="relative space-y-2">
+                    <label
+                      htmlFor="scraper-query"
+                      className="block text-sm font-medium text-[var(--ink-primary)]"
+                    >
+                      Who or what business are you looking for?
+                    </label>
+                    <div className="relative">
+                      <Search
+                        size={15}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-tertiary)]"
+                      />
+                      <input
+                        id="scraper-query"
+                        type="text"
+                        value={businessType}
+                        onFocus={() => setShowBizDropdown(true)}
+                        onBlur={() => window.setTimeout(() => setShowBizDropdown(false), 140)}
+                        onChange={(e) => setBusinessType(e.target.value)}
+                        placeholder={activeMeta?.placeholder || 'e.g. Dentists, SaaS founders, Roofers'}
+                        className="h-11 w-full rounded-2xl border border-[var(--surface-hairline)] bg-[var(--surface-void)] pl-10 pr-4 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
+                      />
+                    </div>
+                    {showBizDropdown && bizSuggestions.length > 0 && (
+                      <div className="absolute z-20 mt-1 w-full rounded-2xl border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] p-1.5 shadow-[var(--elevation-modal)]">
+                        {bizSuggestions.map((item) => (
+                          <button
+                            key={item}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setBusinessType(item);
+                              setShowBizDropdown(false);
+                            }}
+                            className="flex w-full items-center rounded-xl px-3 py-2 text-left text-sm text-[var(--ink-primary)] hover:bg-[var(--surface-obsidian)]"
+                          >
+                            {item}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {activeMeta && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {activeMeta.suggestions.slice(0, 5).map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => setBusinessType(s)}
+                            className="rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-3 py-1 text-xs text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="relative space-y-2">
+                    <label
+                      htmlFor="scraper-location"
+                      className="block text-sm font-medium text-[var(--ink-primary)]"
+                    >
+                      Where should we search?
+                    </label>
+                    <div className="relative">
+                      <MapPin
+                        size={15}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-tertiary)]"
+                      />
+                      <input
+                        id="scraper-location"
+                        type="text"
+                        value={location}
+                        onFocus={() => setShowLocDropdown(true)}
+                        onBlur={() => window.setTimeout(() => setShowLocDropdown(false), 160)}
+                        onChange={(e) => setLocation(e.target.value)}
+                        placeholder="e.g. Miami, FL or London, UK"
+                        className="h-11 w-full rounded-2xl border border-[var(--surface-hairline)] bg-[var(--surface-void)] pl-10 pr-4 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
+                      />
+                    </div>
+                    {showLocDropdown && (
+                      <div className="absolute z-20 mt-1 w-full rounded-2xl border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] p-1.5 shadow-[var(--elevation-modal)]">
+                        {searchingLoc ? (
+                          <p className="px-3 py-2 text-xs text-[var(--ink-tertiary)]">Searching places...</p>
+                        ) : (
+                          locResults.slice(0, 6).map((loc) => (
+                            <button
+                              key={`${loc.label}-${loc.lat}`}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                setLocation(loc.label);
+                                setTarget({ lat: loc.lat, lng: loc.lng, label: loc.label });
+                                setShowLocDropdown(false);
+                              }}
+                              className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-[var(--ink-primary)] hover:bg-[var(--surface-obsidian)]"
+                            >
+                              <span>{loc.label}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {LOCATION_PRESETS.slice(0, 5).map((preset) => (
                         <button
+                          key={preset.label}
                           type="button"
-                          onClick={() => {
-                            setLocation(opt.label);
-                            setTarget({ lat: opt.lat, lng: opt.lng, label: opt.label });
-                            setShowLocationDropdown(false);
-                          }}
-                          className={`w-full text-left px-3 py-2 text-xs text-[var(--ink-primary)] hover:bg-[var(--surface-carbon)] transition-colors cursor-pointer flex items-center justify-between ${FOCUS_RING}`}
+                          onClick={() => selectPresetLocation(preset.label)}
+                          className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                            location === preset.label
+                              ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white'
+                              : 'border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                          }`}
                         >
-                          <span>{opt.label}</span>
-                          {opt.country && (
-                            <span className="text-[11px] text-[var(--ink-tertiary)]">{opt.country}</span>
-                          )}
+                          {preset.label}
                         </button>
-                      </li>
-                    ))
-                  ) : (
-                    <li className="px-3 py-2 text-xs text-[var(--ink-tertiary)]">No matching locations</li>
-                  )}
-                </ul>
+                      ))}
+                    </div>
+                  </div>
+
+                  {selectedTool === 'linkedin' && <LinkedInAccountCard />}
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      disabled={!businessType.trim() || !location.trim()}
+                      onClick={() => setStep(2)}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--ink-primary)] px-6 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                    >
+                      Next: Filters
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
               )}
-            </div>
 
-            {/* LinkedIn integration card when relevant */}
-            {(dataSource === 'linkedin' || dataSource === 'linkedin_jobs') && (
-              <div className="pt-1">
-                <LinkedInAccountCard />
-              </div>
-            )}
-
-            <div className="h-px bg-[var(--surface-hairline)]" />
-
-            {/* Quota & Radius Sliders */}
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <label htmlFor="scraper-quota-range" className="text-[var(--ink-secondary)] font-medium">
-                    Lead Quota
-                  </label>
-                  <span className="font-mono text-[var(--ink-primary)] tabular-nums">{maxResults} leads</span>
-                </div>
-                <input
-                  id="scraper-quota-range"
-                  aria-label="Maximum number of leads to retrieve"
-                  type="range"
-                  min={5}
-                  max={100}
-                  step={5}
-                  value={maxResults}
-                  onChange={(e) => setMaxResults(Number(e.target.value))}
-                  className={`w-full accent-[var(--signal-emerald)] cursor-pointer ${FOCUS_RING}`}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <label htmlFor="scraper-radius-range" className="text-[var(--ink-secondary)] font-medium">
-                    Search Radius
-                  </label>
-                  <span className="font-mono text-[var(--ink-primary)] tabular-nums">{radiusKm} km</span>
-                </div>
-                <input
-                  id="scraper-radius-range"
-                  aria-label="Geographic search radius in kilometers"
-                  type="range"
-                  min={1}
-                  max={100}
-                  step={1}
-                  value={radiusKm}
-                  onChange={(e) => setRadiusKm(Number(e.target.value))}
-                  className={`w-full accent-[var(--signal-emerald)] cursor-pointer ${FOCUS_RING}`}
-                />
-              </div>
-            </div>
-
-            {/* Collapsible Quality Filters */}
-            <div className="border-t border-[var(--surface-hairline)] pt-4 space-y-3">
-              <button
-                type="button"
-                aria-expanded={filtersOpen}
-                onClick={() => setFiltersOpen((prev) => !prev)}
-                className={`w-full flex items-center justify-between text-sm font-medium text-[var(--ink-primary)] hover:text-[var(--signal-emerald)] transition-colors cursor-pointer rounded ${FOCUS_RING}`}
-              >
-                <span className="flex items-center gap-2">
-                  <Filter size={14} className="text-[var(--ink-secondary)]" />
-                  <span>Quality Filters</span>
-                  {activeFilterCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono bg-[var(--signal-emerald)]/15 text-[var(--signal-emerald)]">
-                      {activeFilterCount}
+              {/* Step 2: Count & Filters */}
+              {step === 2 && (
+                <div className="space-y-6">
+                  <div className="space-y-2.5">
+                    <span className="block text-sm font-medium text-[var(--ink-primary)]">
+                      How many leads do you want?
                     </span>
-                  )}
-                </span>
-                {filtersOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-              </button>
+                    <div className="flex flex-wrap gap-2">
+                      {RESULT_PRESETS.map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setMaxResults(n)}
+                          className={`h-10 rounded-full border px-5 font-mono text-sm transition-colors ${
+                            maxResults === n
+                              ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white'
+                              : 'border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--ink-primary)] hover:border-[var(--ink-secondary)]'
+                          }`}
+                        >
+                          {n} leads
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-              <AnimatePresence initial={false}>
-                {filtersOpen && (
-                  <motion.div
-                    initial={shouldReduceMotion ? false : { opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={shouldReduceMotion ? undefined : { opacity: 0 }}
-                    transition={{ duration: 0.14 }}
-                    className="space-y-3 pt-1"
-                  >
-                    <div className="flex flex-wrap gap-2" role="group" aria-label="Contact requirements">
+                  <div className="space-y-2.5">
+                    <span className="block text-sm font-medium text-[var(--ink-primary)]">
+                      Only keep leads that include (optional)
+                    </span>
+                    <div className="flex flex-wrap gap-2">
                       {(
                         [
-                          { key: 'hasEmail', label: 'Has Email' },
-                          { key: 'hasPhone', label: 'Has Phone' },
-                          { key: 'hasWebsite', label: 'Has Website' },
+                          { key: 'hasEmail', label: 'Must have email' },
+                          { key: 'hasPhone', label: 'Must have phone' },
+                          { key: 'hasWebsite', label: 'Must have website' },
                         ] as const
-                      ).map((toggle) => {
-                        const pressed = filters[toggle.key];
+                      ).map(({ key, label }) => {
+                        const on = filters[key];
                         return (
                           <button
-                            key={toggle.key}
+                            key={key}
                             type="button"
-                            aria-pressed={pressed}
-                            onClick={() => updateFilter(toggle.key, !pressed)}
-                            className={`px-3 py-1.5 rounded-full text-xs font-mono border transition-colors cursor-pointer ${FOCUS_RING} ${
-                              pressed
-                                ? 'bg-[var(--signal-emerald)]/15 text-[var(--signal-emerald)] border-[var(--signal-emerald)]/45'
-                                : 'bg-[var(--surface-void)] text-[var(--ink-secondary)] border-[var(--surface-hairline)] hover:text-[var(--ink-primary)]'
+                            onClick={() => setFilters((f) => ({ ...f, [key]: !f[key] }))}
+                            className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm transition-colors ${
+                              on
+                                ? 'border-[var(--signal-emerald)] bg-[var(--signal-emerald)]/10 text-[var(--signal-emerald)]'
+                                : 'border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                             }`}
                           >
-                            {toggle.label}
+                            {on && <Check size={14} aria-hidden="true" />}
+                            {label}
                           </button>
                         );
                       })}
                     </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <label htmlFor="scraper-min-rating" className="text-[var(--ink-secondary)]">
-                          Minimum Rating
-                        </label>
-                        <span className="font-mono text-[var(--ink-primary)] tabular-nums">
-                          {filters.minRating > 0 ? `${filters.minRating.toFixed(1)}★` : 'Any'}
-                        </span>
-                      </div>
-                      <input
-                        id="scraper-min-rating"
-                        aria-label="Minimum star rating filter"
-                        type="range"
-                        min={0}
-                        max={5}
-                        step={0.5}
-                        value={filters.minRating}
-                        onChange={(e) => updateFilter('minRating', Number(e.target.value))}
-                        className={`w-full accent-[var(--signal-emerald)] cursor-pointer ${FOCUS_RING}`}
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <label htmlFor="scraper-min-reviews" className="text-[var(--ink-secondary)]">
-                          Minimum Reviews
-                        </label>
-                        <span className="font-mono text-[var(--ink-primary)] tabular-nums">
-                          {filters.minReviews > 0 ? filters.minReviews : 'Any'}
-                        </span>
-                      </div>
-                      <input
-                        id="scraper-min-reviews"
-                        aria-label="Minimum review count filter"
-                        type="range"
-                        min={0}
-                        max={200}
-                        step={5}
-                        value={filters.minReviews}
-                        onChange={(e) => updateFilter('minReviews', Number(e.target.value))}
-                        className={`w-full accent-[var(--signal-emerald)] cursor-pointer ${FOCUS_RING}`}
-                      />
-                    </div>
-
-                    {dataSource === 'clutch' && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          aria-label="Hourly rate filter"
-                          placeholder="Hourly rate"
-                          value={filters.hourlyRate}
-                          onChange={(e) => updateFilter('hourlyRate', e.target.value)}
-                          className={INPUT_CLASS}
-                        />
-                        <input
-                          type="text"
-                          aria-label="Minimum project size filter"
-                          placeholder="Min project"
-                          value={filters.minProjectSize}
-                          onChange={(e) => updateFilter('minProjectSize', e.target.value)}
-                          className={INPUT_CLASS}
-                        />
-                      </div>
-                    )}
-
-                    {(dataSource === 'linkedin' || dataSource === 'apollo') && (
-                      <input
-                        type="text"
-                        aria-label="Job title filter"
-                        placeholder="Filter by job title (e.g. Founder)"
-                        value={filters.jobTitle}
-                        onChange={(e) => updateFilter('jobTitle', e.target.value)}
-                        className={INPUT_CLASS}
-                      />
-                    )}
-
-                    {dataSource === 'crunchbase' && (
-                      <input
-                        type="text"
-                        aria-label="Funding stage filter"
-                        placeholder="Funding stage (e.g. Seed, Series A)"
-                        value={filters.fundingStage}
-                        onChange={(e) => updateFilter('fundingStage', e.target.value)}
-                        className={INPUT_CLASS}
-                      />
-                    )}
-
-                    {(dataSource === 'indeed' || dataSource === 'linkedin_jobs') && (
-                      <input
-                        type="text"
-                        aria-label="Hiring role filter"
-                        placeholder="Hiring role keyword"
-                        value={filters.hiringRole}
-                        onChange={(e) => updateFilter('hiringRole', e.target.value)}
-                        className={INPUT_CLASS}
-                      />
-                    )}
-
-                    {dataSource === 'zillow' && (
-                      <input
-                        type="text"
-                        aria-label="Property type filter"
-                        placeholder="Property type (e.g. Commercial)"
-                        value={filters.propertyType}
-                        onChange={(e) => updateFilter('propertyType', e.target.value)}
-                        className={INPUT_CLASS}
-                      />
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* Bypass DB Cache Option */}
-            <label className="flex items-center gap-2.5 text-xs text-[var(--ink-secondary)] cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={forceScrape}
-                onChange={(e) => setForceScrape(e.target.checked)}
-                className={`w-4 h-4 rounded accent-[var(--signal-emerald)] cursor-pointer ${FOCUS_RING}`}
-              />
-              <span>Bypass database cache (force fresh backend crawl)</span>
-            </label>
-
-            {/* Primary Launch CTA (--signal-emerald / --signal-emerald-ink) */}
-            <button
-              type="submit"
-              disabled={launching || isRunning || !businessType.trim() || !location.trim()}
-              className={`w-full h-11 rounded-full bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)] font-semibold text-sm flex items-center justify-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${FOCUS_RING}`}
-            >
-              {launching || isRunning ? (
-                <>
-                  <Loader2 size={15} className="animate-spin motion-reduce:animate-none" />
-                  <span>{isRunning ? 'Job Running...' : 'Dispatching...'}</span>
-                </>
-              ) : (
-                <>
-                  <Play size={14} fill="currentColor" />
-                  <span>{activeSourceMeta.buttonLabel}</span>
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* RIGHT PANE: Active Run, Telemetry & Recent Jobs */}
-          <div className="space-y-6 min-w-0">
-            {/* Active Job Summary (Flat panel, hairline-divided stats) */}
-            <section
-              aria-label="Active scrape job status"
-              className="rounded-[20px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] overflow-hidden"
-            >
-              <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--surface-hairline)]">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h2 className="text-base font-medium text-[var(--ink-primary)] truncate">
-                      {activeJob ? activeJob.query : 'Ready to launch'}
-                    </h2>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-mono border ${
-                        activeJob
-                          ? statusPillClasses(activeJob.status)
-                          : 'bg-[var(--surface-obsidian)] text-[var(--ink-secondary)] border-[var(--surface-hairline)]'
-                      }`}
-                    >
-                      {activeJob ? STATUS_LABELS[activeJob.status] : 'Standby'}
-                    </span>
                   </div>
-                  <p className="text-xs text-[var(--ink-secondary)] font-mono mt-1 truncate">
-                    {activeJob
-                      ? activeJob.progressMessage || `Started ${formatTimestamp(activeJob.startedAt || activeJob.createdAt)}`
-                      : 'Configure a query on the left rail and launch to inspect live results.'}
-                  </p>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {isRunning && activeJob && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <label className="space-y-1.5 text-sm">
+                      <span className="font-medium text-[var(--ink-primary)]">Minimum rating</span>
+                      <select
+                        value={filters.minRating}
+                        onChange={(e) =>
+                          setFilters((f) => ({ ...f, minRating: Number(e.target.value) }))
+                        }
+                        className="h-10 w-full rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-void)] px-3 text-sm text-[var(--ink-primary)]"
+                      >
+                        <option value={0}>Any rating</option>
+                        <option value={3.5}>3.5 stars and up</option>
+                        <option value={4}>4.0 stars and up</option>
+                        <option value={4.5}>4.5 stars and up</option>
+                      </select>
+                    </label>
+
+                    {selectedTool === 'google' && (
+                      <label className="space-y-1.5 text-sm">
+                        <span className="font-medium text-[var(--ink-primary)]">
+                          Search radius ({radiusKm} km)
+                        </span>
+                        <input
+                          type="range"
+                          min={5}
+                          max={50}
+                          step={5}
+                          value={radiusKm}
+                          onChange={(e) => setRadiusKm(Number(e.target.value))}
+                          className="mt-2 w-full accent-[var(--signal-emerald)]"
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-2">
                     <button
                       type="button"
-                      onClick={() => void cancelScrape(activeJob.id)}
-                      disabled={cancellingJobId === activeJob.id}
-                      className={`h-9 px-3.5 rounded-full border border-[var(--signal-crimson)]/40 bg-[var(--signal-crimson)]/10 text-[var(--signal-crimson)] text-xs font-mono flex items-center gap-1.5 hover:bg-[var(--signal-crimson)]/20 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS_RING}`}
+                      onClick={() => setStep(1)}
+                      className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-5 text-sm font-medium text-[var(--ink-primary)]"
                     >
-                      {cancellingJobId === activeJob.id ? (
-                        <Loader2 size={12} className="animate-spin motion-reduce:animate-none" />
-                      ) : (
-                        <Square size={11} fill="currentColor" />
-                      )}
-                      <span>{cancellingJobId === activeJob.id ? 'Cancelling' : 'Cancel Job'}</span>
+                      <ArrowLeft size={15} aria-hidden="true" />
+                      Back
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setStep(3)}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--ink-primary)] px-6 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                    >
+                      Next: Review
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 3: Review & Launch */}
+              {step === 3 && (
+                <div className="space-y-5">
+                  <div className="rounded-2xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] p-5 space-y-2">
+                    <p className="text-base text-[var(--ink-primary)]">
+                      Find <strong className="font-semibold">{maxResults}</strong>{' '}
+                      <strong className="font-semibold">{businessType.trim()}</strong> in{' '}
+                      <strong className="font-semibold">{location.trim()}</strong> using{' '}
+                      <strong className="font-semibold">{activeMeta?.label}</strong>.
+                    </p>
+                    <p className="text-xs text-[var(--ink-secondary)]">
+                      {activeFilterCount > 0
+                        ? `${activeFilterCount} filter${activeFilterCount > 1 ? 's' : ''} applied.`
+                        : 'No extra filters applied.'}
+                      {selectedTool === 'google'
+                        ? ' Runs through Ghost stealth browser — no Google Maps API key needed.'
+                        : ''}
+                    </p>
+                  </div>
+
+                  <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--ink-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={forceScrape}
+                      onChange={(e) => setForceScrape(e.target.checked)}
+                      className="h-4 w-4 rounded accent-[var(--signal-emerald)]"
+                    />
+                    Skip saved database matches and run a fresh search
+                  </label>
+
+                  {!backendOnline && (
+                    <p className="rounded-xl border border-[var(--signal-amber)]/35 bg-[var(--signal-amber)]/10 px-4 py-2.5 text-xs text-[var(--ink-primary)]">
+                      Scraper engine on port 4000 is currently offline. Database cache matches can still load instantly.
+                    </p>
                   )}
 
-                  {activeJob?.status === 'completed' && (
+                  <div className="flex items-center justify-between gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setStep(2)}
+                      className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] px-5 text-sm font-medium text-[var(--ink-primary)]"
+                    >
+                      <ArrowLeft size={15} aria-hidden="true" />
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={launching || isRunning}
+                      className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--signal-emerald)] px-7 text-sm font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+                    >
+                      {launching ? (
+                        <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Play size={14} aria-hidden="true" />
+                      )}
+                      {launching ? 'Starting...' : isRunning ? 'Search running...' : 'Start search'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </form>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* Clean Recent Searches */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-serif text-2xl font-normal tracking-[-0.02em] text-[var(--ink-primary)]">
+            Recent searches
+          </h2>
+          <Link
+            href="/dashboard/leads"
+            className="inline-flex items-center gap-1 text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+          >
+            Open Leads CRM
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+
+        {pollWarning && (
+          <p className="text-xs text-[var(--signal-amber)]">{pollWarning}</p>
+        )}
+
+        {jobs.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-[var(--surface-hairline)] bg-[var(--surface-carbon)] px-6 py-10 text-center text-sm text-[var(--ink-secondary)]">
+            No searches yet. Pick any tool above to find your first batch of leads.
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--surface-hairline)] overflow-hidden rounded-3xl border border-[var(--surface-hairline)] bg-[var(--surface-carbon)]">
+            {jobs.slice(0, 8).map((job) => (
+              <div
+                key={job.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-[var(--surface-obsidian)]/60"
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium text-[var(--ink-primary)]">
+                    {job.query || job.businessType || 'Lead search'}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-[var(--ink-tertiary)]">
+                    <span>{job.location || 'Lead search'}</span>
+                    <span>{formatDateShort(job.createdAt)}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-xs text-[var(--ink-primary)]">
+                    {job.resultsCount ?? 0} leads
+                  </span>
+                  <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] ${statusClasses(job.status)}`}>
+                    {STATUS_LABELS[job.status]}
+                  </span>
+                  {job.status === 'completed' && (
                     <Link
                       href="/dashboard/leads"
-                      className={`h-9 px-4 rounded-full bg-[var(--ink-primary)] text-[var(--surface-void)] text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity ${FOCUS_RING}`}
+                      className="text-xs font-medium text-[var(--signal-emerald)] hover:underline"
                     >
-                      <span>View Leads</span>
-                      <ArrowUpRight size={13} />
+                      View
                     </Link>
                   )}
                 </div>
               </div>
-
-              {/* Real Progress Bar */}
-              <div className="h-1 w-full bg-[var(--surface-void)]">
-                <div
-                  className={`h-full bg-[var(--signal-emerald)] ${
-                    shouldReduceMotion ? '' : 'transition-[width] duration-300'
-                  }`}
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-
-              {/* Real Counts Strip (Zero Fabricated Metrics) */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--surface-hairline)] font-mono">
-                <div className="px-5 py-3.5">
-                  <div className="text-[11px] text-[var(--ink-tertiary)]">Matched / Saved</div>
-                  <div className="text-lg text-[var(--ink-primary)] tabular-nums mt-0.5">
-                    {activeJob ? activeJob.resultsCount : 0}
-                  </div>
-                </div>
-                <div className="px-5 py-3.5">
-                  <div className="text-[11px] text-[var(--ink-tertiary)]">Job Quota</div>
-                  <div className="text-lg text-[var(--ink-primary)] tabular-nums mt-0.5">
-                    {activeJobQuota ?? '—'}
-                  </div>
-                </div>
-                <div className="px-5 py-3.5">
-                  <div className="text-[11px] text-[var(--ink-tertiary)] flex items-center gap-1">
-                    <Database size={11} />
-                    <span>DB Cache Hits</span>
-                  </div>
-                  <div className="text-lg text-[var(--ink-primary)] tabular-nums mt-0.5">
-                    {activeJobMeta ? activeJobMeta.existingDbCount : '—'}
-                  </div>
-                </div>
-                <div className="px-5 py-3.5">
-                  <div className="text-[11px] text-[var(--ink-tertiary)]">Fresh Requested</div>
-                  <div className="text-lg text-[var(--ink-primary)] tabular-nums mt-0.5">
-                    {activeJobMeta ? activeJobMeta.neededCount : '—'}
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Live Telemetry Panel (Single Poller — internal polling disabled) */}
-            <div className="space-y-2">
-              {pollWarning && (
-                <p role="status" className="text-xs font-mono text-[var(--signal-amber)] px-1">
-                  {pollWarning}
-                </p>
-              )}
-              <LiveTelemetryPanel
-                jobLogs={selectedJobLogs}
-                jobStatus={activeJob ? STATUS_LABELS[activeJob.status] : 'Standby'}
-                isRunning={Boolean(isRunning)}
-                progress={progressPercent}
-                sourceLabel={activeSourceMeta.label}
-                backendOnline={backendOnline}
-                onRetryHealth={() => void checkHealth(true)}
-                externalBackendLogs={backendLogs}
-                disableInternalPolling={true}
-                externalLastSyncedAt={lastSyncedAt}
-                pollingPaused={pollingPaused}
-                onTogglePollingPaused={() => setPollingPaused((prev) => !prev)}
-              />
-            </div>
-
-            {/* Recent Jobs Ledger (Hairline-divided rows, no card-in-card) */}
-            <section
-              aria-label="Recent scrape jobs"
-              className="rounded-[20px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] overflow-hidden"
-            >
-              <div className="px-5 py-3.5 border-b border-[var(--surface-hairline)] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Clock size={14} className="text-[var(--ink-secondary)]" />
-                  <h2 className="text-sm font-medium text-[var(--ink-primary)]">Recent Jobs</h2>
-                </div>
-                <span className="text-xs font-mono text-[var(--ink-tertiary)] tabular-nums">
-                  {jobs.length} total
-                </span>
-              </div>
-
-              {jobs.length === 0 ? (
-                <div className="px-5 py-8 text-center text-xs font-mono text-[var(--ink-tertiary)]">
-                  No scrape jobs recorded yet. Launch a query from the workbench to populate history.
-                </div>
-              ) : (
-                <ul className="divide-y divide-[var(--surface-hairline)]">
-                  {jobs.slice(0, 8).map((job) => {
-                    const isSelected = activeJob?.id === job.id;
-                    return (
-                      <li key={job.id}>
-                        <button
-                          type="button"
-                          onClick={() => handleInspectJob(job)}
-                          className={`w-full px-5 py-3 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-colors cursor-pointer ${FOCUS_RING} ${
-                            isSelected
-                              ? 'bg-[var(--surface-obsidian)]'
-                              : 'hover:bg-[var(--surface-obsidian)]/60'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="text-sm text-[var(--ink-primary)] truncate">{job.query}</div>
-                            <div className="text-xs font-mono text-[var(--ink-tertiary)] mt-0.5 truncate">
-                              {formatDateShort(job.createdAt)} · {job.location}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-3 shrink-0 font-mono text-xs">
-                            <span className="text-[var(--ink-secondary)] tabular-nums">
-                              {job.resultsCount} leads
-                            </span>
-                            <span className={`px-2 py-0.5 rounded-full text-[11px] border ${statusPillClasses(job.status)}`}>
-                              {STATUS_LABELS[job.status]}
-                            </span>
-                          </div>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
+            ))}
           </div>
-        </div>
-      </div>
-
-      {/* Waterfall Source Matrix Modal */}
-      <AnimatePresence>
-        {matrixOpen && (
-          <motion.div
-            key="source-matrix-overlay"
-            initial={shouldReduceMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Compare discovery source engines"
-            className="fixed inset-0 z-50 bg-[var(--surface-void)]/85 backdrop-blur-sm flex items-start justify-center p-4 sm:p-6 overflow-y-auto"
-            onClick={() => setMatrixOpen(false)}
-          >
-            <div
-              className="w-full max-w-5xl rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] p-5 sm:p-6 shadow-[var(--shadow-subtle-3)] relative my-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                aria-label="Close source matrix"
-                onClick={() => setMatrixOpen(false)}
-                className={`absolute right-4 top-4 w-9 h-9 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] flex items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer ${FOCUS_RING}`}
-              >
-                <X size={16} />
-              </button>
-
-              <WaterfallSourceMatrix
-                selectedSource={dataSource}
-                onSelectSource={(source) => {
-                  handleSelectSource(source);
-                  setMatrixOpen(false);
-                }}
-                sourceCategory={sourceCategory}
-                onSelectCategory={setSourceCategory}
-                backendHealth={backendHealth}
-                healthLoading={healthLoading}
-                onRetryHealth={() => void checkHealth(true)}
-                title="Compare 12 Discovery Engines"
-                subtitle="Select any crawler to load its recommended niche prompts and schema fields."
-              />
-            </div>
-          </motion.div>
         )}
-      </AnimatePresence>
+      </section>
+
+      {/* Collapsible Developer Logs & Engine Health (hidden by default for normal users) */}
+      <section className="overflow-hidden rounded-3xl border border-[var(--surface-hairline)] bg-[var(--surface-carbon)]">
+        <button
+          type="button"
+          onClick={() => setLogsOpen((open) => !open)}
+          aria-expanded={logsOpen}
+          className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[var(--surface-obsidian)]/60"
+        >
+          <span className="flex items-center gap-2 text-sm font-medium text-[var(--ink-primary)]">
+            <Terminal size={15} className="text-[var(--ink-tertiary)]" aria-hidden="true" />
+            Technical logs &amp; engine health
+          </span>
+          {logsOpen ? (
+            <ChevronUp size={16} className="text-[var(--ink-tertiary)]" aria-hidden="true" />
+          ) : (
+            <ChevronDown size={16} className="text-[var(--ink-tertiary)]" aria-hidden="true" />
+          )}
+        </button>
+
+        {logsOpen && (
+          <div className="border-t border-[var(--surface-hairline)] p-5">
+            <LiveTelemetryPanel
+              jobLogs={selectedJobLogs}
+              jobStatus={activeJob?.status || 'idle'}
+              isRunning={isRunning}
+              progress={Math.round(progressRatio * 100)}
+              sourceLabel={activeMeta?.label || 'All tools'}
+              backendOnline={backendOnline}
+              onRetryHealth={() => void checkHealth(true)}
+              externalBackendLogs={backendLogs}
+              disableInternalPolling
+              externalLastSyncedAt={lastSyncedAt}
+              pollingPaused={pollingPaused}
+              onTogglePollingPaused={() => setPollingPaused((p) => !p)}
+            />
+          </div>
+        )}
+      </section>
     </div>
   );
 }

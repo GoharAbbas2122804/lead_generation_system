@@ -24,22 +24,18 @@ export function LeadScoreGauge({
   const clampedScore = Math.max(0, Math.min(100, score));
   const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
 
-  let color = '#71717a'; // Zinc
-  let glowColor = 'rgba(113, 113, 122, 0.25)';
-  let derivedTier = tierLabel || 'Tier 4 — Cold';
+  let color = '#74716c';
+  let derivedTier = tierLabel || 'Tier 4: Cold';
 
   if (clampedScore >= 75) {
-    color = '#34d399'; // Emerald
-    glowColor = 'rgba(52, 211, 153, 0.35)';
-    if (!tierLabel) derivedTier = 'Tier 1 — High Fit';
+    color = '#059669';
+    if (!tierLabel) derivedTier = 'Tier 1: High fit';
   } else if (clampedScore >= 55) {
-    color = '#818cf8'; // Indigo
-    glowColor = 'rgba(129, 140, 248, 0.35)';
-    if (!tierLabel) derivedTier = 'Tier 2 — Qualified';
+    color = '#ff7a2f';
+    if (!tierLabel) derivedTier = 'Tier 2: Qualified';
   } else if (clampedScore >= 35) {
-    color = '#fbbf24'; // Amber
-    glowColor = 'rgba(251, 191, 36, 0.35)';
-    if (!tierLabel) derivedTier = 'Tier 3 — Developing';
+    color = '#d97706';
+    if (!tierLabel) derivedTier = 'Tier 3: Developing';
   }
 
   return (
@@ -51,7 +47,7 @@ export function LeadScoreGauge({
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke="rgba(255, 255, 255, 0.08)"
+            stroke="rgba(23, 23, 23, 0.09)"
             strokeWidth={strokeWidth}
             fill="none"
           />
@@ -70,7 +66,6 @@ export function LeadScoreGauge({
               animate={{ strokeDashoffset }}
               transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
               strokeLinecap="round"
-              style={{ filter: `drop-shadow(0 0 6px ${glowColor})` }}
             />
           ) : (
             <circle
@@ -83,7 +78,6 @@ export function LeadScoreGauge({
               strokeDasharray={circumference}
               strokeDashoffset={strokeDashoffset}
               strokeLinecap="round"
-              style={{ filter: `drop-shadow(0 0 6px ${glowColor})` }}
             />
           )}
         </svg>
@@ -91,14 +85,14 @@ export function LeadScoreGauge({
         {/* Center Score Value */}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <motion.span
-            className="text-2xl font-bold font-mono tracking-tight text-white"
+            className="font-mono text-2xl font-bold tracking-tight text-[var(--ink-primary)] tabular-nums"
             initial={animate ? { scale: 0.8, opacity: 0 } : false}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 0.5, delay: 0.2 }}
           >
             {clampedScore}
           </motion.span>
-          <span className="text-[9px] font-mono uppercase tracking-wider text-[#979799]">
+          <span className="font-mono text-[9px] uppercase tracking-wider text-[var(--ink-tertiary)]">
             / 100
           </span>
         </div>
@@ -106,11 +100,11 @@ export function LeadScoreGauge({
 
       {showTier && (
         <motion.div
-          className="mt-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-medium border"
+          className="mt-2.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium"
           style={{
             color,
             borderColor: `${color}40`,
-            backgroundColor: `${color}15`,
+            backgroundColor: `${color}14`,
           }}
           initial={animate ? { y: 6, opacity: 0 } : false}
           animate={{ y: 0, opacity: 1 }}

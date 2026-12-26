@@ -1,6 +1,8 @@
 // lib/backend-client.ts — Bridge between Next.js Frontend and Ghost Scraper Dedicated Backend (Port 4000)
 
 import type { BusinessListing, DataSourceType, ScraperOptions } from './scraper/types';
+import { scraperCircuitBreaker } from './resilience/circuit-breaker';
+import { fetchWithTimeout } from './resilience/fetch-with-timeout';
 
 export type BackendSourceType = DataSourceType | 'tripadvisor' | 'linkedin_jobs';
 
@@ -47,17 +49,17 @@ export interface BackendHealthResponse {
  */
 export async function checkBackendHealth(): Promise<BackendHealthResponse> {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2000);
-
-    const res = await fetch(`${BACKEND_URL}/api/health`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      cache: 'no-store',
-    });
-
-    clearTimeout(timeout);
+    const res = await scraperCircuitBreaker.execute(() =>
+      fetchWithTimeout(
+        `${BACKEND_URL}/api/health`,
+        {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+        },
+        2000
+      )
+    );
 
     if (res.ok) {
       const data = (await res.json()) as any;
@@ -74,7 +76,7 @@ export async function checkBackendHealth(): Promise<BackendHealthResponse> {
       };
     }
   } catch {
-    // Backend offline
+    // Backend offline or circuit breaker open
   }
 
   return {
@@ -89,23 +91,23 @@ export async function checkBackendHealth(): Promise<BackendHealthResponse> {
  */
 export async function fetchBackendLogs(): Promise<string[]> {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2000);
-
-    const res = await fetch(`${BACKEND_URL}/api/logs`, {
-      method: 'GET',
-      signal: controller.signal,
-      cache: 'no-store',
-    });
-
-    clearTimeout(timeout);
+    const res = await scraperCircuitBreaker.execute(() =>
+      fetchWithTimeout(
+        `${BACKEND_URL}/api/logs`,
+        {
+          method: 'GET',
+          cache: 'no-store',
+        },
+        2000
+      )
+    );
 
     if (res.ok) {
       const data = (await res.json()) as { logs?: string[] };
       return data.logs || [];
     }
   } catch {
-    // Backend offline or error
+    // Backend offline, timeout, or circuit breaker open
   }
   return [];
 }

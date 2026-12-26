@@ -7,6 +7,9 @@ import {
   projectLeadForPreview,
   resolveSearchRequestAccess,
 } from '@/lib/b2b/preview-mask';
+import { cacheWrap } from '@/lib/cache/redis';
+import { recordApiLatency } from '@/lib/observability/metrics';
+import { extractOrCreateTrace } from '@/lib/observability/tracing';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +41,8 @@ function parseOptionalFloat(value: string | null): number | undefined {
 }
 
 export async function GET(request: NextRequest) {
+  const startedAt = performance.now();
+  const trace = extractOrCreateTrace(request.headers);
   try {
     const { searchParams } = new URL(request.url);
     const previewParam = searchParams.get('preview');
@@ -112,23 +117,49 @@ export async function GET(request: NextRequest) {
       excludeClaimedByUserId,
     };
 
-    // Route to Rust RoaringBitmap daemon if online, fallback to TS Inverted Index
-    // Bypass Rust when excludeTechStack is set since ghost-search does not support negative tech filtering
-    const rustResult = filter.excludeTechStack?.length
-      ? null
-      : await searchViaRustEngine(filter);
-    const result = rustResult || globalB2BSearchEngine.search(filter);
-    const leads = access.isPreview
-      ? result.leads.map(projectLeadForPreview)
-      : result.leads;
+    const runSearch = async () => {
+      // Route to Rust RoaringBitmap daemon if online, fallback to TS Inverted Index
+      // Bypass Rust when excludeTechStack is set since ghost-search does not support negative tech filtering
+      const rustResult = filter.excludeTechStack?.length
+        ? null
+        : await searchViaRustEngine(filter);
+      const result = rustResult || globalB2BSearchEngine.search(filter);
+      const leads = access.isPreview
+        ? result.leads.map(projectLeadForPreview)
+        : result.leads;
 
-    return NextResponse.json({
-      success: true,
-      ...result,
-      leads,
-      isPreview: access.isPreview,
+      return {
+        success: true,
+        ...result,
+        leads,
+        isPreview: access.isPreview,
+      };
+    };
+
+    // Skip shared cache for user-specific exclusion filters
+    if (filter.excludeClaimedByUserId) {
+      const payload = await runSearch();
+      recordApiLatency('/api/b2b-database/search', performance.now() - startedAt, false);
+      return NextResponse.json(payload, {
+        headers: { 'X-Cache': 'BYPASS', traceparent: trace.traceparent },
+      });
+    }
+
+    const cacheKey = `b2b:search:${access.isPreview ? 'p' : 'f'}:${JSON.stringify(filter)}`;
+    const { value: payload, status } = await cacheWrap(cacheKey, 30, runSearch);
+
+    recordApiLatency('/api/b2b-database/search', performance.now() - startedAt, false);
+    return NextResponse.json(payload, {
+      headers: {
+        'X-Cache': status,
+        'Cache-Control': access.isPreview
+          ? 'public, s-maxage=30, stale-while-revalidate=60'
+          : 'private, max-age=15, stale-while-revalidate=30',
+        traceparent: trace.traceparent,
+      },
     });
   } catch (error) {
+    recordApiLatency('/api/b2b-database/search', performance.now() - startedAt, true);
     console.error('Error during B2B lead search:', error);
     return NextResponse.json(
       {

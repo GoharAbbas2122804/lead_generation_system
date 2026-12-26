@@ -32,7 +32,7 @@ export default function EmailEnginePage() {
     <div className="page-stack space-y-6">
       <section className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-[var(--ink-primary)] flex items-center gap-2.5">
+          <h1 className="text-3xl md:text-4xl font-serif font-normal tracking-[-0.02em] text-[var(--ink-primary)] flex items-center gap-2.5">
             <Mail size={22} className="text-[var(--signal-emerald)]" aria-hidden="true" />
             <span>Email Sequence &amp; Deliverability Studio</span>
           </h1>

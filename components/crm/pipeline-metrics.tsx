@@ -41,18 +41,18 @@ export function PipelineMetrics({
 
   return (
     <div className="space-y-4">
-      {/* Timeframe & Quick stats bar */}
+      {/* Timeframe & quick stats bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 p-1 rounded-full bg-[#121316] border border-white/10 text-xs font-mono">
+        <div className="flex items-center gap-1.5 p-1 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-xs font-mono">
           {['This Quarter', 'This Month', 'Last 30 Days', 'All Time'].map((tf) => (
             <button
               key={tf}
               type="button"
               onClick={() => setTimeframe(tf)}
-              className={`px-3.5 py-1.5 rounded-full transition-all ${
+              className={`px-3.5 py-1.5 rounded-full transition-all border ${
                 timeframe === tf
-                  ? 'bg-white text-[#17191c] font-semibold shadow-sm'
-                  : 'text-[#979799] hover:text-white'
+                  ? 'bg-[var(--surface-carbon)] text-[var(--ink-primary)] border-[var(--surface-hairline)] font-semibold shadow-sm'
+                  : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               {tf}
@@ -60,126 +60,126 @@ export function PipelineMetrics({
           ))}
         </div>
 
-        {/* Quota Progress Pill */}
-        <div className="flex items-center gap-3 px-4 py-1.5 rounded-full bg-[#121316] border border-white/10 text-xs text-[#d4d6db]">
+        {/* Quota progress pill */}
+        <div className="flex items-center gap-3 px-4 py-1.5 rounded-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-xs text-[var(--ink-secondary)]">
           <div className="flex items-center gap-1.5">
-            <Target size={14} className="text-white" />
-            <span className="text-[#979799]">Q4 Quota:</span>
-            <span className="font-semibold text-white">{quotaAchieved}%</span>
+            <Target size={14} className="text-[var(--signal-emerald)]" />
+            <span className="text-[var(--ink-tertiary)]">Q4 quota:</span>
+            <span className="font-semibold text-[var(--ink-primary)]">{quotaAchieved}%</span>
           </div>
-          <div className="w-24 h-1 rounded-full bg-white/10 overflow-hidden">
+          <div className="w-24 h-1 rounded-full bg-[var(--surface-obsidian)] overflow-hidden">
             <div
-              className="h-full rounded-full bg-white transition-all duration-500"
+              className="h-full rounded-full bg-[var(--signal-emerald)] transition-all duration-500"
               style={{ width: `${quotaAchieved}%` }}
             />
           </div>
-          <span className="text-[11px] font-mono text-[#979799]">${(quotaTarget / 1000).toFixed(0)}k target</span>
+          <span className="text-[11px] font-mono text-[var(--ink-tertiary)]">${(quotaTarget / 1000).toFixed(0)}k target</span>
         </div>
       </div>
 
-      {/* KPI Cards Grid (Steep 24px Minimalist Monochrome Cards) */}
+      {/* KPI cards grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Open Pipeline */}
-        <div className="p-5 rounded-[24px] bg-[#121316] border border-white/10 shadow-sm hover:border-white/25 transition-all text-left">
-          <div className="flex items-center justify-between text-xs text-[#979799] mb-2">
+        {/* Card 1: Open pipeline */}
+        <div className="p-5 rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] shadow-sm hover:border-[var(--ink-primary)]/20 transition-all text-left">
+          <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)] mb-2">
             <span className="flex items-center gap-1.5 font-medium">
-              <DollarSign size={13} className="text-white" />
-              Open Pipeline
+              <DollarSign size={13} className="text-[var(--ink-tertiary)]" />
+              Open pipeline
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-white/10 text-white border border-white/20">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
               +14.2% QoQ
             </span>
           </div>
           <div className="flex items-baseline gap-2">
-            <h3 className="text-2xl font-bold tracking-tight text-white font-mono">
+            <h3 className="text-2xl font-bold tracking-tight text-[var(--ink-primary)] font-mono">
               ${(openPipelineValue / 1000).toFixed(1)}K
             </h3>
-            <span className="text-xs text-[#979799]">
+            <span className="text-xs text-[var(--ink-tertiary)]">
               {activeLeads.filter((l) => l.stage !== 'won').length} deals
             </span>
           </div>
-          <div className="mt-3 text-[11px] text-[#979799] font-mono flex items-center justify-between border-t border-white/[0.06] pt-2">
+          <div className="mt-3 text-[11px] text-[var(--ink-tertiary)] font-mono flex items-center justify-between border-t border-[var(--surface-hairline)] pt-2">
             <span>Avg deal: ${(openPipelineValue / Math.max(1, activeLeads.length)).toFixed(0)}</span>
-            <span className="text-white font-medium">2.8x coverage</span>
+            <span className="text-[var(--ink-primary)] font-medium">2.8x coverage</span>
           </div>
         </div>
 
-        {/* Card 2: Weighted Forecast */}
-        <div className="p-5 rounded-[24px] bg-[#121316] border border-white/10 shadow-sm hover:border-white/25 transition-all text-left">
-          <div className="flex items-center justify-between text-xs text-[#979799] mb-2">
+        {/* Card 2: Weighted forecast */}
+        <div className="p-5 rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] shadow-sm hover:border-[var(--ink-primary)]/20 transition-all text-left">
+          <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)] mb-2">
             <span className="flex items-center gap-1.5 font-medium">
-              <TrendingUp size={13} className="text-white" />
-              Weighted Forecast
+              <TrendingUp size={13} className="text-[var(--ink-tertiary)]" />
+              Weighted forecast
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-white/10 text-white border border-white/20">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[var(--surface-obsidian)] text-[var(--ink-secondary)] border border-[var(--surface-hairline)]">
               +5.4%
             </span>
           </div>
           <div className="flex items-baseline gap-2">
-            <h3 className="text-2xl font-bold tracking-tight text-white font-mono">
+            <h3 className="text-2xl font-bold tracking-tight text-[var(--ink-primary)] font-mono">
               ${(weightedForecast / 1000).toFixed(1)}K
             </h3>
-            <span className="text-xs text-[#979799]">prob-adjusted</span>
+            <span className="text-xs text-[var(--ink-tertiary)]">prob-adjusted</span>
           </div>
-          <div className="mt-3 text-[11px] text-[#979799] font-mono flex items-center justify-between border-t border-white/[0.06] pt-2">
-            <span>Expected cash in 45d</span>
-            <span className="text-white font-medium">Calibrated</span>
+          <div className="mt-3 text-[11px] text-[var(--ink-tertiary)] font-mono flex items-center justify-between border-t border-[var(--surface-hairline)] pt-2">
+            <span>Est. close in 45d</span>
+            <span className="text-[var(--ink-primary)] font-medium">Stage-weighted</span>
           </div>
         </div>
 
-        {/* Card 3: Win Rate */}
-        <div className="p-5 rounded-[24px] bg-[#121316] border border-white/10 shadow-sm hover:border-white/25 transition-all text-left">
-          <div className="flex items-center justify-between text-xs text-[#979799] mb-2">
+        {/* Card 3: Win rate */}
+        <div className="p-5 rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] shadow-sm hover:border-[var(--ink-primary)]/20 transition-all text-left">
+          <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)] mb-2">
             <span className="flex items-center gap-1.5 font-medium">
-              <Users size={13} className="text-white" />
-              Win Rate (90d)
+              <Users size={13} className="text-[var(--ink-tertiary)]" />
+              Win rate (90d)
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-white/10 text-white border border-white/20">
-              Top 10%
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[var(--surface-obsidian)] text-[var(--ink-secondary)] border border-[var(--surface-hairline)]">
+              90d rolling
             </span>
           </div>
           <div className="flex items-baseline gap-2">
-            <h3 className="text-2xl font-bold tracking-tight text-white font-mono">
+            <h3 className="text-2xl font-bold tracking-tight text-[var(--ink-primary)] font-mono">
               {winRate}%
             </h3>
-            <span className="text-xs text-[#979799]">{wonLeads.length} closed won</span>
+            <span className="text-xs text-[var(--ink-tertiary)]">{wonLeads.length} closed won</span>
           </div>
-          <div className="mt-3 text-[11px] text-[#979799] font-mono flex items-center justify-between border-t border-white/[0.06] pt-2">
-            <span>Cycle: 18 days avg</span>
-            <span className="text-white flex items-center gap-1">
+          <div className="mt-3 text-[11px] text-[var(--ink-tertiary)] font-mono flex items-center justify-between border-t border-[var(--surface-hairline)] pt-2">
+            <span>Avg cycle: 18d</span>
+            <span className="text-[var(--ink-primary)] flex items-center gap-1">
               <Calendar size={11} /> {meetingsCount} booked
             </span>
           </div>
         </div>
 
-        {/* Card 4: Deals at Risk / Stale Alerts (Clickable Filter) */}
+        {/* Card 4: Deals at risk / stale alerts (clickable filter) */}
         <button
           type="button"
           onClick={onFilterAtRisk}
           className={`text-left p-5 rounded-[24px] border transition-all cursor-pointer ${
             isFilteringAtRisk
-              ? 'bg-white text-[#17191c] border-white shadow-lg'
-              : 'bg-[#121316] border-white/10 shadow-sm hover:border-white/30 text-white'
+              ? 'bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)] border-[var(--signal-emerald)] shadow-sm'
+              : 'bg-[var(--surface-carbon)] border-[var(--surface-hairline)] shadow-sm hover:border-[var(--signal-amber)]/50 text-[var(--ink-primary)]'
           }`}
         >
-          <div className={`flex items-center justify-between text-xs mb-2 ${isFilteringAtRisk ? 'text-[#17191c]' : 'text-[#979799]'}`}>
+          <div className={`flex items-center justify-between text-xs mb-2 ${isFilteringAtRisk ? 'text-[var(--signal-emerald-ink)]' : 'text-[var(--ink-secondary)]'}`}>
             <span className="flex items-center gap-1.5 font-medium">
-              <AlertTriangle size={13} />
-              Deals at Risk
+              <AlertTriangle size={13} className={isFilteringAtRisk ? 'text-[var(--signal-emerald-ink)]' : 'text-[var(--signal-amber)]'} />
+              Deals at risk
             </span>
             <span className="relative flex h-2 w-2">
-              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isFilteringAtRisk ? 'bg-[#17191c]' : 'bg-white'}`}></span>
-              <span className={`relative inline-flex rounded-full h-2 w-2 ${isFilteringAtRisk ? 'bg-[#17191c]' : 'bg-white'}`}></span>
+              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isFilteringAtRisk ? 'bg-[var(--signal-emerald-ink)]' : 'bg-[var(--signal-amber)]'}`}></span>
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${isFilteringAtRisk ? 'bg-[var(--signal-emerald-ink)]' : 'bg-[var(--signal-amber)]'}`}></span>
             </span>
           </div>
           <div className="flex items-baseline gap-2">
-            <h3 className={`text-2xl font-bold tracking-tight font-mono ${isFilteringAtRisk ? 'text-[#17191c]' : 'text-white'}`}>
+            <h3 className={`text-2xl font-bold tracking-tight font-mono ${isFilteringAtRisk ? 'text-[var(--signal-emerald-ink)]' : 'text-[var(--ink-primary)]'}`}>
               {staleCount}
             </h3>
-            <span className={`text-xs ${isFilteringAtRisk ? 'text-[#17191c]/70' : 'text-[#979799]'}`}>idle &gt; 5 days</span>
+            <span className={`text-xs ${isFilteringAtRisk ? 'text-[var(--signal-emerald-ink)]/85' : 'text-[var(--ink-tertiary)]'}`}>idle &gt; 5 days</span>
           </div>
           <div className={`mt-3 text-[11px] font-mono flex items-center justify-between border-t pt-2 ${
-            isFilteringAtRisk ? 'border-[#17191c]/10 text-[#17191c]' : 'border-white/[0.06] text-[#979799]'
+            isFilteringAtRisk ? 'border-[var(--signal-emerald-ink)]/25 text-[var(--signal-emerald-ink)]' : 'border-[var(--surface-hairline)] text-[var(--ink-tertiary)]'
           }`}>
             <span>{isFilteringAtRisk ? 'Showing at-risk' : 'Filter at-risk'}</span>
             <span className="font-semibold underline">Inspect &rarr;</span>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getProjects, createProject, updateProject } from '@/lib/store';
+import { cacheDel } from '@/lib/cache/redis';
 
 export async function GET() {
   try {
@@ -30,6 +31,7 @@ export async function POST(req: Request) {
       milestones,
     });
 
+    await cacheDel('stats:global');
     return NextResponse.json({ success: true, project: newProject });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to create project.';
@@ -51,6 +53,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
     }
 
+    await cacheDel('stats:global');
     return NextResponse.json({ success: true, project: updated });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to update project.';

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { addActivity, getLeadById, getLeadsFiltered, updateLead } from '@/lib/store';
+import { cacheDel } from '@/lib/cache/redis';
 
 const VALID_STAGES = new Set(['new', 'contacted', 'engaged', 'qualified', 'meeting', 'proposal', 'negotiation', 'won', 'lost']);
 const csv = (value: unknown) => `"${String(value ?? '').replace(/[=+\-@]/g, (match, offset) => offset === 0 ? `'${match}` : match).replace(/"/g, '""')}"`;
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
     const search = params.get('search')?.trim() || undefined;
     const cursor = params.get('cursor')?.trim() || undefined;
     const rawLimit = Number(params.get('limit'));
-    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(500, Math.floor(rawLimit)) : 100;
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(500, Math.floor(rawLimit)) : 50;
 
     if (params.get('export') === 'true') {
       const { leads } = await getLeadsFiltered({ stage, category, source, search, limit: 500 });
@@ -71,6 +72,7 @@ export async function POST(req: Request) {
       description: `New deal created in stage ${(newLead.stage || 'new').toUpperCase()} with value $${(newLead.dealValue || 0).toLocaleString()}`,
     });
 
+    await cacheDel('stats:global');
     return NextResponse.json({ success: true, lead: newLead });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to create deal.';
@@ -143,6 +145,7 @@ export async function PATCH(req: Request) {
       await addActivity({ leadId: id, type: 'note_added', description: 'Lead notes updated.' });
     }
 
+    await cacheDel('stats:global');
     return NextResponse.json({ success: true, lead: updated });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to update lead.';

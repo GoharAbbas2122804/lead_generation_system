@@ -97,37 +97,37 @@ export function NotificationsPopover({
       >
         <Bell size={iconSize} strokeWidth={1.8} />
         {totalAlerts > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-white text-[9px] font-bold text-[#17191c] shadow-sm pointer-events-none">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-[var(--signal-emerald)] text-[9px] font-bold text-[var(--signal-emerald-ink)] shadow-sm pointer-events-none">
             {totalAlerts}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-[20px] bg-[#121316] border border-white/10 shadow-2xl p-4 z-50 text-white space-y-3.5 animate-fadeIn backdrop-blur-xl">
-          <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-white font-mono flex items-center gap-1.5">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-[20px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] shadow-xl p-4 z-50 text-[var(--ink-primary)] space-y-3.5 animate-fadeIn">
+          <div className="flex items-center justify-between border-b border-[var(--surface-hairline)] pb-2.5">
+            <h3 className="text-xs font-semibold text-[var(--ink-primary)] font-mono flex items-center gap-1.5">
               <Calendar size={13} />
-              Meetings & Follow-ups
+              Meetings and follow-ups
             </h3>
-            <span className="text-[11px] font-mono text-[#979799]">{totalAlerts} alerts</span>
+            <span className="text-[11px] font-mono text-[var(--ink-secondary)]">{totalAlerts} alerts</span>
           </div>
 
           <div className="max-h-80 overflow-y-auto space-y-2.5 pr-1 text-xs">
             {/* Upcoming meetings section */}
             {upcomingMeetings.length > 0 && (
               <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-bold text-[#979799] font-mono tracking-wider">
-                  Upcoming Demos & Meetings
+                <span className="text-[10px] font-medium text-[var(--ink-tertiary)] font-mono">
+                  Upcoming meetings
                 </span>
                 {upcomingMeetings.map(({ lead, time, isPast }) => (
                   <div
                     key={lead.id}
-                    className="p-3 rounded-[16px] bg-[#17191d] border border-white/10 flex items-start justify-between gap-2"
+                    className="p-3 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] flex items-start justify-between gap-2"
                   >
                     <div>
-                      <div className="font-semibold text-white">{lead.businessName}</div>
-                      <div className="text-[11px] text-[#d4d6db] font-mono flex items-center gap-1 mt-0.5">
+                      <div className="font-semibold text-[var(--ink-primary)]">{lead.businessName}</div>
+                      <div className="text-[11px] text-[var(--ink-secondary)] font-mono flex items-center gap-1 mt-0.5">
                         <Clock size={11} />
                         <span>
                           {time.toLocaleString('en-US', {
@@ -138,16 +138,16 @@ export function NotificationsPopover({
                             minute: '2-digit',
                           })}
                         </span>
-                        {isPast && <span className="text-white underline text-[10px]">(Passed)</span>}
+                        {isPast && <span className="text-[var(--signal-amber)] font-medium text-[10px]">(Past)</span>}
                       </div>
-                      <div className="text-[10px] text-[#979799] font-mono mt-0.5">
+                      <div className="text-[10px] text-[var(--ink-tertiary)] font-mono mt-0.5">
                         ${(lead.dealValue || 15000).toLocaleString()} · {lead.assignedTo || 'Unassigned'}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleAction(lead)}
-                      className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white text-[10px] font-mono font-medium shrink-0 flex items-center gap-1 cursor-pointer transition-all border border-white/20"
+                      className="px-3 py-1 rounded-full bg-[var(--surface-carbon)] hover:bg-[var(--surface-void)] text-[var(--ink-primary)] text-[10px] font-mono font-medium shrink-0 flex items-center gap-1 cursor-pointer transition-all border border-[var(--surface-hairline)]"
                     >
                       <Sparkles size={11} />
                       <span>Prep</span>
@@ -159,32 +159,32 @@ export function NotificationsPopover({
 
             {/* Overdue Follow-ups */}
             {overdueFollowups.length > 0 && (
-              <div className="space-y-1.5 pt-2 border-t border-white/[0.08]">
-                <span className="text-[10px] uppercase font-bold text-white font-mono tracking-wider flex items-center gap-1">
+              <div className="space-y-1.5 pt-2 border-t border-[var(--surface-hairline)]">
+                <span className="text-[10px] font-medium text-[var(--signal-crimson)] font-mono flex items-center gap-1">
                   <AlertTriangle size={11} />
-                  Overdue Follow-up Reminders
+                  Overdue follow-ups
                 </span>
                 {overdueFollowups.map((lead) => (
                   <div
                     key={lead.id}
-                    className="p-3 rounded-[16px] bg-[#17191d] border border-white/20 flex items-start justify-between gap-2"
+                    className="p-3 rounded-[16px] bg-[var(--signal-crimson)]/5 border border-[var(--signal-crimson)]/25 flex items-start justify-between gap-2"
                   >
                     <div>
-                      <div className="font-semibold text-white">{lead.businessName}</div>
-                      <div className="text-[11px] text-white font-mono">
-                        Follow-up due: {new Date(lead.followupDate!).toLocaleDateString()}
+                      <div className="font-semibold text-[var(--ink-primary)]">{lead.businessName}</div>
+                      <div className="text-[11px] text-[var(--signal-crimson)] font-mono">
+                        Due: {new Date(lead.followupDate!).toLocaleDateString()}
                       </div>
-                      <div className="text-[10px] text-[#979799] font-mono mt-0.5">
+                      <div className="text-[10px] text-[var(--ink-tertiary)] font-mono mt-0.5">
                         Idle {lead.idleDays ?? 7} days · Stage: {lead.stage}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleAction(lead)}
-                      className="px-3 py-1 rounded-full bg-white text-[#17191c] text-[10px] font-mono font-semibold shrink-0 flex items-center gap-1 cursor-pointer transition-all"
+                      className="px-3 py-1 rounded-full bg-[var(--signal-emerald)] hover:opacity-90 text-[var(--signal-emerald-ink)] text-[10px] font-mono font-semibold shrink-0 flex items-center gap-1 cursor-pointer transition-all"
                     >
                       <Sparkles size={11} />
-                      <span>Nudge</span>
+                      <span>Follow up</span>
                     </button>
                   </div>
                 ))}
@@ -192,9 +192,9 @@ export function NotificationsPopover({
             )}
 
             {totalAlerts === 0 && (
-              <div className="text-center py-6 text-xs text-[#979799]">
-                <CheckCircle2 size={24} className="mx-auto text-white mb-2 opacity-80" />
-                <p>All follow-ups and meetings are up to date.</p>
+              <div className="text-center py-6 text-xs text-[var(--ink-secondary)]">
+                <CheckCircle2 size={24} className="mx-auto text-[var(--ink-tertiary)] mb-2" />
+                <p>No meetings or overdue follow-ups.</p>
               </div>
             )}
           </div>

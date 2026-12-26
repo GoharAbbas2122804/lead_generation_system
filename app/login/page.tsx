@@ -158,16 +158,20 @@ function GoogleOAuthSection() {
         <span className="relative bg-[var(--surface-void)] px-3 text-[var(--ink-secondary)]">Or continue with</span>
       </div>
 
-      <button
-        type="button"
-        onClick={() => {/* Google OAuth placeholder */}}
-        className={`flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-sm font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--surface-carbon)] cursor-pointer ${FOCUS_RING_CLASS}`}
-      >
-        <svg viewBox="0 0 24 24" className="w-4 h-4 text-[var(--ink-primary)]" fill="currentColor" aria-hidden="true">
-          <path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z" />
-        </svg>
-        Continue with Google
-      </button>
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          className={`flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] text-sm font-medium text-[var(--ink-secondary)] opacity-60 cursor-not-allowed ${FOCUS_RING_CLASS}`}
+        >
+          <svg viewBox="0 0 24 24" className="w-4 h-4 text-[var(--ink-secondary)]" fill="currentColor" aria-hidden="true">
+            <path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z" />
+          </svg>
+          Continue with Google
+        </button>
+        <p className="text-center text-xs text-[var(--ink-tertiary)]">Google OAuth coming soon</p>
+      </div>
     </>
   );
 }

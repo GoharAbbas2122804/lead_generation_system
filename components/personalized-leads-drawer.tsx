@@ -1,4 +1,4 @@
-// components/personalized-leads-drawer.tsx — Deep Review & Personalization Drawer for Cold Email Brain
+// components/personalized-leads-drawer.tsx: review and personalization drawer for Cold Email Brain
 'use client';
 
 import { useState } from 'react';
@@ -65,24 +65,24 @@ export function PersonalizedLeadsDrawer({
   const completedCount = Object.keys(drafts).length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 md:p-6 animate-fadeIn">
-      <div className="surface-card w-full max-w-6xl h-[92vh] flex flex-col border border-purple-500/40 shadow-2xl overflow-hidden rounded-2xl bg-[#090b14]/95">
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-3 md:p-6 animate-fadeIn">
+      <div className="w-full max-w-6xl h-[92vh] flex flex-col border border-[var(--surface-hairline)] shadow-2xl overflow-hidden rounded-2xl bg-[var(--surface-carbon)] text-[var(--ink-primary)]">
         
         {/* Header Ribbon */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-purple-500/20 bg-gradient-to-r from-purple-950/40 via-purple-900/10 to-transparent">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--surface-hairline)] bg-[var(--surface-obsidian)]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center">
-              <Brain size={18} className="text-purple-300 animate-pulse" />
+            <div className="w-9 h-9 rounded-xl bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] flex items-center justify-center">
+              <Brain size={18} className="text-[var(--signal-emerald)]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-white">Cold Email Brain • 1-of-1 Personalization Studio</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-purple-500/20 text-purple-200 border border-purple-500/30">
-                  {completedCount}/{totalLeads} Personalized
+                <h2 className="text-base font-semibold text-[var(--ink-primary)]">Personalized email drafts</h2>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[var(--surface-carbon)] text-[var(--ink-secondary)] border border-[var(--surface-hairline)]">
+                  {completedCount}/{totalLeads} drafted
                 </span>
               </div>
-              <p className="text-xs text-[var(--color-fog-veil)]">
-                Every prospect receives an individually crafted email tailored to their ratings, city, and vulnerabilities.
+              <p className="text-xs text-[var(--ink-secondary)]">
+                Each prospect gets a separate draft based on ratings, city, and website gaps.
               </p>
             </div>
           </div>
@@ -92,17 +92,17 @@ export function PersonalizedLeadsDrawer({
               type="button"
               onClick={onGenerateBatch}
               disabled={isGeneratingBatch}
-              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-xs font-semibold text-white flex items-center gap-2 shadow-lg shadow-purple-900/20 disabled:opacity-50 cursor-pointer transition-all"
+              className="px-3.5 py-1.5 rounded-lg bg-[var(--signal-emerald)] hover:opacity-90 text-xs font-semibold text-[var(--signal-emerald-ink)] flex items-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer transition-opacity"
             >
               {isGeneratingBatch ? (
                 <>
                   <Loader2 size={13} className="spin" />
-                  <span>Synthesizing All Leads…</span>
+                  <span>Generating all drafts...</span>
                 </>
               ) : (
                 <>
                   <Sparkles size={13} />
-                  <span>Generate All with Brain</span>
+                  <span>Generate all drafts</span>
                 </>
               )}
             </button>
@@ -110,7 +110,7 @@ export function PersonalizedLeadsDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-white/10 text-[var(--color-fog-veil)] hover:text-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-[var(--surface-carbon)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -121,10 +121,10 @@ export function PersonalizedLeadsDrawer({
         <div className="flex-1 grid grid-cols-1 md:grid-cols-12 min-h-0 overflow-hidden">
           
           {/* Left Column: Leads selector (4 cols) */}
-          <div className="md:col-span-4 border-r border-[var(--color-glass-edge)] flex flex-col bg-black/40 min-h-0">
-            <div className="p-3 border-b border-[var(--color-glass-edge)] flex items-center justify-between text-xs text-[var(--color-fog-veil)]">
-              <span>Target Prospects ({totalLeads})</span>
-              <span>Select to inspect copy</span>
+          <div className="md:col-span-4 border-r border-[var(--surface-hairline)] flex flex-col bg-[var(--surface-void)] min-h-0">
+            <div className="p-3 border-b border-[var(--surface-hairline)] flex items-center justify-between text-xs text-[var(--ink-tertiary)]">
+              <span>Prospects ({totalLeads})</span>
+              <span>Select to review</span>
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-1.5 p-3 custom-scrollbar">
@@ -139,32 +139,32 @@ export function PersonalizedLeadsDrawer({
                     onClick={() => setSelectedLeadId(lead.id)}
                     className={`p-3 rounded-xl border text-xs cursor-pointer transition-all ${
                       isSelected
-                        ? 'bg-purple-950/40 border-purple-400/60 shadow-md ring-1 ring-purple-500/30'
-                        : 'bg-white/[0.02] border-[var(--color-glass-edge)] hover:bg-white/[0.05]'
+                        ? 'bg-[var(--surface-carbon)] border-[var(--signal-emerald)] shadow-sm ring-1 ring-[var(--signal-emerald)]/25'
+                        : 'bg-[var(--surface-carbon)]/60 border-[var(--surface-hairline)] hover:bg-[var(--surface-carbon)]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-white truncate max-w-[190px]">
+                      <span className="font-semibold text-[var(--ink-primary)] truncate max-w-[190px]">
                         {idx + 1}. {lead.businessName}
                       </span>
                       {draft ? (
-                        <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-mono">
+                        <span className="flex items-center gap-1 text-[10px] text-emerald-700 font-mono">
                           <CheckCircle2 size={12} />
                           {draft.deliverabilityScore}%
                         </span>
                       ) : isCurrentGenerating ? (
-                        <Loader2 size={12} className="spin text-purple-400" />
+                        <Loader2 size={12} className="spin text-[var(--signal-emerald)]" />
                       ) : (
-                        <span className="text-[10px] text-[var(--color-fog-veil)]">Pending</span>
+                        <span className="text-[10px] text-[var(--ink-tertiary)]">Pending</span>
                       )}
                     </div>
 
-                    <div className="text-[11px] text-[var(--color-fog-veil)] mt-1 truncate">
-                      {lead.city || 'Local area'} · {lead.category || 'Business'} {lead.rating ? `(${lead.rating}★)` : ''}
+                    <div className="text-[11px] text-[var(--ink-secondary)] mt-1 truncate">
+                      {lead.city || 'Local area'} · {lead.category || 'Business'} {lead.rating ? `(${lead.rating} rating)` : ''}
                     </div>
 
                     {draft && (
-                      <div className="mt-1.5 text-[10px] text-purple-300/80 truncate font-mono">
+                      <div className="mt-1.5 text-[10px] text-[var(--ink-tertiary)] truncate font-mono">
                         &quot;{draft.subject}&quot;
                       </div>
                     )}
@@ -175,21 +175,21 @@ export function PersonalizedLeadsDrawer({
           </div>
 
           {/* Right Column: Personalized Draft Inspector & Editor (8 cols) */}
-          <div className="md:col-span-8 flex flex-col min-h-0 overflow-y-auto custom-scrollbar p-6 space-y-5 bg-gradient-to-b from-transparent to-black/30">
+          <div className="md:col-span-8 flex flex-col min-h-0 overflow-y-auto custom-scrollbar p-6 space-y-5 bg-[var(--surface-carbon)]">
             {activeLead ? (
               <>
                 {/* Lead Context Card */}
-                <div className="surface-card p-4 border border-[var(--color-glass-edge)] bg-white/[0.02] rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="p-4 border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-white">{activeLead.businessName}</h3>
+                      <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{activeLead.businessName}</h3>
                       {activeLead.rating && (
-                        <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 text-xs font-mono">
-                          ★ {activeLead.rating} ({activeLead.reviewCount || 0} reviews)
+                        <span className="px-2 py-0.5 rounded bg-amber-50 text-[var(--signal-amber)] border border-amber-200 text-xs font-mono">
+                          {activeLead.rating} ({activeLead.reviewCount || 0} reviews)
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[var(--color-fog-veil)] mt-0.5">
+                    <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
                       {activeLead.city || 'Local'} · {activeLead.category || 'Business'} · {activeLead.email || 'No email on record'}
                     </p>
                   </div>
@@ -199,14 +199,14 @@ export function PersonalizedLeadsDrawer({
                       type="button"
                       onClick={() => onGenerateSingle(activeLead.id)}
                       disabled={generatingSingleId === activeLead.id}
-                      className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-purple-200 border border-purple-500/30 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-all"
+                      className="px-3 py-1.5 rounded-lg bg-[var(--surface-carbon)] hover:bg-[var(--surface-void)] text-xs text-[var(--ink-primary)] border border-[var(--surface-hairline)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                     >
                       {generatingSingleId === activeLead.id ? (
                         <Loader2 size={12} className="spin" />
                       ) : (
                         <RefreshCw size={12} />
                       )}
-                      <span>{activeDraft ? 'Regenerate Lead' : 'Personalize Lead'}</span>
+                      <span>{activeDraft ? 'Regenerate' : 'Generate draft'}</span>
                     </button>
 
                     <div className="flex items-center gap-1">
@@ -214,8 +214,8 @@ export function PersonalizedLeadsDrawer({
                         type="button"
                         disabled={currentIdx <= 0}
                         onClick={() => setSelectedLeadId(leads[currentIdx - 1]?.id)}
-                        className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[var(--color-fog-veil)] hover:text-white disabled:opacity-20 cursor-pointer"
-                        title="Previous Lead"
+                        className="p-1.5 rounded-lg bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] hover:bg-[var(--surface-void)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] disabled:opacity-30 cursor-pointer"
+                        title="Previous lead"
                       >
                         <ChevronLeft size={16} />
                       </button>
@@ -223,8 +223,8 @@ export function PersonalizedLeadsDrawer({
                         type="button"
                         disabled={currentIdx >= totalLeads - 1}
                         onClick={() => setSelectedLeadId(leads[currentIdx + 1]?.id)}
-                        className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[var(--color-fog-veil)] hover:text-white disabled:opacity-20 cursor-pointer"
-                        title="Next Lead"
+                        className="p-1.5 rounded-lg bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] hover:bg-[var(--surface-void)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] disabled:opacity-30 cursor-pointer"
+                        title="Next lead"
                       >
                         <ChevronRight size={16} />
                       </button>
@@ -236,32 +236,32 @@ export function PersonalizedLeadsDrawer({
                   <div className="space-y-4">
                     {/* Synaptic Opportunity & Reasoning Banner */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div className="p-3.5 rounded-xl bg-purple-950/30 border border-purple-500/30 space-y-1">
-                        <span className="text-[10px] font-semibold text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <div className="p-3.5 rounded-xl bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] space-y-1">
+                        <span className="text-[10px] font-semibold text-[var(--signal-emerald)] uppercase tracking-wider flex items-center gap-1.5">
                           <Sparkles size={11} />
-                          Personalization Hook Detected
+                          Personalization hook
                         </span>
-                        <p className="text-purple-100 text-xs leading-relaxed">
+                        <p className="text-[var(--ink-primary)] text-xs leading-relaxed">
                           {activeDraft.opportunityDetected}
                         </p>
                       </div>
 
-                      <div className="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-1">
-                        <span className="text-[10px] font-semibold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <div className="p-3.5 rounded-xl bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] space-y-1">
+                        <span className="text-[10px] font-semibold text-[var(--ink-secondary)] uppercase tracking-wider flex items-center gap-1.5">
                           <ShieldCheck size={11} />
-                          Angle Justification & Brain Fit
+                          Angle reasoning
                         </span>
-                        <p className="text-indigo-100 text-xs leading-relaxed">
+                        <p className="text-[var(--ink-primary)] text-xs leading-relaxed">
                           {activeDraft.angleReasoning}
                         </p>
                       </div>
                     </div>
 
                     {/* Subject Line Selection & Variants */}
-                    <div className="surface-card p-4 rounded-xl border border-[var(--color-glass-edge)] space-y-2.5">
+                    <div className="p-4 rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-void)] space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold text-white">Subject Line (Click variant to apply)</label>
-                        <span className="text-[10px] text-emerald-400 font-mono flex items-center gap-1">
+                        <label className="text-xs font-semibold text-[var(--ink-primary)]">Subject line (select a variant to apply)</label>
+                        <span className="text-[10px] text-emerald-700 font-mono flex items-center gap-1">
                           <CheckCircle2 size={11} />
                           Deliverability: {activeDraft.deliverabilityScore}/100
                         </span>
@@ -273,7 +273,7 @@ export function PersonalizedLeadsDrawer({
                         onChange={(e) =>
                           onUpdateDraft(activeLead.id, { subject: e.target.value })
                         }
-                        className="w-full bg-black/60 border border-[var(--color-glass-edge)] rounded-lg px-3 py-2 text-xs text-white font-mono focus:border-purple-400 focus:outline-none"
+                        className="w-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] rounded-lg px-3 py-2 text-xs text-[var(--ink-primary)] font-mono focus:border-[var(--signal-emerald)] focus:outline-none"
                       />
 
                       {/* Variant Pills */}
@@ -283,7 +283,7 @@ export function PersonalizedLeadsDrawer({
                           onClick={() =>
                             onUpdateDraft(activeLead.id, { subject: activeDraft.subjectVariants.curiosity })
                           }
-                          className="px-2.5 py-1 rounded-full bg-white/5 hover:bg-purple-500/20 text-[11px] text-purple-200 border border-[var(--color-glass-edge)] hover:border-purple-500/40 cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-full bg-[var(--surface-carbon)] hover:bg-[var(--surface-obsidian)] text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--surface-hairline)] cursor-pointer transition-colors"
                         >
                           Curiosity: &quot;{activeDraft.subjectVariants.curiosity}&quot;
                         </button>
@@ -292,7 +292,7 @@ export function PersonalizedLeadsDrawer({
                           onClick={() =>
                             onUpdateDraft(activeLead.id, { subject: activeDraft.subjectVariants.direct })
                           }
-                          className="px-2.5 py-1 rounded-full bg-white/5 hover:bg-purple-500/20 text-[11px] text-purple-200 border border-[var(--color-glass-edge)] hover:border-purple-500/40 cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-full bg-[var(--surface-carbon)] hover:bg-[var(--surface-obsidian)] text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--surface-hairline)] cursor-pointer transition-colors"
                         >
                           Direct: &quot;{activeDraft.subjectVariants.direct}&quot;
                         </button>
@@ -301,7 +301,7 @@ export function PersonalizedLeadsDrawer({
                           onClick={() =>
                             onUpdateDraft(activeLead.id, { subject: activeDraft.subjectVariants.socialProof })
                           }
-                          className="px-2.5 py-1 rounded-full bg-white/5 hover:bg-purple-500/20 text-[11px] text-purple-200 border border-[var(--color-glass-edge)] hover:border-purple-500/40 cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-full bg-[var(--surface-carbon)] hover:bg-[var(--surface-obsidian)] text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--surface-hairline)] cursor-pointer transition-colors"
                         >
                           Proof: &quot;{activeDraft.subjectVariants.socialProof}&quot;
                         </button>
@@ -309,15 +309,15 @@ export function PersonalizedLeadsDrawer({
                     </div>
 
                     {/* Email Body Editor */}
-                    <div className="surface-card p-4 rounded-xl border border-[var(--color-glass-edge)] space-y-2">
+                    <div className="p-4 rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-void)] space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <label className="text-xs font-semibold text-white">Personalized Email Copy</label>
-                          <span className="text-[10px] text-[var(--color-fog-veil)]">
+                          <label className="text-xs font-semibold text-[var(--ink-primary)]">Email copy</label>
+                          <span className="text-[10px] text-[var(--ink-tertiary)]">
                             ({activeDraft.body.trim().split(/\s+/).length} words)
                           </span>
                         </div>
-                        <span className="text-[10px] text-purple-300 font-mono">
+                        <span className="text-[10px] text-[var(--ink-tertiary)] font-mono">
                           {activeDraft.modelUsed}
                         </span>
                       </div>
@@ -328,15 +328,15 @@ export function PersonalizedLeadsDrawer({
                         onChange={(e) =>
                           onUpdateDraft(activeLead.id, { body: e.target.value })
                         }
-                        className="w-full bg-black/60 border border-[var(--color-glass-edge)] rounded-xl p-3.5 text-xs text-purple-50 leading-relaxed font-sans focus:border-purple-400 focus:outline-none"
+                        className="w-full bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] rounded-xl p-3.5 text-xs text-[var(--ink-primary)] leading-relaxed font-sans focus:border-[var(--signal-emerald)] focus:outline-none"
                       />
 
                       {/* Spam warnings if any */}
                       {activeDraft.spamWarnings.length > 0 && (
-                        <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 space-y-1">
+                        <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800 space-y-1">
                           <div className="flex items-center gap-1.5 font-semibold">
-                            <AlertTriangle size={13} />
-                            <span>Deliverability Advice</span>
+                            <AlertTriangle size={13} className="text-[var(--signal-amber)]" />
+                            <span>Deliverability notes</span>
                           </div>
                           <ul className="list-disc pl-4 space-y-0.5 text-[10px]">
                             {activeDraft.spamWarnings.map((w, wIdx) => (
@@ -348,13 +348,13 @@ export function PersonalizedLeadsDrawer({
                     </div>
 
                     {/* Follow-up Strategy Recommendation */}
-                    <div className="p-3.5 rounded-xl bg-white/[0.02] border border-[var(--color-glass-edge)] text-xs flex items-start gap-3">
-                      <Clock size={16} className="text-indigo-400 mt-0.5 shrink-0" />
+                    <div className="p-3.5 rounded-xl bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-xs flex items-start gap-3">
+                      <Clock size={16} className="text-[var(--ink-secondary)] mt-0.5 shrink-0" />
                       <div>
-                        <span className="font-semibold text-white">
-                          Recommended Follow-Up (Day {activeDraft.suggestedFollowUp.dayDelay}): {activeDraft.suggestedFollowUp.angle}
+                        <span className="font-semibold text-[var(--ink-primary)]">
+                          Follow-up suggestion (day {activeDraft.suggestedFollowUp.dayDelay}): {activeDraft.suggestedFollowUp.angle}
                         </span>
-                        <p className="text-[11px] text-[var(--color-fog-veil)] mt-0.5">
+                        <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5">
                           &quot;{activeDraft.suggestedFollowUp.sampleHook}&quot;
                         </p>
                       </div>
@@ -362,27 +362,27 @@ export function PersonalizedLeadsDrawer({
                   </div>
                 ) : (
                   /* Empty state when this lead hasn't been synthesized yet */
-                  <div className="surface-card p-12 text-center rounded-2xl border border-[var(--color-glass-edge)] space-y-3">
-                    <Sparkles size={32} className="mx-auto text-purple-400 opacity-60" />
-                    <h4 className="text-sm font-semibold text-white">This lead is awaiting personalization</h4>
-                    <p className="text-xs text-[var(--color-fog-veil)] max-w-md mx-auto">
-                      Click below to let the Cold Email Brain inspect {activeLead.businessName}&apos;s profile and write a high-converting, personalized draft.
+                  <div className="p-12 text-center rounded-2xl border border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] space-y-3">
+                    <Sparkles size={32} className="mx-auto text-[var(--signal-emerald)] opacity-70" />
+                    <h4 className="text-sm font-semibold text-[var(--ink-primary)]">No draft yet</h4>
+                    <p className="text-xs text-[var(--ink-secondary)] max-w-md mx-auto">
+                      Generate a draft tailored to {activeLead.businessName}.
                     </p>
                     <button
                       type="button"
                       onClick={() => onGenerateSingle(activeLead.id)}
                       disabled={generatingSingleId === activeLead.id}
-                      className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white inline-flex items-center gap-2 cursor-pointer transition-all"
+                      className="px-4 py-2 rounded-xl bg-[var(--signal-emerald)] hover:opacity-90 text-xs font-semibold text-[var(--signal-emerald-ink)] inline-flex items-center gap-2 cursor-pointer transition-opacity"
                     >
                       {generatingSingleId === activeLead.id ? (
                         <>
                           <Loader2 size={13} className="spin" />
-                          <span>Generating…</span>
+                          <span>Generating...</span>
                         </>
                       ) : (
                         <>
                           <Sparkles size={13} />
-                          <span>Personalize {activeLead.businessName}</span>
+                          <span>Generate draft for {activeLead.businessName}</span>
                         </>
                       )}
                     </button>
@@ -394,16 +394,16 @@ export function PersonalizedLeadsDrawer({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-[var(--color-glass-edge)] bg-black/50 flex items-center justify-between">
-          <div className="text-xs text-[var(--color-fog-veil)]">
-            Approved personalized drafts will be automatically dispatched during the campaign sequence.
+        <div className="p-4 border-t border-[var(--surface-hairline)] bg-[var(--surface-obsidian)] flex items-center justify-between">
+          <div className="text-xs text-[var(--ink-secondary)]">
+            Approved drafts are queued for dispatch in the campaign sequence.
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white cursor-pointer transition-all shadow-lg shadow-purple-900/30"
+            className="px-5 py-2 rounded-xl bg-[var(--signal-emerald)] hover:opacity-90 text-xs font-semibold text-[var(--signal-emerald-ink)] cursor-pointer transition-opacity shadow-sm"
           >
-            Done & Apply to Campaign
+            Done
           </button>
         </div>
 

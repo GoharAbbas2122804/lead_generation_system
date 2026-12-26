@@ -2,6 +2,8 @@
 
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
+import { auth, currentUser } from '@clerk/nextjs/server';
+import { isClerkConfigured } from './clerk-config';
 
 export interface UserPayload {
   sub: string; // User ID
@@ -59,9 +61,36 @@ export async function verifyToken(token: string): Promise<UserPayload | null> {
 }
 
 /**
- * Extracts and verifies the authenticated user from Request headers or cookies
+ * Extracts and verifies the authenticated user via Clerk (when configured)
+ * or falls back to legacy JWT Request headers / HTTP-only cookies.
  */
 export async function getAuthUser(req?: Request): Promise<UserPayload | null> {
+  if (isClerkConfigured()) {
+    try {
+      const session = await auth();
+      if (session?.userId) {
+        const user = await currentUser();
+        const role =
+          (user?.publicMetadata?.role as string) === 'admin' ? 'admin' : 'user';
+        const plan = (user?.publicMetadata?.plan as string) || 'free';
+        const email =
+          user?.emailAddresses?.[0]?.emailAddress ||
+          (session.sessionClaims?.email as string) ||
+          '';
+        return {
+          sub: session.userId,
+          email,
+          name: user?.fullName || user?.firstName || '',
+          role,
+          company: (user?.publicMetadata?.company as string) || undefined,
+          plan,
+        };
+      }
+    } catch {
+      // Fall through to legacy cookie check if Clerk context is unavailable
+    }
+  }
+
   let token: string | undefined;
 
   // 1. Check Bearer Authorization header if request is provided

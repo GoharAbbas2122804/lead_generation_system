@@ -7,6 +7,8 @@ import {
 import { setTenantBudgetLimit } from '@/lib/security/usage-budget';
 import { setTenantKillSwitch } from '@/lib/security/kill-switch';
 import { db, isDbConfigured } from '@/lib/db';
+import { clerkClient } from '@clerk/nextjs/server';
+import { isClerkConfigured } from '@/lib/auth/clerk-config';
 
 export async function POST(req: NextRequest) {
   const webhookSecret = process.env.PADDLE_WEBHOOK_SECRET;
@@ -75,6 +77,18 @@ export async function POST(req: NextRequest) {
       });
     } catch (err) {
       console.error('[paddle-webhook] failed to update organization:', err);
+    }
+  }
+
+  if (isClerkConfigured() && event.userId?.startsWith('user_') && event.plan) {
+    try {
+      const client = await clerkClient();
+      const nextPlan = event.status === 'canceled' ? 'free' : event.plan;
+      await client.users.updateUserMetadata(event.userId, {
+        publicMetadata: { plan: nextPlan, subscriptionStatus: event.status },
+      });
+    } catch (err) {
+      console.error('[paddle-webhook] failed to sync Clerk metadata:', err);
     }
   }
 

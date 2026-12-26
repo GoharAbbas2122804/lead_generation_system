@@ -16,17 +16,17 @@ interface Message {
 }
 
 const QUICK_PROMPTS = [
-  'Which deals are currently at risk of slipping?',
-  'What is our projected weighted forecast for Q4?',
-  'How should a software engineer pitch cloud migration?',
-  'Draft a 1-sentence re-engagement hook for stale leads',
+  'Which deals are at risk of slipping?',
+  'What is the weighted forecast for Q4?',
+  'How should I pitch cloud migration?',
+  'Draft a one-line follow-up for stale leads',
 ];
 
 export function AICopilotDrawer({ isOpen, onClose, leads }: AICopilotDrawerProps) {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: `Hello. I am your **Ghost AI Pipeline Copilot**. I have live context on all **${leads.length} deals** in your pipeline. Ask me about revenue forecasting, at-risk accounts, or winning meeting strategies.`,
+      content: `Pipeline assistant ready. I can see ${leads.length} deals in your pipeline. Ask about forecasts, at-risk accounts, or next steps.`,
     },
   ]);
   const [input, setInput] = useState('');
@@ -52,15 +52,15 @@ export function AICopilotDrawer({ isOpen, onClose, leads }: AICopilotDrawerProps
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to chat with Copilot.');
+      if (!res.ok) throw new Error(data.error || 'Could not reach the assistant.');
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: data.reply || 'Analysis completed.' },
+        { role: 'assistant', content: data.reply || 'Done.' },
       ]);
     } catch (err) {
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: `Error: ${err instanceof Error ? err.message : 'Copilot unavailable'}` },
+        { role: 'assistant', content: `Error: ${err instanceof Error ? err.message : 'Assistant unavailable'}` },
       ]);
     } finally {
       setLoading(false);
@@ -68,46 +68,47 @@ export function AICopilotDrawer({ isOpen, onClose, leads }: AICopilotDrawerProps
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-lg h-full bg-[#121316] border-l border-white/10 shadow-2xl flex flex-col text-white">
+    <div className="fixed inset-0 z-50 flex justify-end bg-[var(--ink-primary)]/30 backdrop-blur-[2px] animate-fadeIn">
+      <div className="relative w-full max-w-lg h-full bg-[var(--surface-void)] border-l border-[var(--surface-hairline)] shadow-xl flex flex-col text-[var(--ink-primary)]">
         {/* Header */}
-        <div className="p-5 border-b border-white/[0.08] flex items-center justify-between bg-[#17191d]">
+        <div className="p-5 border-b border-[var(--surface-hairline)] flex items-center justify-between bg-[var(--surface-carbon)]">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-white text-[#17191c] flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-full bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)] flex items-center justify-center font-bold">
               <Sparkles size={16} />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                <span>AI Pipeline Copilot</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/10 text-white border border-white/20">
+              <h2 className="text-sm font-semibold text-[var(--ink-primary)] flex items-center gap-2">
+                <span>Pipeline assistant</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[var(--surface-obsidian)] text-[var(--ink-secondary)] border border-[var(--surface-hairline)]">
                   Live
                 </span>
               </h2>
-              <p className="text-[11px] font-mono text-[#979799]">
-                Live context on {leads.length} pipeline records
+              <p className="text-[11px] font-mono text-[var(--ink-secondary)]">
+                {leads.length} deals in context
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full border border-white/15 text-[#979799] hover:text-white hover:border-white/40 transition-colors cursor-pointer"
+            aria-label="Close assistant drawer"
+            className="p-2 rounded-full border border-[var(--surface-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-obsidian)] transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Quick Suggestion Chips */}
-        <div className="p-3.5 border-b border-white/[0.08] bg-[#121316] flex flex-wrap gap-1.5">
+        <div className="p-3.5 border-b border-[var(--surface-hairline)] bg-[var(--surface-carbon)] flex flex-wrap gap-1.5">
           {QUICK_PROMPTS.map((prompt, i) => (
             <button
               key={i}
               type="button"
               onClick={() => void handleSend(prompt)}
-              className="px-3 py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-mono text-[#d4d6db] hover:text-white transition-all text-left flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1 rounded-full bg-[var(--surface-obsidian)] hover:bg-[var(--surface-void)] border border-[var(--surface-hairline)] text-[11px] font-mono text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-all text-left flex items-center gap-1.5 cursor-pointer"
             >
               <span>{prompt}</span>
-              <ArrowUpRight size={10} className="text-[#979799]" />
+              <ArrowUpRight size={10} className="text-[var(--ink-tertiary)]" />
             </button>
           ))}
         </div>
@@ -120,21 +121,21 @@ export function AICopilotDrawer({ isOpen, onClose, leads }: AICopilotDrawerProps
               className={`flex items-start gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               {msg.role === 'assistant' && (
-                <div className="w-6 h-6 rounded-full bg-white/10 border border-white/20 text-white flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-6 h-6 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] flex items-center justify-center shrink-0 mt-0.5">
                   <Bot size={12} />
                 </div>
               )}
               <div
                 className={`p-4 rounded-[20px] max-w-[85%] leading-relaxed ${
                   msg.role === 'user'
-                    ? 'bg-white text-[#17191c] font-medium font-sans'
-                    : 'bg-[#17191d] border border-white/10 text-[#d4d6db] whitespace-pre-wrap font-sans'
+                    ? 'bg-[var(--ink-primary)] text-white font-medium font-sans'
+                    : 'bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] whitespace-pre-wrap font-sans'
                 }`}
               >
                 {msg.content}
               </div>
               {msg.role === 'user' && (
-                <div className="w-6 h-6 rounded-full bg-white text-[#17191c] flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-6 h-6 rounded-full bg-[var(--ink-primary)] text-white flex items-center justify-center shrink-0 mt-0.5">
                   <User size={12} />
                 </div>
               )}
@@ -142,32 +143,33 @@ export function AICopilotDrawer({ isOpen, onClose, leads }: AICopilotDrawerProps
           ))}
 
           {loading && (
-            <div className="flex items-center gap-2 text-xs text-[#979799] p-2 font-mono">
-              <Loader2 size={14} className="animate-spin text-white" />
-              <span>Analyzing pipeline telemetry and generating insights…</span>
+            <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] p-2 font-mono">
+              <Loader2 size={14} className="animate-spin text-[var(--signal-emerald)]" />
+              <span>Checking pipeline data...</span>
             </div>
           )}
         </div>
 
-        {/* Input Bar (Steep AI Composer: white/dark minimal pill container) */}
+        {/* Input Bar */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void handleSend();
           }}
-          className="p-4 border-t border-white/[0.08] bg-[#17191d] flex items-center gap-2"
+          className="p-4 border-t border-[var(--surface-hairline)] bg-[var(--surface-carbon)] flex items-center gap-2"
         >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask anything about pipeline, revenue, or stale accounts…"
-            className="flex-1 px-4 py-2.5 rounded-full bg-[#121316] border border-white/15 text-white text-xs placeholder-[#777b86] focus:outline-none focus:border-white font-mono"
+            placeholder="Ask about deals, forecast, or stale leads..."
+            className="flex-1 px-4 py-2.5 rounded-full bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] text-xs placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--ink-primary)] font-mono"
           />
           <button
             type="submit"
             disabled={!input.trim() || loading}
-            className="w-10 h-10 rounded-full bg-white text-[#17191c] hover:bg-[#f2f2f3] flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 shrink-0"
+            aria-label="Send message"
+            className="w-10 h-10 rounded-full bg-[var(--signal-emerald)] text-[var(--signal-emerald-ink)] hover:opacity-90 flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 shrink-0"
           >
             <Send size={14} />
           </button>

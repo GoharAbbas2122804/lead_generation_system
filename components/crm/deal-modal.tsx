@@ -14,14 +14,14 @@ interface DealModalProps {
 
 const REPS = ['Henry Wilson', 'Emma Davis', 'Sarah Connor', 'Dario Amodei', 'Alex Mercer'];
 const STAGES: { value: LeadRecord['stage']; label: string }[] = [
-  { value: 'new', label: 'Discovery / New' },
+  { value: 'new', label: 'New' },
   { value: 'contacted', label: 'Contacted' },
   { value: 'engaged', label: 'Engaged' },
   { value: 'qualified', label: 'Qualified' },
-  { value: 'meeting', label: 'Demo / Meeting' },
+  { value: 'meeting', label: 'Meeting' },
   { value: 'proposal', label: 'Proposal' },
   { value: 'negotiation', label: 'Negotiation' },
-  { value: 'won', label: 'Closed Won' },
+  { value: 'won', label: 'Closed won' },
 ];
 
 export function DealModal({
@@ -137,41 +137,42 @@ export function DealModal({
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save deal.');
+      if (!res.ok) throw new Error(data.error || 'Could not save deal.');
 
       onSaved(data.lead);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error saving opportunity');
+      setError(err instanceof Error ? err.message : 'Could not save deal.');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[24px] bg-[#121316] border border-white/10 shadow-2xl p-6 md:p-8 text-white space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--ink-primary)]/30 backdrop-blur-[2px] animate-fadeIn">
+      <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[24px] bg-[var(--surface-carbon)] border border-[var(--surface-hairline)] shadow-xl p-6 md:p-8 text-[var(--ink-primary)] space-y-5">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+        <div className="flex items-center justify-between border-b border-[var(--surface-hairline)] pb-4">
           <div>
-            <h2 className="text-lg font-semibold text-white tracking-tight">
-              {leadToEdit ? `Edit: ${leadToEdit.businessName}` : 'Create New Opportunity'}
+            <h2 className="text-lg font-semibold text-[var(--ink-primary)] tracking-tight">
+              {leadToEdit ? `Edit ${leadToEdit.businessName}` : 'New deal'}
             </h2>
-            <p className="text-xs text-[#979799] font-mono mt-0.5">
-              Configure financials, owner, stages, and meeting schedules.
+            <p className="text-xs text-[var(--ink-secondary)] font-mono mt-0.5">
+              Set deal value, stage, owner, and meeting dates.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full border border-white/15 text-[#979799] hover:text-white hover:border-white/40 transition-colors cursor-pointer"
+            aria-label="Close deal modal"
+            className="p-2 rounded-full border border-[var(--surface-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-obsidian)] transition-colors cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
 
         {error && (
-          <div className="p-3 rounded-[16px] bg-white/10 border border-white/20 text-white text-xs font-mono">
+          <div className="p-3 rounded-[16px] bg-[var(--signal-crimson)]/10 border border-[var(--signal-crimson)]/30 text-[var(--signal-crimson)] text-xs font-mono">
             {error}
           </div>
         )}
@@ -180,8 +181,8 @@ export function DealModal({
           {/* Company Name & Category */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">
-                Company Name *
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">
+                Company name *
               </label>
               <input
                 type="text"
@@ -189,19 +190,19 @@ export function DealModal({
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
                 placeholder="e.g. Acme Cloud Corp"
-                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white placeholder-[#777b86] focus:outline-none focus:border-white"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--ink-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">
-                Industry / Category
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">
+                Industry
               </label>
               <input
                 type="text"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 placeholder="e.g. SaaS / Cloud Dev"
-                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white placeholder-[#777b86] focus:outline-none focus:border-white"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--ink-primary)]"
               />
             </div>
           </div>
@@ -209,24 +210,24 @@ export function DealModal({
           {/* Deal Value & Win Probability */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">
-                Deal Financial Value ($)
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">
+                Deal value ($)
               </label>
               <div className="relative">
-                <span className="absolute left-4 top-2.5 text-[#979799]">$</span>
+                <span className="absolute left-4 top-2.5 text-[var(--ink-tertiary)]">$</span>
                 <input
                   type="number"
                   min="0"
                   step="500"
                   value={dealValue}
                   onChange={(e) => setDealValue(Number(e.target.value))}
-                  className="w-full pl-8 pr-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white font-mono focus:outline-none focus:border-white"
+                  className="w-full pl-8 pr-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] font-mono focus:outline-none focus:border-[var(--ink-primary)]"
                 />
               </div>
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-[#979799] uppercase text-[10px] font-bold">Win Probability: {probability}%</label>
+                <label className="text-[var(--ink-secondary)] text-[11px] font-medium">Win probability: {probability}%</label>
               </div>
               <input
                 type="range"
@@ -235,7 +236,7 @@ export function DealModal({
                 step="5"
                 value={probability}
                 onChange={(e) => setProbability(Number(e.target.value))}
-                className="w-full accent-white cursor-pointer mt-2"
+                className="w-full accent-[var(--signal-emerald)] cursor-pointer mt-2"
               />
             </div>
           </div>
@@ -243,11 +244,11 @@ export function DealModal({
           {/* Stage & Pipeline Persona */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Pipeline Stage</label>
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">Stage</label>
               <select
                 value={stage}
                 onChange={(e) => setStage(e.target.value as LeadRecord['stage'])}
-                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white focus:outline-none focus:border-white"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--ink-primary)]"
               >
                 {STAGES.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -257,16 +258,16 @@ export function DealModal({
               </select>
             </div>
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Persona & Workflow</label>
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">Pipeline type</label>
               <select
                 value={pipelineType}
                 onChange={(e) => setPipelineType(e.target.value as typeof pipelineType)}
-                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white focus:outline-none focus:border-white"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--ink-primary)]"
               >
-                <option value="sales">B2B Sales & Growth Rep</option>
-                <option value="software">Software Dev & Engineering</option>
-                <option value="consulting">High-Ticket Consulting</option>
-                <option value="general">General Business</option>
+                <option value="sales">B2B sales</option>
+                <option value="software">Software engineering</option>
+                <option value="consulting">Consulting</option>
+                <option value="general">General</option>
               </select>
             </div>
           </div>
@@ -274,11 +275,11 @@ export function DealModal({
           {/* Owner & Priority */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Assigned Owner</label>
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">Owner</label>
               <select
                 value={assignedTo}
                 onChange={(e) => setAssignedTo(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white focus:outline-none focus:border-white"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--ink-primary)]"
               >
                 {REPS.map((rep) => (
                   <option key={rep} value={rep}>
@@ -288,11 +289,11 @@ export function DealModal({
               </select>
             </div>
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Priority</label>
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">Priority</label>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as typeof priority)}
-                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white focus:outline-none focus:border-white"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--ink-primary)]"
               >
                 <option value="urgent">Urgent</option>
                 <option value="high">High</option>
@@ -305,21 +306,21 @@ export function DealModal({
           {/* Meeting Time & Follow-up Date */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Scheduled Meeting Time</label>
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">Meeting time</label>
               <input
                 type="datetime-local"
                 value={meetingTime}
                 onChange={(e) => setMeetingTime(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white font-mono focus:outline-none focus:border-white"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] font-mono focus:outline-none focus:border-[var(--ink-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Follow-up Reminder</label>
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">Follow-up date</label>
               <input
                 type="datetime-local"
                 value={followupDate}
                 onChange={(e) => setFollowupDate(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white font-mono focus:outline-none focus:border-white"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] font-mono focus:outline-none focus:border-[var(--ink-primary)]"
               />
             </div>
           </div>
@@ -327,57 +328,57 @@ export function DealModal({
           {/* Contact Details */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Direct Email</label>
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="founder@company.com"
-                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white placeholder-[#777b86] focus:outline-none focus:border-white"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--ink-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">Direct Phone</label>
+              <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">Phone</label>
               <input
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+1 (555) 000-0000"
-                className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white placeholder-[#777b86] focus:outline-none focus:border-white"
+                className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--ink-primary)]"
               />
             </div>
           </div>
 
           {/* Scope / Notes */}
           <div>
-            <label className="block text-[#979799] uppercase text-[10px] font-bold mb-1.5">
-              Deal Notes & Scope
+            <label className="block text-[var(--ink-secondary)] text-[11px] font-medium mb-1.5">
+              Notes and scope
             </label>
             <textarea
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Next.js 16 refactor + database architecture."
-              className="w-full px-4 py-2.5 rounded-[16px] bg-[#17191d] border border-white/15 text-white placeholder-[#777b86] focus:outline-none focus:border-white"
+              className="w-full px-4 py-2.5 rounded-[16px] bg-[var(--surface-obsidian)] border border-[var(--surface-hairline)] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none focus:border-[var(--ink-primary)]"
             />
           </div>
 
-          {/* Submit Actions (Pills) */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/[0.08]">
+          {/* Submit Actions */}
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--surface-hairline)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-full border border-white/15 text-xs text-[#979799] hover:text-white hover:border-white/40 transition-all cursor-pointer font-mono"
+              className="px-5 py-2.5 rounded-full border border-[var(--surface-hairline)] text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-obsidian)] transition-all cursor-pointer font-mono"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-white hover:bg-[#f2f2f3] text-[#17191c] text-xs font-mono font-medium shadow-sm transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-[var(--signal-emerald)] hover:opacity-90 text-[var(--signal-emerald-ink)] text-xs font-mono font-medium shadow-sm transition-all cursor-pointer disabled:opacity-50"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-              <span>{leadToEdit ? 'Save Changes' : 'Create Opportunity'}</span>
+              <span>{leadToEdit ? 'Save changes' : 'Create deal'}</span>
             </button>
           </div>
         </form>

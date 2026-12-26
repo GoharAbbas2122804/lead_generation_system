@@ -1,16 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { Search } from 'lucide-react';
 import { GhostCoreHero } from '@/components/landing/ghost-core-hero';
 import { InteractiveWorkbench } from '@/components/landing/interactive-workbench';
 import { SequenceDemoPanel } from '@/components/landing/sequence-demo-panel';
 import { GhostDoodleFooter } from '@/components/landing/ghost-doodle-footer';
 import { WhyChooseGhost } from '@/components/landing/why-choose-ghost';
+import { AnimatedPipelineBeam } from '@/components/motion/animated-pipeline-beam';
+import { LiveGuardrailPulse } from '@/components/motion/live-guardrail-pulse';
+import { ProcessStepper } from '@/components/ui/process-stepper-line-art';
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
@@ -20,44 +22,9 @@ export interface LandingPageClientProps {
   isAuthenticated?: boolean;
 }
 
-interface ProofStep {
-  step: string;
-  title: string;
-  description: string;
-  endpoint: string;
-}
-
-const VERIFICATION_STEPS: ReadonlyArray<ProofStep> = [
-  {
-    step: '01',
-    title: 'Indexed account discovery',
-    description:
-      'Queries verified business records across vertical directories while auditing public sites for frameworks and missing conversion pixels.',
-    endpoint: 'GET /api/b2b-database/search',
-  },
-  {
-    step: '02',
-    title: 'Waterfall pattern inference',
-    description:
-      'Resolves decision-maker addresses through sequential provider lookups and deterministic domain pattern scoring.',
-    endpoint: 'POST /api/enrichment/waterfall',
-  },
-  {
-    step: '03',
-    title: 'Live MX and RCPT TO probe',
-    description:
-      'Connects directly to recipient mail exchangers over RFC-5321 to identify catch-all domains and invalid mailboxes before sending.',
-    endpoint: 'HELO 250 / RCPT TO 250',
-  },
-];
-
 export function LandingPageClient({ isAuthenticated = false }: LandingPageClientProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [heroQueryInput, setHeroQueryInput] = useState('');
-  const [heroSearch, setHeroSearch] = useState<{ query: string; nonce: number }>({
-    query: '',
-    nonce: 0,
-  });
 
   useEffect(() => {
     const root = document.documentElement;
@@ -134,38 +101,14 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
     };
   }, []);
 
-  const handleHeroSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setHeroSearch((prev) => ({
-      query: heroQueryInput.trim(),
-      nonce: prev.nonce + 1,
-    }));
-  };
-
   const trimmedHeroQuery = heroQueryInput.trim();
   const claimHref = trimmedHeroQuery
     ? `/signup?claim=${encodeURIComponent(trimmedHeroQuery)}`
     : '/signup';
 
-  const landingThemeVars = {
-    '--surface-void': '#f8f7f3',
-    '--surface-carbon': '#ffffff',
-    '--surface-obsidian': '#f2efe9',
-    '--surface-hairline': 'rgba(23, 23, 23, 0.09)',
-    '--ink-primary': '#171717',
-    '--ink-secondary': '#5c5852',
-    '--ink-tertiary': '#74716c',
-    '--signal-emerald': '#ff7a2f',
-    '--signal-emerald-ink': '#ffffff',
-    '--signal-amber': '#d97706',
-    '--signal-crimson': '#dc2626',
-    '--font-body': "var(--font-onest), 'Onest', ui-sans-serif, system-ui, sans-serif",
-  } as CSSProperties;
-
   return (
     <div
       ref={containerRef}
-      style={landingThemeVars}
       className="min-h-screen w-full overflow-x-clip bg-[var(--surface-void)] font-body text-[var(--ink-primary)] antialiased selection:bg-[var(--signal-emerald)] selection:text-[var(--signal-emerald-ink)]"
     >
       {/* Warm Paper Isometric Core Hero & Sticky Navbar */}
@@ -174,102 +117,39 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
       <main className="mx-auto w-full max-w-[1200px] px-4 sm:px-6">
         {/* Live B2B Directory Workbench */}
         <section id="directory" className="scroll-mt-24 border-t border-[var(--surface-hairline)] pt-14 pb-14 sm:pt-20 sm:pb-20">
-          <div className="space-y-4">
-            <h2 className="font-display text-[30px] font-normal leading-[1.12] tracking-[-0.025em] text-[var(--ink-primary)] [text-wrap:balance] sm:text-[40px]">
-              Query the live 1M+ B2B directory.
-            </h2>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-3">
+              <h2 className="font-display text-[30px] font-normal leading-[1.12] tracking-[-0.025em] text-[var(--ink-primary)] [text-wrap:balance] sm:text-[40px]">
+                Query the live 1M+ B2B directory.
+              </h2>
 
-            <p className="max-w-[58ch] text-base leading-[1.5] text-[var(--ink-secondary)] sm:text-[17px]">
-              Search verified accounts, inspect stack gaps, and test live SMTP deliverability before launching a sequence.
-            </p>
+              <p className="max-w-[58ch] text-base leading-[1.5] text-[var(--ink-secondary)] sm:text-[17px]">
+                Search verified accounts, inspect stack gaps, and test live SMTP deliverability before launching a sequence.
+              </p>
+            </div>
 
-            <form
-              onSubmit={handleHeroSubmit}
-              className="flex max-w-2xl flex-col gap-3 pt-1 sm:flex-row sm:items-center"
+            <Link
+              href={isAuthenticated ? '/dashboard' : claimHref}
+              className="inline-flex h-[44px] shrink-0 items-center justify-center rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] px-5 text-sm font-medium text-[var(--ink-primary)] transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
             >
-              <div className="relative min-w-0 flex-1">
-                <Search
-                  size={16}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--ink-tertiary)]"
-                />
-                <input
-                  type="search"
-                  value={heroQueryInput}
-                  onChange={(event) => setHeroQueryInput(event.target.value)}
-                  placeholder="Dentists in Miami, HVAC in Austin, or domain"
-                  aria-label="Search live B2B directory"
-                  className="h-[44px] w-full rounded-[16px] border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] pl-11 pr-4 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)] sm:text-base"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="inline-flex h-[44px] shrink-0 items-center justify-center rounded-full bg-[var(--signal-emerald)] px-6 text-sm font-medium text-[var(--signal-emerald-ink)] transition-[transform,opacity] duration-150 hover:opacity-95 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
-              >
-                Search live directory
-              </button>
-
-              <Link
-                href={isAuthenticated ? '/dashboard' : claimHref}
-                className="inline-flex h-[44px] shrink-0 items-center justify-center rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-carbon)] px-5 text-sm font-medium text-[var(--ink-primary)] transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-emerald)]"
-              >
-                {isAuthenticated ? 'Open workspace' : 'Start free'}
-              </Link>
-            </form>
+              {isAuthenticated ? 'Open workspace' : 'Start free'}
+            </Link>
           </div>
 
           <div className="mt-7" data-parallax="18">
             <InteractiveWorkbench
-              initialQuery={heroSearch.query}
-              searchNonce={heroSearch.nonce}
               onQueryChange={setHeroQueryInput}
             />
           </div>
         </section>
 
-        {/* Waterfall & SMTP Proof */}
-        <section
+        {/* Scroll-driven Process Stepper (replaces static 3-step proof grid) */}
+        <div
           id="deliverability"
-          className="reveal-up scroll-mt-20 border-t border-[var(--surface-hairline)] py-16 sm:py-20"
+          className="scroll-mt-20 border-t border-[var(--surface-hairline)]"
         >
-          <div className="mb-10 max-w-2xl sm:mb-12">
-            <h2 className="font-display text-[30px] font-normal leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] [text-wrap:balance] sm:text-[40px]">
-              Every inbox verified before dispatch.
-            </h2>
-            <p className="mt-3 max-w-[58ch] text-base leading-[1.5] text-[var(--ink-secondary)]">
-              Discovery, enrichment waterfall, and live socket verification run in sequence so outbound volume never hits dead mailboxes.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 divide-y divide-[var(--surface-hairline)] border-y border-[var(--surface-hairline)] md:grid-cols-3 md:divide-x md:divide-y-0">
-            {VERIFICATION_STEPS.map((item, index) => (
-              <div
-                key={item.step}
-                className={`py-7 md:py-8 ${
-                  index === 0
-                    ? 'md:pr-8'
-                    : index === 1
-                      ? 'md:px-8'
-                      : 'md:pl-8'
-                }`}
-              >
-                <span className="font-mono text-sm tabular-nums text-[var(--ink-tertiary)]">
-                  {item.step}
-                </span>
-                <h3 className="mt-3 text-lg font-medium text-[var(--ink-primary)]">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-sm leading-[1.6] text-[var(--ink-secondary)]">
-                  {item.description}
-                </p>
-                <p className="mt-4 font-mono text-xs text-[var(--ink-tertiary)]">
-                  {item.endpoint}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
+          <ProcessStepper stepLength={50} />
+        </div>
 
         {/* Visual Sequence & Spintax Studio */}
         <section id="sequences" className="reveal-up scroll-mt-20 py-16 sm:py-20">
@@ -285,6 +165,20 @@ export function LandingPageClient({ isAuthenticated = false }: LandingPageClient
           <div data-parallax="22">
             <SequenceDemoPanel />
           </div>
+        </section>
+
+        {/* Interactive System Architecture & Safety Gates */}
+        <section id="architecture" className="reveal-up scroll-mt-20 space-y-6 py-16 sm:py-20">
+          <div className="max-w-2xl">
+            <h2 className="font-display text-[30px] font-normal leading-[1.15] tracking-[-0.02em] text-[var(--ink-primary)] [text-wrap:balance] sm:text-[40px]">
+              One calm core behind every signal.
+            </h2>
+            <p className="mt-3 max-w-[58ch] text-base leading-[1.5] text-[var(--ink-secondary)]">
+              Explore the live request path from scraping to verified outreach, with budget, prompt, and bounce guardrails built in.
+            </p>
+          </div>
+          <AnimatedPipelineBeam />
+          <LiveGuardrailPulse />
         </section>
 
         {/* Why Choose Ghost AI — 8-Card Interactive Bento */}
